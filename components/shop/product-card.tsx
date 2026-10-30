@@ -1,0 +1,72 @@
+"use client"
+
+import Image from "next/image"
+import Link from "next/link"
+import { Heart, Plus, Sparkles } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { useCart } from "@/components/shop/cart-context"
+import { useFavorites } from "@/components/shop/favorites-context"
+import { formatPrice } from "@/lib/format"
+import type { ProductCardData } from "@/lib/storefront"
+
+export function ProductCard({ product }: { product: ProductCardData }) {
+  const { addItem } = useCart()
+  const { ids, toggle } = useFavorites()
+  const isFavorite = ids.includes(product.id)
+  const discount = product.oldPrice
+    ? Math.round((1 - Number(product.price) / Number(product.oldPrice)) * 100)
+    : 0
+
+  return (
+    <article className="group flex h-full flex-col overflow-hidden rounded-[1.4rem] border border-border/70 bg-card transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(24,59,50,0.10)]">
+      <div className="relative aspect-[1.08/1] overflow-hidden bg-secondary/50">
+        <Link href={`/product/${product.slug}`} className="absolute inset-0" aria-label={`Подробнее: ${product.name}`}>
+          <Image
+            src={product.imageUrl}
+            alt={product.imageAlt}
+            fill
+            sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 23vw"
+            className="object-cover transition-transform duration-700 group-hover:scale-[1.045]"
+          />
+        </Link>
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
+          {product.isNew && <Badge variant="secondary" className="rounded-full bg-background/90 text-[10px]">Новинка</Badge>}
+          {product.isPopular && <Badge variant="outline" className="rounded-full border-background/60 bg-background/85 text-[10px]">Выбирают часто</Badge>}
+          {discount > 0 && <Badge className="rounded-full bg-store-accent text-[10px] text-white">−{discount}%</Badge>}
+        </div>
+        <button
+          type="button"
+          aria-label={isFavorite ? `Убрать ${product.name} из избранного` : `Добавить ${product.name} в избранное`}
+          aria-pressed={isFavorite}
+          onClick={() => toggle(product.id)}
+          className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur transition hover:scale-105 hover:text-store-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Heart aria-hidden="true" className={isFavorite ? "fill-store-accent text-store-accent" : ""} />
+        </button>
+      </div>
+
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{product.categoryName}</p>
+        <Link href={`/product/${product.slug}`} className="mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <h3 className="font-display text-xl font-medium leading-tight sm:text-[22px]">{product.name}</h3>
+        </Link>
+        <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground sm:text-sm">{product.shortDescription}</p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
+          <div>
+            <p className="font-semibold tabular-nums">{formatPrice(product.price)}</p>
+            {product.oldPrice && Number(product.oldPrice) > Number(product.price) && <p className="mt-0.5 text-xs text-muted-foreground line-through">{formatPrice(product.oldPrice)}</p>}
+            <p className="mt-1 text-[10px] text-muted-foreground">{product.weightGrams ? `${product.weightGrams} г` : ""}{product.weightGrams && product.pieces ? " · " : ""}{product.pieces ? `${product.pieces} шт.` : ""}</p>
+          </div>
+          {product.status === "ACTIVE" ? (
+            <Button type="button" size="icon" className="size-10 shrink-0 rounded-full" aria-label={`Добавить ${product.name} в корзину`} onClick={() => addItem(product)}>
+              <Plus aria-hidden="true" />
+            </Button>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-2 text-[10px] text-muted-foreground"><Sparkles aria-hidden="true" />Нет в наличии</span>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}

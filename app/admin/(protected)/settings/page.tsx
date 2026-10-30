@@ -1,0 +1,103 @@
+import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ImageUrlField } from "@/components/admin/image-fields"
+import { TelegramTestButton } from "@/components/admin/telegram-test-button"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { prisma } from "@/lib/db"
+import { getStoreContext } from "@/lib/storefront"
+import { updateDeliverySettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
+
+export const dynamic = "force-dynamic"
+type SearchParams = Promise<{ error?: string; saved?: string }>
+const weekDays = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
+
+function intervalText(value: unknown) {
+  if (!Array.isArray(value)) return ""
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return []
+    const interval = entry as Record<string, unknown>
+    return typeof interval.open === "string" && typeof interval.close === "string" ? [`${interval.open}–${interval.close}`] : []
+  }).join(", ")
+}
+
+export default async function AdminSettingsPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams
+  const [context, hours] = await Promise.all([
+    getStoreContext(),
+    prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
+  ])
+  const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
+  const geocoderConfigured = Boolean(process.env.YANDEX_GEOCODER_API_KEY)
+  const telegramConfigured = Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)
+  const { settings, delivery, payment } = context
+
+  return (
+    <div>
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, доставка, график и оплата.</p></header>
+      <AdminFeedback searchParams={params} />
+
+      <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ВИТРИНА</p><h2 className="font-display mt-2 text-2xl">Магазин и оформление</h2></div>
+        <form action={updateStoreSettingsAction} className="space-y-6">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div><Label htmlFor="store-name">Название магазина</Label><Input id="store-name" name="name" required maxLength={100} defaultValue={settings.name} className="mt-2" /></div>
+            <div><Label htmlFor="store-phone">Телефон</Label><Input id="store-phone" name="phone" type="tel" maxLength={32} defaultValue={settings.phone} className="mt-2" placeholder="+7 900 000-00-00" /></div>
+            <div className="md:col-span-2"><Label htmlFor="store-tagline">Короткий слоган</Label><Input id="store-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} className="mt-2" /></div>
+            <div className="md:col-span-2"><Label htmlFor="store-address">Адрес для витрины</Label><Input id="store-address" name="address" maxLength={240} defaultValue={settings.address} className="mt-2" /></div>
+            <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
+            <div><Label htmlFor="store-vk">VK URL</Label><Input id="store-vk" name="vkUrl" type="url" defaultValue={settings.vkUrl ?? ""} className="mt-2" placeholder="https://vk.com/…" /></div>
+            <div><Label htmlFor="store-about-title">Заголовок блока «О нас»</Label><Input id="store-about-title" name="aboutTitle" maxLength={180} defaultValue={settings.aboutTitle} className="mt-2" /></div>
+            <div><Label htmlFor="store-timezone">Часовой пояс IANA</Label><Input id="store-timezone" name="timeZone" required maxLength={80} defaultValue={settings.timeZone} className="mt-2" placeholder="Europe/Moscow" /></div>
+            <div className="md:col-span-2"><Label htmlFor="store-about-text">Текст блока «О нас»</Label><Textarea id="store-about-text" name="aboutText" maxLength={2000} defaultValue={settings.aboutText} className="mt-2 min-h-24" /></div>
+          </div>
+          <div><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
+          <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-3"><legend className="px-1 text-xs font-semibold">Палитра бренда</legend>
+            <div><Label htmlFor="primary-color">Основной цвет</Label><Input id="primary-color" type="color" name="primaryColor" defaultValue={settings.primaryColor} className="mt-2 h-12 p-1" /></div>
+            <div><Label htmlFor="secondary-color">Дополнительный цвет</Label><Input id="secondary-color" type="color" name="secondaryColor" defaultValue={settings.secondaryColor} className="mt-2 h-12 p-1" /></div>
+            <div><Label htmlFor="accent-color">Акцентный цвет</Label><Input id="accent-color" type="color" name="accentColor" defaultValue={settings.accentColor} className="mt-2 h-12 p-1" /></div>
+          </fieldset>
+          <label className="flex items-center gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="size-4 accent-[var(--store-primary)]" /><span><strong>Принимать заказы</strong><span className="mt-1 block text-xs text-muted-foreground">Ручное включение или приостановка оформления.</span></span></label>
+          <Button type="submit" className="rounded-full">Сохранить оформление</Button>
+        </form>
+      </section>
+
+      <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЛОГИСТИКА</p><h2 className="font-display mt-2 text-2xl">Доставка и самовывоз</h2></div>
+        <form action={updateDeliverySettingsAction} className="space-y-5">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="md:col-span-2"><Label htmlFor="restaurant-address">Адрес ресторана для расчёта расстояния</Label><Input id="restaurant-address" name="restaurantAddress" defaultValue={delivery.restaurantAddress} className="mt-2" placeholder="Город, улица, дом" /><p className="mt-2 text-[10px] text-muted-foreground">Координаты ресторана укажите ниже. Геокодирование выполняется на сервере.</p></div>
+            <div><Label htmlFor="latitude">Широта</Label><Input id="latitude" name="latitude" type="number" step="any" min={-90} max={90} defaultValue={delivery.latitude ?? ""} className="mt-2" /></div>
+            <div><Label htmlFor="longitude">Долгота</Label><Input id="longitude" name="longitude" type="number" step="any" min={-180} max={180} defaultValue={delivery.longitude ?? ""} className="mt-2" /></div>
+            <div><Label htmlFor="radius-km">Радиус, км</Label><Input id="radius-km" name="radiusKm" type="number" min={0.1} max={150} step="0.1" required defaultValue={delivery.radiusKm} className="mt-2" /></div>
+            <div><Label htmlFor="delivery-fee">Стоимость доставки, ₽</Label><Input id="delivery-fee" name="deliveryFee" type="number" min={0} step="0.01" required defaultValue={delivery.deliveryFee} className="mt-2" /></div>
+            <div><Label htmlFor="minimum-order">Минимальный заказ для доставки, ₽</Label><Input id="minimum-order" name="minimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.minimumOrder} className="mt-2" /></div>
+          </div>
+          <div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="deliveryEnabled" defaultChecked={delivery.deliveryEnabled} className="size-4 accent-[var(--store-primary)]" />Доставка включена</label><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="pickupEnabled" defaultChecked={delivery.pickupEnabled} className="size-4 accent-[var(--store-primary)]" />Самовывоз включён</label></div>
+          <p className={`rounded-xl px-4 py-3 text-xs ${geocoderConfigured ? "bg-primary/5 text-primary" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? "API геокодера настроен." : "Для подсказок адреса и расчёта зоны доставки задайте YANDEX_GEOCODER_API_KEY в окружении сервера."}</p>
+          <Button type="submit" className="rounded-full">Сохранить доставку</Button>
+        </form>
+      </section>
+
+      <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">РАСПИСАНИЕ</p><h2 className="font-display mt-2 text-2xl">Часы работы</h2><p className="mt-2 text-xs text-muted-foreground">Можно указать несколько интервалов через запятую, например 11:00–15:00, 17:00–23:00.</p></div>
+        <form action={updateWorkingHoursAction} className="space-y-3">
+          {weekDays.map((label, weekday) => { const day = byWeekday.get(weekday); return <div key={weekday} className="grid gap-3 rounded-2xl border border-border/70 p-3 sm:grid-cols-[150px_1fr_auto] sm:items-center"><Label htmlFor={`intervals-${weekday}`} className="text-xs">{label}</Label><Input id={`intervals-${weekday}`} name={`intervals-${weekday}`} defaultValue={intervalText(day?.intervals)} placeholder="11:00–23:00" className="text-xs" /><label className="flex items-center gap-2 text-xs"><input type="checkbox" name={`closed-${weekday}`} defaultChecked={day?.isClosed ?? false} className="size-4 accent-[var(--store-primary)]" />Выходной</label></div> })}
+          <Button type="submit" className="rounded-full">Сохранить расписание</Button>
+        </form>
+      </section>
+
+      <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПЕРЕВОД</p><h2 className="font-display mt-2 text-2xl">Реквизиты оплаты</h2><p className="mt-2 text-xs text-muted-foreground">Ссылки и QR появятся после подтверждения заказа. Не сохраняйте секреты платёжных сервисов в этих полях.</p></div>
+        <form action={updatePaymentSettingsAction} className="space-y-5">
+          <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="bank-name">Банк</Label><Input id="bank-name" name="bankName" maxLength={100} defaultValue={payment.bankName} className="mt-2" /></div><div><Label htmlFor="recipient-name">Получатель</Label><Input id="recipient-name" name="recipientName" maxLength={140} defaultValue={payment.recipientName} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="transfer-details">Номер карты или телефона для перевода</Label><Input id="transfer-details" name="transferDetails" maxLength={180} defaultValue={payment.transferDetails} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="payment-instructions">Инструкция</Label><Textarea id="payment-instructions" name="instructions" maxLength={500} defaultValue={payment.instructions} className="mt-2 min-h-20" /></div></div>
+          <div><Label>QR-код оплаты</Label><div className="mt-2"><ImageUrlField name="qrCodeImage" initialUrl={payment.qrCodeImage ?? ""} label="QR-код для оплаты" /></div></div>
+          <Button type="submit" className="rounded-full">Сохранить реквизиты</Button>
+        </form>
+      </section>
+
+      <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">УВЕДОМЛЕНИЯ</p><h2 className="font-display mt-2 text-2xl">Telegram</h2><p className="mt-2 text-xs text-muted-foreground">Токен и chat ID берутся только из переменных окружения, не из браузера и не из базы.</p></div><TelegramTestButton configured={telegramConfigured} /></div><p className={`mt-4 rounded-xl px-4 py-3 text-xs ${telegramConfigured ? "bg-primary/5 text-primary" : "bg-secondary text-muted-foreground"}`}>{telegramConfigured ? "TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID заданы." : "Добавьте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID на сервере."}</p></section>
+    </div>
+  )
+}

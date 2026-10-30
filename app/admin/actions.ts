@@ -1,0 +1,368 @@
+"use server"
+
+import { Prisma } from "@prisma/client"
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
+import { z } from "zod"
+import { prisma } from "@/lib/db"
+import { signOut } from "@/auth"
+import { requireAdmin } from "@/lib/admin-auth"
+import { categoryFormSchema, hexColorSchema, productFormSchema } from "@/lib/schemas"
+import { slugify } from "@/lib/slug"
+import { sendTelegramOrder } from "@/lib/telegram"
+
+const imageListSchema = z.array(z.object({
+  url: z.string().regex(/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/).max(500),
+  alt: z.string().trim().min(1).max(180),
+})).min(1).max(8)
+
+function field(formData: FormData, key: string) {
+  const value = formData.get(key)
+  return typeof value === "string" ? value.trim() : ""
+}
+
+function localImage(value: string) {
+  return !value || (/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/.test(value) && !value.includes(".."))
+}
+
+function decimal(value: string) {
+  return new Prisma.Decimal(value.replace(",", "."))
+}
+
+function safeInternalHref(value: string) {
+  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") && !value.toLowerCase().startsWith("/javascript:")
+}
+
+async function uniqueSlug(model: "product" | "category", label: string, currentId?: string) {
+  const base = slugify(label) || "item"
+  let slug = base
+  let suffix = 2
+  while (true) {
+    const where = { slug, ...(currentId ? { id: { not: currentId } } : {}) }
+    const found = model === "product"
+      ? await prisma.product.findFirst({ where, select: { id: true } })
+      : await prisma.category.findFirst({ where, select: { id: true } })
+    if (!found) return slug
+    slug = `${base}-${suffix++}`
+  }
+}
+
+function refreshStorefront() {
+  revalidatePath("/", "layout")
+  revalidatePath("/catalog")
+  revalidatePath("/admin", "layout")
+}
+
+export async function logoutAction() {
+  await requireAdmin()
+  await signOut({ redirectTo: "/admin/login" })
+}
+
+export async function saveProductAction(formData: FormData) {
+  await requireAdmin()
+  const parsed = productFormSchema.safeParse({
+    id: field(formData, "id"),
+    name: field(formData, "name"),
+    shortDescription: field(formData, "shortDescription"),
+    description: field(formData, "description"),
+    ingredients: field(formData, "ingredients"),
+    weightGrams: field(formData, "weightGrams"),
+    pieces: field(formData, "pieces"),
+    price: field(formData, "price"),
+    oldPrice: field(formData, "oldPrice"),
+    categoryId: field(formData, "categoryId"),
+    status: field(formData, "status"),
+    isNew: formData.get("isNew") === "on" ? "on" : "",
+    isPopular: formData.get("isPopular") === "on" ? "on" : "",
+    isPromotion: formData.get("isPromotion") === "on" ? "on" : "",
+    images: field(formData, "images"),
+  })
+  if (!parsed.success) redirect("/admin/products?error=check-fields")
+
+  let images: z.infer<typeof imageListSchema>
+  try {
+    images = imageListSchema.parse(JSON.parse(parsed.data.images))
+  } catch {
+    redirect("/admin/products?error=add-image")
+  }
+  const price = decimal(parsed.data.price)
+  const oldPrice = parsed.data.oldPrice ? decimal(parsed.data.oldPrice) : null
+  if (oldPrice && oldPrice.lessThanOrEqualTo(price)) redirect("/admin/products?error=old-price")
+  const category = await prisma.category.findUnique({ where: { id: parsed.data.categoryId }, select: { id: true } })
+  if (!category) redirect("/admin/products?error=category")
+
+  const id = parsed.data.id || undefined
+  const slug = await uniqueSlug("product", parsed.data.name, id)
+  const name = parsed.data.name
+  const productData = {
+    name,
+    slug,
+    shortDescription: parsed.data.shortDescription || null,
+    description: parsed.data.description,
+    ingredients: parsed.data.ingredients || null,
+    weightGrams: parsed.data.weightGrams ? Number.parseInt(parsed.data.weightGrams, 10) : null,
+    pieces: parsed.data.pieces ? Number.parseInt(parsed.data.pieces, 10) : null,
+    price,
+    oldPrice,
+    status: parsed.data.status,
+    isNew: parsed.data.isNew === "on",
+    isPopular: parsed.data.isPopular === "on",
+    isPromotion: parsed.data.isPromotion === "on",
+    categoryId: category.id,
+  }
+
+  await prisma.$transaction(async (tx) => {
+    let productId = id
+    if (productId) {
+      await tx.product.update({ where: { id: productId }, data: productData })
+      await tx.productImage.deleteMany({ where: { productId } })
+    } else {
+      const product = await tx.product.create({ data: productData, select: { id: true } })
+      productId = product.id
+    }
+    await tx.productImage.createMany({ data: images.map((image, sortOrder) => ({ ...image, productId: productId!, sortOrder })) })
+  })
+
+  refreshStorefront()
+  redirect("/admin/products?saved=1")
+}
+
+export async function deleteProductAction(formData: FormData) {
+  await requireAdmin()
+  const id = field(formData, "id")
+  if (!z.string().uuid().safeParse(id).success) redirect("/admin/products?error=invalid-id")
+  await prisma.product.delete({ where: { id } })
+  refreshStorefront()
+  redirect("/admin/products?deleted=1")
+}
+
+export async function updateProductStatusAction(formData: FormData) {
+  await requireAdmin()
+  const id = field(formData, "id")
+  const status = field(formData, "status")
+  if (!z.string().uuid().safeParse(id).success || !["ACTIVE", "OUT_OF_STOCK", "HIDDEN"].includes(status)) redirect("/admin/products?error=invalid-status")
+  await prisma.product.update({ where: { id }, data: { status: status as "ACTIVE" | "OUT_OF_STOCK" | "HIDDEN" } })
+  refreshStorefront()
+  redirect("/admin/products?saved=1")
+}
+
+export async function saveCategoryAction(formData: FormData) {
+  await requireAdmin()
+  const parsed = categoryFormSchema.safeParse({
+    id: field(formData, "id"),
+    name: field(formData, "name"),
+    description: field(formData, "description"),
+    imageUrl: field(formData, "imageUrl"),
+    sortOrder: field(formData, "sortOrder") || "0",
+    isActive: formData.get("isActive") === "on" ? "on" : "",
+  })
+  if (!parsed.success || !localImage(parsed.data.imageUrl)) redirect("/admin/categories?error=check-fields")
+  const id = parsed.data.id || undefined
+  const data = {
+    name: parsed.data.name,
+    slug: await uniqueSlug("category", parsed.data.name, id),
+    description: parsed.data.description || null,
+    imageUrl: parsed.data.imageUrl || null,
+    sortOrder: parsed.data.sortOrder,
+    isActive: parsed.data.isActive === "on",
+  }
+  if (id) await prisma.category.update({ where: { id }, data })
+  else await prisma.category.create({ data })
+  refreshStorefront()
+  redirect("/admin/categories?saved=1")
+}
+
+export async function deleteCategoryAction(formData: FormData) {
+  await requireAdmin()
+  const id = field(formData, "id")
+  if (!z.string().uuid().safeParse(id).success) redirect("/admin/categories?error=invalid-id")
+  const productCount = await prisma.product.count({ where: { categoryId: id } })
+  if (productCount > 0) redirect("/admin/categories?error=category-not-empty")
+  await prisma.category.delete({ where: { id } })
+  refreshStorefront()
+  redirect("/admin/categories?deleted=1")
+}
+
+export async function updateStoreSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const name = field(formData, "name")
+  const tagline = field(formData, "tagline")
+  const aboutTitle = field(formData, "aboutTitle")
+  const aboutText = field(formData, "aboutText")
+  const phone = field(formData, "phone")
+  const address = field(formData, "address")
+  const instagramUrl = field(formData, "instagramUrl")
+  const vkUrl = field(formData, "vkUrl")
+  const logoUrl = field(formData, "logoUrl")
+  const primaryColor = field(formData, "primaryColor")
+  const secondaryColor = field(formData, "secondaryColor")
+  const accentColor = field(formData, "accentColor")
+  const timeZone = field(formData, "timeZone")
+  const validText = name.length >= 2 && name.length <= 100 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
+  const validUrls = [instagramUrl, vkUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
+  let validTimeZone = false
+  try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
+  if (!validText || !validUrls || !validTimeZone || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone },
+    update: { name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone },
+  })
+  refreshStorefront()
+  redirect("/admin/settings?saved=1")
+}
+
+export async function updateDeliverySettingsAction(formData: FormData) {
+  await requireAdmin()
+  const restaurantAddress = field(formData, "restaurantAddress")
+  const latitudeRaw = field(formData, "latitude")
+  const longitudeRaw = field(formData, "longitude")
+  const radiusRaw = field(formData, "radiusKm")
+  const feeRaw = field(formData, "deliveryFee")
+  const minimumRaw = field(formData, "minimumOrder")
+  const decimalPattern = /^\d{1,8}(?:[.,]\d{1,2})?$/
+  const latitude = latitudeRaw ? Number(latitudeRaw) : null
+  const longitude = longitudeRaw ? Number(longitudeRaw) : null
+  const radius = Number(radiusRaw)
+  if (restaurantAddress.length > 300 || Boolean(latitudeRaw) !== Boolean(longitudeRaw) || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) || !decimalPattern.test(radiusRaw) || radius <= 0 || radius > 150 || !decimalPattern.test(feeRaw) || !decimalPattern.test(minimumRaw)) redirect("/admin/settings?error=delivery")
+
+  await prisma.deliverySettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), deliveryFee: decimal(feeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
+    update: { restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), deliveryFee: decimal(feeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
+  })
+  refreshStorefront()
+  redirect("/admin/settings?saved=1")
+}
+
+export async function updatePaymentSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const bankName = field(formData, "bankName")
+  const recipientName = field(formData, "recipientName")
+  const transferDetails = field(formData, "transferDetails")
+  const instructions = field(formData, "instructions")
+  const qrCodeImage = field(formData, "qrCodeImage")
+  if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) redirect("/admin/settings?error=payment")
+  await prisma.paymentSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", bankName, recipientName, transferDetails, instructions, qrCodeImage: qrCodeImage || null },
+    update: { bankName, recipientName, transferDetails, instructions, qrCodeImage: qrCodeImage || null },
+  })
+  refreshStorefront()
+  redirect("/admin/settings?saved=1")
+}
+
+function parseIntervals(value: string) {
+  if (!value.trim()) return []
+  return value.split(",").map((segment) => {
+    const match = segment.trim().match(/^(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})$/)
+    if (!match) throw new Error("invalid-interval")
+    const [startHour, startMinute] = match[1].split(":").map(Number)
+    const [endHour, endMinute] = match[2].split(":").map(Number)
+    const start = startHour * 60 + startMinute
+    const end = endHour * 60 + endMinute
+    if (start >= 24 * 60 || end >= 24 * 60 || end <= start) throw new Error("invalid-interval")
+    return { open: match[1], close: match[2] }
+  })
+}
+
+export async function updateWorkingHoursAction(formData: FormData) {
+  await requireAdmin()
+  const days = []
+  try {
+    for (let weekday = 0; weekday < 7; weekday += 1) {
+      const isClosed = formData.get(`closed-${weekday}`) === "on"
+      const intervals = parseIntervals(field(formData, `intervals-${weekday}`))
+      if (!isClosed && intervals.length === 0) throw new Error("missing-hours")
+      days.push({ weekday, isClosed, intervals })
+    }
+  } catch {
+    redirect("/admin/settings?error=hours")
+  }
+  await prisma.$transaction(days.map((day) => prisma.workingHours.upsert({
+    where: { weekday: day.weekday },
+    create: { weekday: day.weekday, isClosed: day.isClosed, intervals: day.intervals as Prisma.InputJsonValue },
+    update: { isClosed: day.isClosed, intervals: day.intervals as Prisma.InputJsonValue },
+  })))
+  refreshStorefront()
+  redirect("/admin/settings?saved=1")
+}
+
+export async function saveBannerAction(formData: FormData) {
+  await requireAdmin()
+  const id = field(formData, "id")
+  const title = field(formData, "title")
+  const description = field(formData, "description")
+  const buttonText = field(formData, "buttonText")
+  const href = field(formData, "href")
+  const imageUrl = field(formData, "imageUrl")
+  const imageAlt = field(formData, "imageAlt")
+  const sortOrder = Number(field(formData, "sortOrder") || "0")
+  const isActive = formData.get("isActive") === "on"
+  if (title.length < 2 || title.length > 160 || description.length > 360 || buttonText.length > 60 || imageAlt.length > 180 || !Number.isInteger(sortOrder) || sortOrder < 0 || !safeInternalHref(href) || !localImage(imageUrl)) redirect("/admin/homepage?error=banner")
+  const data = { title, description, buttonText: buttonText || "Смотреть меню", href, imageUrl, imageAlt: imageAlt || title, sortOrder, isActive }
+  if (id) {
+    if (!z.string().uuid().safeParse(id).success) redirect("/admin/homepage?error=banner")
+    await prisma.banner.update({ where: { id }, data })
+  } else {
+    await prisma.banner.create({ data })
+  }
+  refreshStorefront()
+  redirect("/admin/homepage?saved=1")
+}
+
+export async function deleteBannerAction(formData: FormData) {
+  await requireAdmin()
+  const id = field(formData, "id")
+  if (!z.string().uuid().safeParse(id).success) redirect("/admin/homepage?error=invalid-id")
+  await prisma.banner.delete({ where: { id } })
+  refreshStorefront()
+  redirect("/admin/homepage?deleted=1")
+}
+
+export async function saveHomeSectionsAction(formData: FormData) {
+  await requireAdmin()
+  let sections: Array<{ key: string; label: string; isActive: boolean; sortOrder: number }>
+  try {
+    const parsed = z.array(z.object({ key: z.string().min(1).max(40), label: z.string().trim().min(1).max(80), isActive: z.boolean(), sortOrder: z.number().int().min(0).max(100) })).min(1).max(12).parse(JSON.parse(field(formData, "sections")))
+    const allowedKeys = new Set(["categories", "popular", "new", "promotions", "about"])
+    if (new Set(parsed.map((section) => section.key)).size !== parsed.length || parsed.some((section) => !allowedKeys.has(section.key))) throw new Error("invalid-sections")
+    sections = parsed
+  } catch {
+    redirect("/admin/homepage?error=sections")
+  }
+  await prisma.$transaction(sections.map((section) => prisma.homeSection.upsert({
+    where: { key: section.key },
+    create: section,
+    update: { label: section.label, isActive: section.isActive, sortOrder: section.sortOrder },
+  })))
+  refreshStorefront()
+  redirect("/admin/homepage?saved=1")
+}
+
+export async function deleteOrderAction(formData: FormData) {
+  await requireAdmin()
+  const id = field(formData, "id")
+  if (!z.string().uuid().safeParse(id).success) redirect("/admin/orders?error=invalid-id")
+  await prisma.order.delete({ where: { id } })
+  revalidatePath("/admin/orders")
+  redirect("/admin/orders?deleted=1")
+}
+
+export async function retryTelegramAction(formData: FormData) {
+  await requireAdmin()
+  const id = field(formData, "id")
+  if (!z.string().uuid().safeParse(id).success) redirect("/admin/orders?error=invalid-id")
+  const order = await prisma.order.findUnique({ where: { id }, include: { items: { orderBy: { productName: "asc" } } } })
+  if (!order) redirect("/admin/orders?error=not-found")
+  try {
+    await sendTelegramOrder(order)
+    await prisma.order.update({ where: { id }, data: { telegramSentAt: new Date(), telegramError: null } })
+  } catch {
+    await prisma.order.update({ where: { id }, data: { telegramError: "Не удалось отправить уведомление в Telegram." } })
+    redirect("/admin/orders?error=telegram")
+  }
+  revalidatePath("/admin/orders")
+  redirect("/admin/orders?saved=1")
+}

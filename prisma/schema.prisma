@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProductStatus {
+  ACTIVE
+  OUT_OF_STOCK
+  HIDDEN
+}
+
+enum FulfillmentMethod {
+  DELIVERY
+  PICKUP
+}
+
+enum PaymentMethod {
+  TRANSFER
+  CASH
+}
+
+model Admin {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(254)
+  name         String   @default("Владелец") @db.VarChar(100)
+  passwordHash String   @db.VarChar(255)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Category {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @db.VarChar(80)
+  slug        String    @unique @db.VarChar(100)
+  description String?   @db.Text
+  imageUrl    String?   @db.VarChar(500)
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model Product {
+  id                String         @id @default(uuid()) @db.Uuid
+  name              String         @db.VarChar(120)
+  slug              String         @unique @db.VarChar(140)
+  shortDescription  String?        @db.VarChar(240)
+  description       String         @db.Text
+  ingredients       String?        @db.Text
+  weightGrams       Int?
+  pieces            Int?
+  price             Decimal        @db.Decimal(10, 2)
+  oldPrice          Decimal?       @db.Decimal(10, 2)
+  status            ProductStatus  @default(ACTIVE)
+  isNew             Boolean        @default(false)
+  isPopular         Boolean        @default(false)
+  isPromotion       Boolean        @default(false)
+  sortOrder         Int            @default(0)
+  categoryId        String         @db.Uuid
+  category          Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images            ProductImage[]
+  orderItems        OrderItem[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([categoryId, status, sortOrder])
+  @@index([status, isPopular])
+  @@index([status, isNew])
+  @@index([status, isPromotion])
+}
+
+model ProductImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  url       String   @db.VarChar(500)
+  alt       String   @db.VarChar(180)
+  sortOrder Int      @default(0)
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([productId, sortOrder])
+}
+
+model Banner {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String   @db.VarChar(160)
+  description String   @db.VarChar(360)
+  buttonText  String   @default("Смотреть меню") @db.VarChar(60)
+  href        String   @default("/catalog") @db.VarChar(300)
+  imageUrl    String   @db.VarChar(500)
+  imageAlt    String   @default("Блюда NAMI") @db.VarChar(180)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model HomeSection {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique @db.VarChar(40)
+  label     String   @db.VarChar(80)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model StoreSettings {
+  id           String   @id @default("default") @db.VarChar(40)
+  name         String   @default("NAMI") @db.VarChar(100)
+  tagline      String   @default("Суши, приготовленные с уважением к продукту") @db.VarChar(180)
+  aboutTitle   String   @default("Мы верим, что хороший ролл не нуждается в лишнем.") @db.VarChar(180)
+  aboutText    String   @default("Выбираем продукты, которые хочется есть самим, и собираем каждый заказ перед отправкой.") @db.Text
+  phone        String   @default("") @db.VarChar(32)
+  address      String   @default("") @db.VarChar(240)
+  instagramUrl String?  @db.VarChar(300)
+  vkUrl        String?  @db.VarChar(300)
+  logoUrl      String?  @db.VarChar(500)
+  primaryColor String   @default("#183B32") @db.VarChar(7)
+  secondaryColor String @default("#F3EEE5") @db.VarChar(7)
+  accentColor  String   @default("#D87958") @db.VarChar(7)
+  acceptingOrders Boolean @default(true)
+  timeZone     String   @default("Europe/Moscow") @db.VarChar(80)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model DeliverySettings {
+  id             String   @id @default("default") @db.VarChar(40)
+  restaurantAddress String @default("") @db.VarChar(300)
+  latitude       Float?
+  longitude      Float?
+  radiusKm       Decimal  @default(5.00) @db.Decimal(7, 2)
+  deliveryFee    Decimal  @default(250.00) @db.Decimal(10, 2)
+  minimumOrder   Decimal  @default(1000.00) @db.Decimal(10, 2)
+  deliveryEnabled Boolean @default(true)
+  pickupEnabled  Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+}
+
+model WorkingHours {
+  id        String   @id @default(uuid()) @db.Uuid
+  weekday   Int      @unique
+  isClosed  Boolean  @default(false)
+  intervals Json     @default("[]")
+  updatedAt DateTime @updatedAt
+}
+
+model PaymentSettings {
+  id             String   @id @default("default") @db.VarChar(40)
+  bankName       String   @default("") @db.VarChar(100)
+  recipientName  String   @default("") @db.VarChar(140)
+  transferDetails String  @default("") @db.VarChar(180)
+  instructions   String   @default("Оплата переводом после подтверждения заказа.") @db.VarChar(500)
+  qrCodeImage    String?  @db.VarChar(500)
+  updatedAt      DateTime @updatedAt
+}
+
+model Order {
+  id               String            @id @default(uuid()) @db.Uuid
+  orderNumber      String            @unique @db.VarChar(32)
+  idempotencyKey   String            @unique @db.VarChar(80)
+  customerName     String            @db.VarChar(100)
+  phone            String            @db.VarChar(32)
+  fulfillment      FulfillmentMethod
+  paymentMethod    PaymentMethod
+  address          String?           @db.VarChar(400)
+  distanceKm       Decimal?          @db.Decimal(7, 2)
+  outOfZone        Boolean           @default(false)
+  subtotal         Decimal           @db.Decimal(10, 2)
+  deliveryFee      Decimal           @default(0.00) @db.Decimal(10, 2)
+  total            Decimal           @db.Decimal(10, 2)
+  comment          String?           @db.VarChar(600)
+  telegramSentAt   DateTime?
+  telegramError    String?           @db.Text
+  items            OrderItem[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([createdAt])
+  @@index([phone, createdAt])
+  @@index([fulfillment, createdAt])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  orderId     String   @db.Uuid
+  productId   String?  @db.Uuid
+  productName String   @db.VarChar(140)
+  imageUrl    String?  @db.VarChar(500)
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  quantity    Int
+  lineTotal   Decimal  @db.Decimal(10, 2)
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+}
