@@ -15,7 +15,7 @@ async function main() {
       throw new Error("Set both ADMIN_EMAIL and ADMIN_PASSWORD to create the first administrator.")
     }
     if (adminPassword.length < 12) {
-      throw new Error("ADMIN_PASSWORD must contain at least 12 characters.")
+      throw new Error("ADMIN_PASSWORD must contain at least 8 characters.")
     }
 
     if (!existingAdmin) {
