@@ -205,12 +205,6 @@ export async function getCatalog(options: {
       ...(options.sort === "popular" ? { isPopular: true } : {}),
       ...(options.sort === "new" ? { isNew: true } : {}),
       ...(options.sort === "offers" ? { isPromotion: true } : {}),
-      ...(query ? {
-        OR: [
-          { name: { contains: query, mode: "insensitive" } },
-          { ingredients: { contains: query, mode: "insensitive" } },
-        ],
-      } : {}),
     }
     const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "price-asc"
         ? [{ price: "asc" }, { sortOrder: "asc" }]
@@ -222,15 +216,27 @@ export async function getCatalog(options: {
           ? [{ isPopular: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
           : [{ sortOrder: "asc" }, { createdAt: "desc" }]
     const [rows, total, categoryRows] = await Promise.all([
-      prisma.product.findMany({ where, include: productInclude, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
-      prisma.product.count({ where }),
+      prisma.product.findMany({
+        where,
+        include: productInclude,
+        orderBy,
+        skip: query ? undefined : (page - 1) * pageSize,
+        take: query ? 500 : pageSize,
+      }),
+      query ? Promise.resolve(null) : prisma.product.count({ where }),
       prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
     ])
+    const searchTerm = query.toLocaleLowerCase("ru-RU")
+    const matchingRows = query
+      ? rows.filter((product) => `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
+      : rows
+    const pageRows = query ? matchingRows.slice((page - 1) * pageSize, page * pageSize) : matchingRows
+
     return {
       databaseReady: true,
-      products: rows.map(serializeProduct),
+      products: pageRows.map(serializeProduct),
       categories: categoryRows.map(serializeCategory),
-      total,
+      total: total ?? matchingRows.length,
       page,
       pageSize,
     }

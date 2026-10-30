@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const clientAddress = getClientAddress(request.headers)
   const limit = consumeRateLimit(`orders:${clientAddress}`, 8, 15 * 60_000)
   if (!limit.allowed) return errorResponse("Слишком много попыток. Пожалуйста, попробуйте позже.", 429)
-  if (!isDatabaseConfigured()) return errorResponse("Оформление заказов временно недоступно: подключите PostgreSQL.", 503)
+  if (!isDatabaseConfigured()) return errorResponse("Оформление заказов временно недоступно: проверьте подключение SQLite.", 503)
 
   let body: unknown
   try {

@@ -18,12 +18,17 @@ yarn-error.log*
 
 # env files
 .env*
+!.env.example
 
 # deployment-specific
 .vercel
 
 # user-uploaded media; persist and back up separately
 /public/uploads/
+
+# local SQLite database and journal files
+/prisma/*.db
+/prisma/*.db-*
 
 # typescript
 *.tsbuildinfo

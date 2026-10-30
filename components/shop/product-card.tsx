@@ -52,18 +52,20 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           <h3 className="font-display text-xl font-medium leading-tight sm:text-[22px]">{product.name}</h3>
         </Link>
         <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground sm:text-sm">{product.shortDescription}</p>
-        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
-          <div>
-            <p className="font-semibold tabular-nums">{formatPrice(product.price)}</p>
-            {product.oldPrice && Number(product.oldPrice) > Number(product.price) && <p className="mt-0.5 text-xs text-muted-foreground line-through">{formatPrice(product.oldPrice)}</p>}
-            <p className="mt-1 text-[10px] text-muted-foreground">{product.weightGrams ? `${product.weightGrams} г` : ""}{product.weightGrams && product.pieces ? " · " : ""}{product.pieces ? `${product.pieces} шт.` : ""}</p>
+        <div className="mt-auto pt-4">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="font-semibold tabular-nums">{formatPrice(product.price)}</p>
+              {product.oldPrice && Number(product.oldPrice) > Number(product.price) && <p className="mt-0.5 text-xs text-muted-foreground line-through">{formatPrice(product.oldPrice)}</p>}
+              <p className="mt-1 text-[10px] text-muted-foreground">{product.weightGrams ? `${product.weightGrams} г` : ""}{product.weightGrams && product.pieces ? " · " : ""}{product.pieces ? `${product.pieces} шт.` : ""}</p>
+            </div>
           </div>
           {product.status === "ACTIVE" ? (
-            <Button type="button" size="icon" className="size-10 shrink-0 rounded-full" aria-label={`Добавить ${product.name} в корзину`} onClick={() => addItem(product)}>
-              <Plus aria-hidden="true" />
+            <Button type="button" size="sm" className="mt-4 h-10 w-full rounded-full text-xs sm:text-sm" aria-label={`Добавить ${product.name} в корзину`} onClick={() => addItem(product)}>
+              <Plus data-icon="inline-start" aria-hidden="true" />В корзину
             </Button>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-2 text-[10px] text-muted-foreground"><Sparkles aria-hidden="true" />Нет в наличии</span>
+            <span className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-secondary px-3 py-2 text-xs text-muted-foreground"><Sparkles aria-hidden="true" />Нет в наличии</span>
           )}
         </div>
       </div>

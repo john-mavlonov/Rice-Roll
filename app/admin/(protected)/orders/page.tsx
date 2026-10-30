@@ -10,10 +10,12 @@ import { formatDateTime, formatPrice } from "@/lib/format"
 
 export const dynamic = "force-dynamic"
 type SearchParams = Promise<{ q?: string; fulfillment?: string; notification?: string; page?: string; error?: string; saved?: string; deleted?: string }>
+const orderInclude = { items: { orderBy: { productName: "asc" as const } } }
+type AdminOrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>
 
 export default async function AdminOrdersPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams
-  const query = params.q?.trim() ?? ""
+  const query = params.q?.trim().slice(0, 100) ?? ""
   const fulfillment = params.fulfillment === "DELIVERY" || params.fulfillment === "PICKUP" ? params.fulfillment : undefined
   const notification = params.notification === "failed" || params.notification === "sent" ? params.notification : undefined
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
@@ -21,12 +23,38 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   if (fulfillment) filters.push({ fulfillment })
   if (notification === "failed") filters.push({ OR: [{ telegramSentAt: null }, { telegramError: { not: null } }] })
   if (notification === "sent") filters.push({ telegramSentAt: { not: null }, telegramError: null })
-  if (query) filters.push({ OR: [{ orderNumber: { contains: query, mode: "insensitive" } }, { customerName: { contains: query, mode: "insensitive" } }, { phone: { contains: query } }] })
   const where: Prisma.OrderWhereInput = filters.length ? { AND: filters } : {}
-  const [orders, count] = await Promise.all([
-    prisma.order.findMany({ where, include: { items: { orderBy: { productName: "asc" } } }, orderBy: { createdAt: "desc" }, skip: (page - 1) * 20, take: 20 }),
-    prisma.order.count({ where }),
-  ])
+  let orders: AdminOrderWithItems[] = []
+  let count = 0
+
+  if (query) {
+    const candidates = await prisma.order.findMany({
+      where,
+      select: { id: true, orderNumber: true, customerName: true, phone: true },
+      orderBy: { createdAt: "desc" },
+    })
+    const searchTerm = query.toLocaleLowerCase("ru-RU")
+    const matchingIds = candidates
+      .filter((order) => `${order.orderNumber} ${order.customerName} ${order.phone}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
+      .map((order) => order.id)
+    count = matchingIds.length
+    const pageIds = matchingIds.slice((page - 1) * 20, page * 20)
+
+    if (pageIds.length) {
+      orders = await prisma.order.findMany({
+        where: { id: { in: pageIds } },
+        include: orderInclude,
+        orderBy: { createdAt: "desc" },
+      })
+    }
+  } else {
+    const result = await Promise.all([
+      prisma.order.findMany({ where, include: orderInclude, orderBy: { createdAt: "desc" }, skip: (page - 1) * 20, take: 20 }),
+      prisma.order.count({ where }),
+    ])
+    orders = result[0]
+    count = result[1]
+  }
   const pageCount = Math.max(1, Math.ceil(count / 20))
   const queryString = new URLSearchParams()
   if (query) queryString.set("q", query)

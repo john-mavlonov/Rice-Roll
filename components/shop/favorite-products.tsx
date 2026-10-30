@@ -33,7 +33,7 @@ export function FavoriteProducts() {
   }
 
   if (data && !data.databaseReady) {
-    return <Alert><AlertTitle>Каталог пока недоступен</AlertTitle><AlertDescription>Подключите базу PostgreSQL и повторите загрузку страницы.</AlertDescription></Alert>
+    return <Alert><AlertTitle>Каталог пока недоступен</AlertTitle><AlertDescription>Проверьте путь SQLite в DATABASE_URL и повторите загрузку страницы.</AlertDescription></Alert>
   }
 
   const products = data?.products ?? []

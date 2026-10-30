@@ -1,9 +1,9 @@
 export const DEFAULT_STORE_SETTINGS = {
   id: "default",
   name: "NAMI",
-  tagline: "Суши, приготовленные с уважением к продукту",
-  aboutTitle: "Мы верим, что хороший ролл не нуждается в лишнем.",
-  aboutText: "Выбираем продукты, которые хочется есть самим, и собираем каждый заказ перед отправкой.",
+  tagline: "Роллы, которые собираем с уважением к продукту",
+  aboutTitle: "Маленький повод сделать вечер лучше.",
+  aboutText: "Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.",
   phone: "",
   address: "",
   instagramUrl: "",
@@ -39,12 +39,12 @@ export const DEFAULT_PAYMENT_SETTINGS = {
 
 export const DEFAULT_BANNER = {
   id: "default-banner",
-  title: "Море вкуса. Ничего лишнего.",
-  description: "Роллы и сеты, которые собираем вручную — из свежей рыбы и хорошего риса.",
+  title: "Вкус, к которому возвращаются",
+  description: "Роллы и сеты из свежей рыбы и хорошего риса — собираем вручную, после вашего заказа.",
   buttonText: "Выбрать роллы",
   href: "/catalog",
-  imageUrl: "/images/nami-hero.png",
-  imageAlt: "Суши и роллы, приготовленные вручную",
+  imageUrl: "/images/nami-editorial-hero.png",
+  imageAlt: "Роллы и нигири NAMI на тёмном камне, готовые к подаче",
   isActive: true,
   sortOrder: 0,
 }

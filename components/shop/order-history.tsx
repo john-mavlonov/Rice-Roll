@@ -80,7 +80,7 @@ export function OrderHistory() {
   return (
     <div className="space-y-5">
       <div className="flex justify-end"><Button type="button" variant="ghost" size="sm" onClick={clearHistory}><Trash2 data-icon="inline-start" aria-hidden="true" />Очистить историю</Button></div>
-      {data && !data.databaseReady && <Alert><AlertTitle>Повтор заказа пока недоступен</AlertTitle><AlertDescription>Подключите PostgreSQL, чтобы проверить актуальность блюд и повторить покупку.</AlertDescription></Alert>}
+      {data && !data.databaseReady && <Alert><AlertTitle>Повтор заказа пока недоступен</AlertTitle><AlertDescription>Настройте SQLite, чтобы проверить актуальность блюд и повторить покупку.</AlertDescription></Alert>}
       {orders.map((order) => (
         <article key={order.orderNumber} className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-4">

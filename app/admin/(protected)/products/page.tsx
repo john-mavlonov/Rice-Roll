@@ -17,14 +17,17 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   const query = params.q?.trim() ?? ""
   const [rows, categories] = await Promise.all([
     prisma.product.findMany({
-      where: query ? { OR: [{ name: { contains: query, mode: "insensitive" } }, { ingredients: { contains: query, mode: "insensitive" } }] } : {},
       include: { category: { select: { id: true, name: true, slug: true } }, images: { orderBy: { sortOrder: "asc" } } },
       orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
-      take: 100,
+      take: query ? 500 : 100,
     }),
     prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ])
-  const products: ProductCardData[] = rows.map((product) => ({
+  const searchTerm = query.toLocaleLowerCase("ru-RU")
+  const filteredRows = query
+    ? rows.filter((product) => `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
+    : rows
+  const products: ProductCardData[] = filteredRows.map((product) => ({
     id: product.id,
     name: product.name,
     slug: product.slug,

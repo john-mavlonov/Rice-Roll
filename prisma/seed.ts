@@ -8,12 +8,16 @@ async function main() {
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
   const adminPassword = process.env.ADMIN_PASSWORD
 
-  if (adminEmail && adminPassword) {
+  const existingAdmin = await prisma.admin.findFirst()
+
+  if (adminEmail || adminPassword) {
+    if (!adminEmail || !adminPassword) {
+      throw new Error("Set both ADMIN_EMAIL and ADMIN_PASSWORD to create the first administrator.")
+    }
     if (adminPassword.length < 12) {
       throw new Error("ADMIN_PASSWORD must contain at least 12 characters.")
     }
 
-    const existingAdmin = await prisma.admin.findFirst()
     if (!existingAdmin) {
       await prisma.admin.create({
         data: {
@@ -24,8 +28,10 @@ async function main() {
       })
       console.info("Created the initial administrator account.")
     }
-  } else if ((await prisma.admin.count()) === 0) {
+  } else if (!existingAdmin && process.env.NODE_ENV === "production") {
     throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD before creating the first administrator.")
+  } else if (!existingAdmin) {
+    console.info("Skipped local administrator creation because ADMIN_EMAIL and ADMIN_PASSWORD are not set.")
   }
 
   const categoryIds = new Map<string, string>()
@@ -108,12 +114,12 @@ async function main() {
   if (!(await prisma.banner.findFirst())) {
     await prisma.banner.create({
       data: {
-        title: "Море вкуса. Ничего лишнего.",
-        description: "Роллы и сеты, которые собираем вручную — из свежей рыбы и хорошего риса.",
+        title: "Вкус, к которому возвращаются",
+        description: "Роллы и сеты из свежей рыбы и хорошего риса — собираем вручную, после вашего заказа.",
         buttonText: "Выбрать роллы",
         href: "/catalog",
-        imageUrl: "/images/nami-hero.png",
-        imageAlt: "Суши и роллы, приготовленные вручную",
+        imageUrl: "/images/nami-editorial-hero.png",
+        imageAlt: "Роллы и нигири NAMI на тёмном камне, готовые к подаче",
         sortOrder: 0,
       },
     })

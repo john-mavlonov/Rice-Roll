@@ -5,7 +5,7 @@ export function DatabaseNotice({ compact = false }: { compact?: boolean }) {
   return (
     <Alert className="border-accent/30 bg-accent/5">
       <Database aria-hidden="true" />
-      <AlertTitle>Каталог появится после подключения PostgreSQL</AlertTitle>
+      <AlertTitle>Меню скоро появится</AlertTitle>
       <AlertDescription>
         {compact
           ? "Подключите базу данных и выполните миграцию и seed, чтобы включить меню и оформление заказов."
