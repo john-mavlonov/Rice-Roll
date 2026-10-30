@@ -41,7 +41,7 @@ export function StoreHero({
             <h1 className="font-display max-w-[600px] text-5xl leading-[0.97] font-medium tracking-[-0.045em] sm:text-6xl lg:text-[76px]">{banner.title}</h1>
             <p className="mt-5 max-w-[440px] text-sm leading-6 text-white/80 sm:mt-6 sm:text-base sm:leading-7">{banner.description}</p>
             <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8">
-              <Button render={<Link href={banner.href} />} className="h-12 rounded-full bg-background px-6 text-sm text-foreground hover:bg-white/90">
+              <Button nativeButton={false} render={<Link href={banner.href} />} className="h-12 rounded-full bg-store-secondary px-6 text-sm text-store-primary hover:bg-store-secondary/90">
                 {banner.buttonText}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
               </Button>
               <span className="flex items-center gap-2 rounded-full border border-white/20 bg-black/15 px-4 py-3 text-xs text-white/90 backdrop-blur-sm">

@@ -26,7 +26,7 @@ export function CartDrawer() {
               <p className="font-display text-2xl">Пока пусто</p>
               <p className="mt-2 text-sm text-muted-foreground">Выберите роллы — мы бережно соберём их для вас.</p>
             </div>
-            <Button type="button" onClick={closeCart} className="mt-1 rounded-full px-6">Перейти в меню</Button>
+            <Button type="button" onClick={() => { closeCart(); router.push("/catalog") }} className="mt-1 rounded-full px-6">Перейти в меню</Button>
           </div>
         ) : (
           <>

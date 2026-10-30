@@ -129,7 +129,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
   }
 
   if (!isHydrated) return <div className="flex min-h-52 items-center justify-center text-muted-foreground"><LoaderCircle className="animate-spin" aria-label="Загружаем корзину" /></div>
-  if (!items.length) return <div className="rounded-3xl border border-dashed border-border px-6 py-12 text-center"><h2 className="font-display text-2xl">Корзина пуста</h2><p className="mt-2 text-sm text-muted-foreground">Выберите блюда из меню, и мы подготовим заказ.</p><Button render={<a href="/catalog" />} className="mt-5 rounded-full">Перейти в меню</Button></div>
+  if (!items.length) return <div className="rounded-3xl border border-dashed border-border px-6 py-12 text-center"><h2 className="font-display text-2xl">Корзина пуста</h2><p className="mt-2 text-sm text-muted-foreground">Выберите блюда из меню, и мы подготовим заказ.</p><Button nativeButton={false} render={<a href="/catalog" />} className="mt-5 rounded-full">Перейти в меню</Button></div>
 
   return (
     <form onSubmit={submitOrder} className="grid gap-8 lg:grid-cols-[1fr_390px] lg:items-start">

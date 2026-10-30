@@ -23,7 +23,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2 text-[11px] sm:px-6 lg:px-10">
             <p className="flex items-center gap-2 tracking-[0.02em]">
               <span className="size-1.5 rounded-full bg-store-accent" aria-hidden="true" />
-              <span>{context.databaseReady ? status.label : "Свежие роллы — как только подключим меню"}</span>
+              <span>{context.databaseReady ? status.label : "Свежая рыба каждый день · доставка и самовывоз"}</span>
             </p>
             <div className="hidden items-center gap-5 text-primary-foreground/75 sm:flex">
               {context.settings.address && <span className="flex items-center gap-1.5"><MapPin aria-hidden="true" />{context.settings.address}</span>}

@@ -105,7 +105,7 @@ export default async function HomePage() {
       <section className="mx-auto max-w-[1440px] px-4 pb-14 sm:px-6 lg:px-10">
         <div className="flex flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground">Собираем вручную. Доставляем с заботой.</p>
-          <Button render={<Link href="/catalog" />} variant="ghost" className="w-fit rounded-full">Открыть меню <ArrowRight data-icon="inline-end" aria-hidden="true" /></Button>
+          <Button nativeButton={false} render={<Link href="/catalog" />} variant="ghost" className="w-fit rounded-full">Открыть меню <ArrowRight data-icon="inline-end" aria-hidden="true" /></Button>
         </div>
       </section>
     </>

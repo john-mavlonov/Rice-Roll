@@ -30,7 +30,7 @@ export default async function AdminDashboardPage() {
     <div>
       <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">ПАНЕЛЬ NAMI</p><h1 className="font-display mt-2 text-4xl tracking-[-0.04em] sm:text-5xl">Добрый день</h1><p className="mt-2 text-sm text-muted-foreground">Коротко о том, что происходит в магазине.</p></div>
-        <Button render={<Link href="/admin/orders" />} className="w-fit rounded-full">Открыть заказы<ArrowRight data-icon="inline-end" aria-hidden="true" /></Button>
+        <Button nativeButton={false} render={<Link href="/admin/orders" />} className="w-fit rounded-full">Открыть заказы<ArrowRight data-icon="inline-end" aria-hidden="true" /></Button>
       </header>
 
       <section aria-label="Показатели магазина" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
