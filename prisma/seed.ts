@@ -10,15 +10,15 @@ async function main() {
 
   const existingAdmin = await prisma.admin.findFirst()
 
-  if (adminEmail || adminPassword) {
-    if (!adminEmail || !adminPassword) {
-      throw new Error("Set both ADMIN_EMAIL and ADMIN_PASSWORD to create the first administrator.")
-    }
-    if (adminPassword.length < 12) {
-      throw new Error("ADMIN_PASSWORD must contain at least 8 characters.")
-    }
+  if (!existingAdmin) {
+    if (adminEmail || adminPassword) {
+      if (!adminEmail || !adminPassword) {
+        throw new Error("Set both ADMIN_EMAIL and ADMIN_PASSWORD to create the first administrator.")
+      }
+      if (adminPassword.length < 8) {
+        throw new Error("ADMIN_PASSWORD must contain at least 8 characters.")
+      }
 
-    if (!existingAdmin) {
       await prisma.admin.create({
         data: {
           email: adminEmail,
@@ -27,11 +27,11 @@ async function main() {
         },
       })
       console.info("Created the initial administrator account.")
+    } else if (process.env.NODE_ENV === "production") {
+      throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD before creating the first administrator.")
+    } else {
+      console.info("Skipped local administrator creation because ADMIN_EMAIL and ADMIN_PASSWORD are not set.")
     }
-  } else if (!existingAdmin && process.env.NODE_ENV === "production") {
-    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD before creating the first administrator.")
-  } else if (!existingAdmin) {
-    console.info("Skipped local administrator creation because ADMIN_EMAIL and ADMIN_PASSWORD are not set.")
   }
 
   const categoryIds = new Map<string, string>()
