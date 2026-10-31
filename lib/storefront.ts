@@ -37,7 +37,7 @@ export type ProductCardData = {
 
 export type PublicStoreSettings = Pick<StoreSettings,
   "id" | "name" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "logoUrl" |
-  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "timeZone"
+  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "timeZone" | "statusBannerMode" | "statusBannerText"
 >
 
 export type PublicDeliverySettings = Pick<DeliverySettings,
@@ -140,7 +140,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
   const [settings, delivery, payment, workingHours, banners, homeSections, integrations] = await Promise.all([
     prisma.storeSettings.findUnique({
       where: { id: "default" },
-      select: { id: true, name: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true },
+      select: { id: true, name: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true },
     }),
     prisma.deliverySettings.findUnique({
       where: { id: "default" },
@@ -174,7 +174,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       ? homeSections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder }))
       : DEFAULT_HOME_SECTIONS,
   }
-}, ["nami-store-context-v2"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v3"], { revalidate: 120, tags: ["nami-storefront"] })
 
 export async function getStoreContext(): Promise<StoreContext> {
   if (!isDatabaseConfigured()) return defaultContext()

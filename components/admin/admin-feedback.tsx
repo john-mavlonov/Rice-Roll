@@ -13,6 +13,7 @@ const messages: Record<string, string> = {
   sections: "Не удалось сохранить порядок блоков.",
   telegram: "Не удалось отправить сообщение в Telegram. Проверьте настройки бота.",
   integration: "Проверьте формат Telegram-токена, chat ID и ключа Яндекса.",
+  "telegram-template": "Шаблон Telegram должен содержать текст и быть не длиннее 3500 символов.",
   "auth-secret": "Для шифрования ключей требуется AUTH_SECRET длиной не менее 32 символов.",
 }
 

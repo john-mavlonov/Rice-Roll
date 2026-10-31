@@ -1,6 +1,7 @@
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { ImageUrlField } from "@/components/admin/image-fields"
 import { TelegramTestButton } from "@/components/admin/telegram-test-button"
+import { TelegramTemplateEditor } from "@/components/admin/telegram-template-editor"
 import { YandexTestButton } from "@/components/admin/yandex-test-button"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -65,6 +66,10 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <div><Label htmlFor="accent-color">Акцентный цвет</Label><Input id="accent-color" type="color" name="accentColor" defaultValue={settings.accentColor} className="mt-2 h-12 p-1" /></div>
           </fieldset>
           <label className="flex items-center gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="size-4 accent-[var(--store-primary)]" /><span><strong>Принимать заказы</strong><span className="mt-1 block text-xs text-muted-foreground">Ручное включение или приостановка оформления.</span></span></label>
+          <fieldset className="grid gap-4 rounded-2xl border border-border/70 p-4 md:grid-cols-2"><legend className="px-1 text-xs font-semibold">Плашка режима работы</legend>
+            <div><Label htmlFor="status-banner-mode">Когда показывать</Label><select id="status-banner-mode" name="statusBannerMode" required defaultValue={settings.statusBannerMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="ALWAYS">Показывать всегда</option><option value="OPEN">Только во время работы</option><option value="CLOSED">Только в нерабочее время</option><option value="HIDDEN">Не показывать</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">Режим учитывает расписание и состояние приёма заказов.</p></div>
+            <div><Label htmlFor="status-banner-text">Текст плашки</Label><Input id="status-banner-text" name="statusBannerText" maxLength={180} defaultValue={settings.statusBannerText} placeholder="Пустое поле показывает текущий статус" className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Оставьте пустым, чтобы автоматически показывать статус ресторана.</p></div>
+          </fieldset>
           <Button type="submit" className="rounded-full">Сохранить оформление</Button>
         </form>
       </section>
@@ -122,6 +127,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${geocoderConfigured ? "text-primary" : "text-muted-foreground"}`}>{geocoderConfigured ? "Подсказки адреса настроены." : "Ключ Яндекса не задан."}</p><YandexTestButton configured={geocoderConfigured} /></div>
             </section>
           </div>
+          <TelegramTemplateEditor initialTemplate={integrations.telegramOrderTemplate} />
           <Button type="submit" className="w-fit rounded-full">Сохранить интеграции</Button>
         </form>
       </section>

@@ -14,6 +14,8 @@ export const DEFAULT_STORE_SETTINGS = {
   accentColor: "#D87958",
   acceptingOrders: true,
   timeZone: "Europe/Moscow",
+  statusBannerMode: "ALWAYS",
+  statusBannerText: "",
 }
 
 export const DEFAULT_DELIVERY_SETTINGS = {

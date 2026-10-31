@@ -1,15 +1,18 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE } from "@/lib/telegram-template"
 
 type StoredIntegrationSettings = {
   telegramBotTokenEncrypted: string | null
   telegramChatId: string | null
+  telegramOrderTemplate: string | null
   yandexGeocoderKeyEncrypted: string | null
 }
 
 export type IntegrationConfig = {
   telegramBotToken: string | null
   telegramChatId: string | null
+  telegramOrderTemplate: string
   yandexGeocoderApiKey: string | null
 }
 
@@ -51,6 +54,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
         select: {
           telegramBotTokenEncrypted: true,
           telegramChatId: true,
+          telegramOrderTemplate: true,
           yandexGeocoderKeyEncrypted: true,
         },
       })
@@ -64,6 +68,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
   return {
     telegramBotToken: telegramToken || process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
     telegramChatId: stored?.telegramChatId?.trim() || process.env.TELEGRAM_CHAT_ID?.trim() || null,
+    telegramOrderTemplate: stored?.telegramOrderTemplate?.trim() ? stored.telegramOrderTemplate : DEFAULT_TELEGRAM_ORDER_TEMPLATE,
     yandexGeocoderApiKey: yandexKey || process.env.YANDEX_GEOCODER_API_KEY?.trim() || null,
   }
 }

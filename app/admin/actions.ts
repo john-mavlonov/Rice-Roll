@@ -1,6 +1,7 @@
 "use server"
 
 import { Prisma } from "@prisma/client"
+import { compare, hash } from "bcryptjs"
 import { revalidatePath, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
@@ -11,6 +12,8 @@ import { categoryFormSchema, hexColorSchema, productFormSchema } from "@/lib/sch
 import { slugify } from "@/lib/slug"
 import { sendTelegramOrder } from "@/lib/telegram"
 import { encryptIntegrationSecret } from "@/lib/integrations"
+import { consumeRateLimit } from "@/lib/rate-limit"
+import { TELEGRAM_TEMPLATE_MAX_LENGTH } from "@/lib/telegram-template"
 
 const imageListSchema = z.array(z.object({
   url: z.string().regex(/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/).max(500),
@@ -20,6 +23,11 @@ const imageListSchema = z.array(z.object({
 function field(formData: FormData, key: string) {
   const value = formData.get(key)
   return typeof value === "string" ? value.trim() : ""
+}
+
+function rawField(formData: FormData, key: string) {
+  const value = formData.get(key)
+  return typeof value === "string" ? value : ""
 }
 
 function localImage(value: string) {
@@ -200,16 +208,19 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const secondaryColor = field(formData, "secondaryColor")
   const accentColor = field(formData, "accentColor")
   const timeZone = field(formData, "timeZone")
+  const statusBannerMode = field(formData, "statusBannerMode")
+  const statusBannerText = field(formData, "statusBannerText")
   const validText = name.length >= 2 && name.length <= 100 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
   const validUrls = [instagramUrl, vkUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
+  const validStatusBanner = ["ALWAYS", "OPEN", "CLOSED", "HIDDEN"].includes(statusBannerMode) && statusBannerText.length <= 180
   let validTimeZone = false
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
-  if (!validText || !validUrls || !validTimeZone || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+  if (!validText || !validUrls || !validTimeZone || !validStatusBanner || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
   await prisma.storeSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone },
-    update: { name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone },
+    create: { id: "default", name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
+    update: { name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
   })
   refreshStorefront()
   redirect("/admin/settings?saved=1")
@@ -295,6 +306,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   await requireAdmin()
   const telegramBotToken = field(formData, "telegramBotToken")
   const telegramChatId = field(formData, "telegramChatId")
+  const telegramOrderTemplate = rawField(formData, "telegramOrderTemplate")
   const yandexGeocoderApiKey = field(formData, "yandexGeocoderApiKey")
   const clearTelegramBotToken = formData.get("clearTelegramBotToken") === "on"
   const clearTelegramChatId = formData.get("clearTelegramChatId") === "on"
@@ -302,8 +314,10 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
 
   const validTelegramToken = !telegramBotToken || /^\d+:[A-Za-z0-9_-]{20,}$/.test(telegramBotToken)
   const validChatId = !telegramChatId || /^-?\d{3,30}$/.test(telegramChatId) || /^@[A-Za-z0-9_]{5,32}$/.test(telegramChatId)
+  const validTelegramTemplate = Boolean(telegramOrderTemplate.trim()) && telegramOrderTemplate.length <= TELEGRAM_TEMPLATE_MAX_LENGTH
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   if (!validTelegramToken || !validChatId || !validYandexKey) redirect("/admin/settings?error=integration")
+  if (!validTelegramTemplate) redirect("/admin/settings?error=telegram-template")
   if ((telegramBotToken || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
     redirect("/admin/settings?error=auth-secret")
   }
@@ -326,11 +340,13 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       id: "default",
       telegramBotTokenEncrypted,
       telegramChatId: clearTelegramChatId ? null : telegramChatId || null,
+      telegramOrderTemplate,
       yandexGeocoderKeyEncrypted,
     },
     update: {
       telegramBotTokenEncrypted,
       telegramChatId: clearTelegramChatId ? null : telegramChatId || current?.telegramChatId || null,
+      telegramOrderTemplate,
       yandexGeocoderKeyEncrypted,
     },
   })
@@ -414,4 +430,57 @@ export async function retryTelegramAction(formData: FormData) {
   }
   revalidatePath("/admin/orders")
   redirect("/admin/orders?saved=1")
+}
+
+export async function updateAdminAccountAction(formData: FormData) {
+  const user = await requireAdmin()
+  const admin = await prisma.admin.findUnique({
+    where: { id: user.id },
+    select: { id: true, email: true, passwordHash: true },
+  })
+  if (!admin) redirect("/admin/login")
+
+  const currentPassword = rawField(formData, "currentPassword")
+  const newEmail = field(formData, "newEmail").toLowerCase()
+  const newPassword = rawField(formData, "newPassword")
+  const confirmPassword = rawField(formData, "confirmPassword")
+  const passwordRequested = Boolean(newPassword || confirmPassword)
+  const emailChanged = Boolean(newEmail && newEmail !== admin.email.toLowerCase())
+
+  if (newEmail && !z.string().email().max(254).safeParse(newEmail).success) {
+    redirect("/admin/account?error=invalid-email")
+  }
+  if (passwordRequested && newPassword !== confirmPassword) {
+    redirect("/admin/account?error=password-mismatch")
+  }
+  if (passwordRequested && ([...newPassword].length < 12 || Buffer.byteLength(newPassword, "utf8") > 72)) {
+    redirect("/admin/account?error=weak-password")
+  }
+  if (!emailChanged && !passwordRequested) {
+    redirect("/admin/account?error=no-changes")
+  }
+  if (!currentPassword || currentPassword.length > 200) {
+    redirect("/admin/account?error=current-password")
+  }
+  if (!consumeRateLimit(`admin-account-change:${admin.id}`, 5, 15 * 60_000).allowed) {
+    redirect("/admin/account?error=rate-limit")
+  }
+  if (!(await compare(currentPassword, admin.passwordHash))) {
+    redirect("/admin/account?error=current-password")
+  }
+
+  const data: { email?: string; passwordHash?: string } = {}
+  if (emailChanged) data.email = newEmail
+  if (passwordRequested) data.passwordHash = await hash(newPassword, 12)
+
+  try {
+    await prisma.admin.update({ where: { id: admin.id }, data })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      redirect("/admin/account?error=email-in-use")
+    }
+    throw error
+  }
+
+  await signOut({ redirectTo: "/admin/login?accountUpdated=1" })
 }

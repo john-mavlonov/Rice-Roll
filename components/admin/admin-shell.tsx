@@ -4,7 +4,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { ThemeToggle } from "@/components/shop/theme-toggle"
 import { usePathname } from "next/navigation"
-import { ArrowUpRight, ClipboardList, LayoutDashboard, LogOut, Package, PanelsTopLeft, Settings2, Tags } from "lucide-react"
+import { ArrowUpRight, ClipboardList, LayoutDashboard, LogOut, Package, PanelsTopLeft, Settings2, Tags, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { logoutAction } from "@/app/admin/actions"
 
@@ -15,6 +15,7 @@ const links = [
   { href: "/admin/categories", label: "Категории", icon: Tags },
   { href: "/admin/homepage", label: "Главная", icon: PanelsTopLeft },
   { href: "/admin/settings", label: "Настройки", icon: Settings2 },
+  { href: "/admin/account", label: "Учётная запись", icon: UserRound },
 ]
 
 export function AdminShell({ children, storeName, logoUrl, adminName }: { children: React.ReactNode; storeName: string; logoUrl: string | null; adminName: string }) {

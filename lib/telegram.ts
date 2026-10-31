@@ -1,13 +1,14 @@
 import type { Prisma } from "@prisma/client"
-import { escapeHtml, formatPrice } from "@/lib/format"
+import { formatPrice } from "@/lib/format"
 import { getIntegrationConfig } from "@/lib/integrations"
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
 const orderWithItems = {
   items: { orderBy: { productName: "asc" as const } },
 }
 
 type OrderForNotification = Prisma.OrderGetPayload<{ include: typeof orderWithItems }>
-type TelegramConfig = { token: string; chatId: string }
+type TelegramConfig = { token: string; chatId: string; orderTemplate: string }
 
 type TelegramApiResponse = {
   ok?: boolean
@@ -19,7 +20,7 @@ async function telegramConfig(): Promise<TelegramConfig | null> {
   const integrations = await getIntegrationConfig()
   const token = integrations.telegramBotToken?.trim()
   const chatId = integrations.telegramChatId?.trim()
-  return token && chatId ? { token, chatId } : null
+  return token && chatId ? { token, chatId, orderTemplate: integrations.telegramOrderTemplate } : null
 }
 
 async function telegramRequest<T extends TelegramApiResponse>(config: TelegramConfig, method: string, body?: Record<string, unknown>) {
@@ -48,29 +49,32 @@ export async function sendTelegramOrder(order: OrderForNotification) {
   const config = await telegramConfig()
   if (!config) throw new Error("Telegram notification is not configured")
 
-  const fulfillment = order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"
-  const payment = order.paymentMethod === "TRANSFER" ? "Перевод" : "Наличные при самовывозе"
-  const lines = [
-    `<b>Новый заказ ${escapeHtml(order.orderNumber)}</b>`,
-    `${fulfillment} · ${payment}`,
-    `Имя: ${escapeHtml(order.customerName)}`,
-    `Телефон: ${escapeHtml(order.phone)}`,
-  ]
-
-  if (order.address) lines.push(`Адрес: ${escapeHtml(order.address)}`)
-  if (order.distanceKm) lines.push(`Расстояние: ${escapeHtml(order.distanceKm.toString())} км`)
-  if (order.outOfZone) lines.push("⚠️ Адрес за пределами обычной зоны доставки")
-  lines.push("", "<b>Состав заказа</b>")
-  for (const item of order.items) {
-    lines.push(`${escapeHtml(item.productName)} × ${item.quantity} — ${escapeHtml(formatPrice(item.lineTotal.toString()))}`)
+  const values: TelegramOrderTemplateValues = {
+    order_number: order.orderNumber,
+    customer_name: order.customerName,
+    phone: order.phone,
+    products: order.items.length
+      ? order.items.map((item) => `• ${item.productName} × ${item.quantity} — ${formatPrice(item.lineTotal.toString())}`).join("\n")
+      : "—",
+    subtotal: formatPrice(order.subtotal.toString()),
+    delivery_price: formatPrice(order.deliveryFee.toString()),
+    total_price: formatPrice(order.total.toString()),
+    address: order.address?.trim() || "—",
+    payment_method: order.paymentMethod === "TRANSFER" ? "Перевод" : "Наличные при самовывозе",
+    fulfillment: order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз",
+    comment: order.comment?.trim() || "—",
+    distance: order.distanceKm === null
+      ? "—"
+      : `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(Number(order.distanceKm.toString()))} км`,
+    out_of_zone: order.outOfZone ? "Да — адрес за пределами обычной зоны доставки" : "Нет",
   }
-  if (order.comment) lines.push("", `Комментарий: ${escapeHtml(order.comment)}`)
-  lines.push("", `Сумма: <b>${escapeHtml(formatPrice(order.total.toString()))}</b>`)
+  const rendered = renderTelegramOrderTemplate(config.orderTemplate || DEFAULT_TELEGRAM_ORDER_TEMPLATE, values).trim()
+  if (!rendered) throw new Error("Telegram order template produced an empty message")
+  const text = Array.from(rendered).slice(0, 4096).join("")
 
   await telegramRequest<TelegramApiResponse>(config, "sendMessage", {
     chat_id: config.chatId,
-    text: lines.join("\n"),
-    parse_mode: "HTML",
+    text,
     disable_web_page_preview: true,
   })
 }
