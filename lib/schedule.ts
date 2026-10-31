@@ -45,6 +45,28 @@ function openingLabel(date: Date, time: string, timeZone: string, offsetDays: nu
 
 export type RestaurantStatus = { isOpen: boolean; label: string; nextOpening: string | null }
 
+export function getTodayHoursLabel(
+  settings: Pick<PublicStoreSettings, "timeZone">,
+  schedule: PublicWorkingHours[],
+  now = new Date(),
+) {
+  let current
+  try {
+    current = timeParts(now, settings.timeZone)
+  } catch {
+    current = timeParts(now, "UTC")
+  }
+
+  const today = schedule.find((day) => day.weekday === current.weekday)
+  if (!today) return "График не настроен"
+  if (today.isClosed) return "Сегодня выходной"
+
+  const intervals = parseIntervals(today.intervals)
+  return intervals.length
+    ? `Сегодня: ${intervals.map((interval) => `${interval.open}–${interval.close}`).join(", ")}`
+    : "График не настроен"
+}
+
 export function getRestaurantStatus(
   settings: Pick<PublicStoreSettings, "acceptingOrders" | "timeZone">,
   schedule: PublicWorkingHours[],

@@ -4,10 +4,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { prisma } from "@/lib/db"
 import { formatDateTime, formatPrice } from "@/lib/format"
+import { getStoreContext } from "@/lib/storefront"
 
 export const dynamic = "force-dynamic"
 
 export default async function AdminDashboardPage() {
+  const { settings } = await getStoreContext()
   const start = new Date()
   start.setHours(0, 0, 0, 0)
   const [todayOrders, activeProducts, categories, failedNotifications, recentOrders, revenue] = await Promise.all([
@@ -41,7 +43,7 @@ export default async function AdminDashboardPage() {
 
       <section className="mt-10 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
         <div className="mb-5 flex items-end justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">ПОСЛЕДНИЕ</p><h2 className="font-display mt-2 text-2xl">Новые заказы</h2></div><Link href="/admin/orders" className="text-xs font-medium text-store-primary hover:underline">Все заказы</Link></div>
-        {recentOrders.length ? <div className="divide-y divide-border/70">{recentOrders.map((order) => <Link key={order.id} href={`/admin/orders?q=${encodeURIComponent(order.orderNumber)}`} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"><div className="min-w-40"><p className="text-sm font-semibold">{order.orderNumber}</p><p className="mt-1 text-[11px] text-muted-foreground">{order.customerName} · {formatDateTime(order.createdAt)}</p></div><div className="flex items-center gap-3"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge><span className="text-sm font-semibold">{formatPrice(order.total.toString())}</span>{order.telegramSentAt ? <span className="size-2 rounded-full bg-primary" title="Telegram отправлен" /> : <span className="size-2 rounded-full bg-accent" title="Telegram не отправлен" />}</div></Link>)}</div> : <p className="rounded-2xl bg-secondary/45 px-4 py-8 text-center text-sm text-muted-foreground">Пока нет заказов. Они появятся здесь после оформления.</p>}
+        {recentOrders.length ? <div className="divide-y divide-border/70">{recentOrders.map((order) => <Link key={order.id} href={`/admin/orders?q=${encodeURIComponent(order.orderNumber)}`} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"><div className="min-w-40"><p className="text-sm font-semibold">{order.orderNumber}</p><p className="mt-1 text-[11px] text-muted-foreground">{order.customerName} · {formatDateTime(order.createdAt, settings.timeZone)}</p></div><div className="flex items-center gap-3"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge><span className="text-sm font-semibold">{formatPrice(order.total.toString())}</span>{order.telegramSentAt ? <span className="size-2 rounded-full bg-primary" title="Telegram отправлен" /> : <span className="size-2 rounded-full bg-accent" title="Telegram не отправлен" />}</div></Link>)}</div> : <p className="rounded-2xl bg-secondary/45 px-4 py-8 text-center text-sm text-muted-foreground">Пока нет заказов. Они появятся здесь после оформления.</p>}
       </section>
 
       <section className="mt-6 grid gap-3 md:grid-cols-3">

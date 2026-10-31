@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { useCart, type CartLine } from "@/components/shop/cart-context"
-import { formatDate, formatPrice } from "@/lib/format"
+import { formatDateTime, formatPrice } from "@/lib/format"
 import type { ProductCardData } from "@/lib/storefront"
 
 type HistoryItem = { productId: string; name: string; imageUrl: string; imageAlt: string; quantity: number; price: string }
@@ -29,7 +29,7 @@ function readHistory(): HistoryOrder[] {
   }
 }
 
-export function OrderHistory() {
+export function OrderHistory({ timeZone }: { timeZone: string }) {
   const [orders, setOrders] = useState<HistoryOrder[]>([])
   const [hydrated, setHydrated] = useState(false)
   const { replaceItems, openCart } = useCart()
@@ -84,7 +84,7 @@ export function OrderHistory() {
       {orders.map((order) => (
         <article key={order.orderNumber} className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-4">
-            <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЗАКАЗ</p><h2 className="font-display mt-1 text-2xl">{order.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">{formatDate(order.createdAt)} · {order.fulfillment === "PICKUP" ? "самовывоз" : "доставка"}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЗАКАЗ</p><h2 className="font-display mt-1 text-2xl">{order.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">{formatDateTime(order.createdAt, timeZone)} · {order.fulfillment === "PICKUP" ? "самовывоз" : "доставка"}</p></div>
             <div className="text-right"><p className="font-semibold tabular-nums">{formatPrice(order.total)}</p><Button type="button" size="sm" className="mt-3 rounded-full" disabled={!data?.databaseReady} onClick={() => repeatOrder(order)}><RotateCcw data-icon="inline-start" aria-hidden="true" />Повторить</Button></div>
           </div>
           <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">

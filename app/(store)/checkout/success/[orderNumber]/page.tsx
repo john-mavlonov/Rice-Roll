@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { DatabaseNotice } from "@/components/shop/database-notice"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
 import { formatDateTime, formatPrice } from "@/lib/format"
+import { getStoreContext } from "@/lib/storefront"
 
 export const metadata: Metadata = { title: "Заказ оформлен" }
 export const dynamic = "force-dynamic"
@@ -27,6 +28,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
     return <div className="mx-auto max-w-3xl px-4 py-12"><DatabaseNotice /></div>
   }
   if (!order) notFound()
+  const { settings } = await getStoreContext()
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-20 pt-12 sm:px-6 sm:pt-16">
@@ -46,7 +48,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
               {payment?.transferDetails ? <div className="mt-3 space-y-2 text-sm"><p><span className="text-muted-foreground">Банк: </span>{payment.bankName || "—"}</p><p><span className="text-muted-foreground">Получатель: </span>{payment.recipientName || "—"}</p><p className="font-semibold">{payment.transferDetails}</p>{payment.instructions && <p className="whitespace-pre-line text-xs leading-5 text-muted-foreground">{payment.instructions}</p>}{payment.qrCodeImage && <img src={payment.qrCodeImage} alt="QR-код для оплаты" className="mt-4 size-48 rounded-2xl border border-border object-contain" />}</div> : <p className="mt-2 text-sm leading-6 text-muted-foreground">Реквизиты ещё не настроены. Мы свяжемся с вами для подтверждения оплаты.</p>}
             </div>
           ) : <p className="rounded-2xl bg-secondary/60 p-4 text-sm">Оплата наличными при получении заказа.</p>}
-          <p className="text-xs text-muted-foreground">Создан: {formatDateTime(order.createdAt)}</p>
+          <p className="text-xs text-muted-foreground">Создан: {formatDateTime(order.createdAt, settings.timeZone)}</p>
           <div className="flex flex-wrap gap-3 pt-1"><Button nativeButton={false} render={<Link href="/catalog" />} className="rounded-full">Вернуться в меню</Button><Button render={<Link href="/history" />} variant="outline" className="rounded-full">История заказов</Button></div>
         </div>
       </section>

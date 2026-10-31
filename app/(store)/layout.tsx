@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/shop/site-footer"
 import { MobileNav } from "@/components/shop/mobile-nav"
 import { getBrandStyle } from "@/lib/brand-style"
 import { getStoreContext } from "@/lib/storefront"
-import { getRestaurantStatus } from "@/lib/schedule"
+import { getRestaurantStatus, getTodayHoursLabel } from "@/lib/schedule"
 
 export const dynamic = "force-dynamic"
 
@@ -27,7 +27,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
             </p>
             <div className="hidden items-center gap-5 text-primary-foreground/75 sm:flex">
               {context.settings.address && <span className="flex items-center gap-1.5"><MapPin aria-hidden="true" />{context.settings.address}</span>}
-              <span className="flex items-center gap-1.5"><Clock3 aria-hidden="true" />11:00 — 23:00</span>
+              <span className="flex items-center gap-1.5"><Clock3 aria-hidden="true" />{context.databaseReady ? getTodayHoursLabel(context.settings, context.workingHours) : "Часы работы настраиваются"}</span>
             </div>
           </div>
         </div>

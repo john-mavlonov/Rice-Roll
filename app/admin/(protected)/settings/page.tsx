@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { prisma } from "@/lib/db"
 import { getStoreContext } from "@/lib/storefront"
 import { getIntegrationConfig } from "@/lib/integrations"
+import { getTimeZoneOptions } from "@/lib/time-zones"
 import { updateDeliverySettingsAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
 export const dynamic = "force-dynamic"
@@ -35,6 +36,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const geocoderConfigured = Boolean(integrations.yandexGeocoderApiKey)
   const telegramConfigured = Boolean(integrations.telegramBotToken && integrations.telegramChatId)
   const { settings, delivery, payment } = context
+  const timeZoneOptions = getTimeZoneOptions(settings.timeZone)
+  const selectedTimeZone = timeZoneOptions.some((option) => option.value === settings.timeZone) ? settings.timeZone : "Europe/Moscow"
 
   return (
     <div>
@@ -52,7 +55,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
             <div><Label htmlFor="store-vk">VK URL</Label><Input id="store-vk" name="vkUrl" type="url" defaultValue={settings.vkUrl ?? ""} className="mt-2" placeholder="https://vk.com/…" /></div>
             <div><Label htmlFor="store-about-title">Заголовок блока «О нас»</Label><Input id="store-about-title" name="aboutTitle" maxLength={180} defaultValue={settings.aboutTitle} className="mt-2" /></div>
-            <div><Label htmlFor="store-timezone">Часовой пояс IANA</Label><Input id="store-timezone" name="timeZone" required maxLength={80} defaultValue={settings.timeZone} className="mt-2" placeholder="Europe/Moscow" /></div>
+            <div><Label htmlFor="store-timezone">Часовой пояс</Label><select id="store-timezone" name="timeZone" required defaultValue={selectedTimeZone} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{timeZoneOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><p className="mt-2 text-xs leading-5 text-muted-foreground">Выберите город из списка IANA. Смещение UTC указано для текущей даты; расписание и время заказов будут отображаться в этой зоне.</p></div>
             <div className="md:col-span-2"><Label htmlFor="store-about-text">Текст блока «О нас»</Label><Textarea id="store-about-text" name="aboutText" maxLength={2000} defaultValue={settings.aboutText} className="mt-2 min-h-24" /></div>
           </div>
           <div><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
