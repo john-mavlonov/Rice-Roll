@@ -14,7 +14,7 @@ export async function POST() {
   try {
     const result = await testTelegramConnection()
     if (!result.configured) {
-      return NextResponse.json({ error: "Задайте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID в окружении приложения." }, { status: 400 })
+      return NextResponse.json({ error: "Добавьте токен бота и chat ID в настройках администратора." }, { status: 400 })
     }
 
     await sendTelegramTestMessage()

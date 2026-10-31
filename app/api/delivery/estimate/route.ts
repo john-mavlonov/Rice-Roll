@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { getStoreContext } from "@/lib/storefront"
-import { distanceInKm, geocodeAddress, hasGeocoderKey } from "@/lib/geo"
+import { distanceInKm, geocodeAddress } from "@/lib/geo"
+import { getYandexGeocoderApiKey } from "@/lib/integrations"
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 
 export const dynamic = "force-dynamic"
@@ -13,12 +14,13 @@ export async function GET(request: Request) {
 
   const context = await getStoreContext()
   if (!context.databaseReady) return NextResponse.json({ databaseReady: false, configured: false, error: "База данных пока недоступна." }, { status: 503 })
-  if (!hasGeocoderKey() || context.delivery.latitude === null || context.delivery.longitude === null) {
-    return NextResponse.json({ databaseReady: true, configured: false, error: "Настройте Yandex Geocoder и адрес ресторана для расчёта доставки." }, { status: 200 })
+  const apiKey = await getYandexGeocoderApiKey()
+  if (!apiKey || context.delivery.latitude === null || context.delivery.longitude === null) {
+    return NextResponse.json({ databaseReady: true, configured: false, error: "Настройте Яндекс API и адрес ресторана в админке." }, { status: 200 })
   }
 
   try {
-    const destination = await geocodeAddress(address)
+    const destination = await geocodeAddress(address, apiKey)
     if (!destination) return NextResponse.json({ databaseReady: true, configured: false, error: "Не удалось найти этот адрес. Уточните номер дома." }, { status: 200 })
     const distanceKm = distanceInKm({ latitude: context.delivery.latitude, longitude: context.delivery.longitude }, destination)
     const radiusKm = Number(context.delivery.radiusKm)

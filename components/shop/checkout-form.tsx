@@ -71,11 +71,11 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
       return
     }
     if (fulfillment === "DELIVERY" && !canDeliver) {
-      setError("Доставка пока не настроена. Выберите самовывоз или обратитесь в ресторан.")
+      setError("Доставка пока не настроена. Выберите самовывоз или настройте Яндекс API в админке.")
       return
     }
     if (fulfillment === "DELIVERY" && estimate?.configured === false) {
-      setError("Для доставки необходимо настроить Yandex Geocoder в переменных окружения.")
+      setError("Для доставки необходимо настроить Яндекс API в админке.")
       return
     }
 

@@ -1,13 +1,15 @@
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { ImageUrlField } from "@/components/admin/image-fields"
 import { TelegramTestButton } from "@/components/admin/telegram-test-button"
+import { YandexTestButton } from "@/components/admin/yandex-test-button"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { prisma } from "@/lib/db"
 import { getStoreContext } from "@/lib/storefront"
-import { updateDeliverySettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
+import { getIntegrationConfig } from "@/lib/integrations"
+import { updateDeliverySettingsAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
 export const dynamic = "force-dynamic"
 type SearchParams = Promise<{ error?: string; saved?: string }>
@@ -24,13 +26,14 @@ function intervalText(value: unknown) {
 
 export default async function AdminSettingsPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams
-  const [context, hours] = await Promise.all([
+  const [context, hours, integrations] = await Promise.all([
     getStoreContext(),
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
+    getIntegrationConfig(),
   ])
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
-  const geocoderConfigured = Boolean(process.env.YANDEX_GEOCODER_API_KEY)
-  const telegramConfigured = Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)
+  const geocoderConfigured = Boolean(integrations.yandexGeocoderApiKey)
+  const telegramConfigured = Boolean(integrations.telegramBotToken && integrations.telegramChatId)
   const { settings, delivery, payment } = context
 
   return (
@@ -75,7 +78,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <div><Label htmlFor="minimum-order">Минимальный заказ для доставки, ₽</Label><Input id="minimum-order" name="minimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.minimumOrder} className="mt-2" /></div>
           </div>
           <div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="deliveryEnabled" defaultChecked={delivery.deliveryEnabled} className="size-4 accent-[var(--store-primary)]" />Доставка включена</label><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="pickupEnabled" defaultChecked={delivery.pickupEnabled} className="size-4 accent-[var(--store-primary)]" />Самовывоз включён</label></div>
-          <p className={`rounded-xl px-4 py-3 text-xs ${geocoderConfigured ? "bg-primary/5 text-primary" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? "API геокодера настроен." : "Для подсказок адреса и расчёта зоны доставки задайте YANDEX_GEOCODER_API_KEY в окружении сервера."}</p>
+          <p className={`rounded-xl px-4 py-3 text-xs ${geocoderConfigured ? "bg-primary/5 text-primary" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? "Ключ Яндекса настроен." : "Для подсказок адреса и расчёта зоны доставки добавьте ключ в блок «Интеграции» ниже."}</p>
           <Button type="submit" className="rounded-full">Сохранить доставку</Button>
         </form>
       </section>
@@ -97,7 +100,28 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         </form>
       </section>
 
-      <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">УВЕДОМЛЕНИЯ</p><h2 className="font-display mt-2 text-2xl">Telegram</h2><p className="mt-2 text-xs text-muted-foreground">Токен и chat ID берутся только из переменных окружения, не из браузера и не из базы.</p></div><TelegramTestButton configured={telegramConfigured} /></div><p className={`mt-4 rounded-xl px-4 py-3 text-xs ${telegramConfigured ? "bg-primary/5 text-primary" : "bg-secondary text-muted-foreground"}`}>{telegramConfigured ? "TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID заданы." : "Добавьте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID на сервере."}</p></section>
+      <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПОДКЛЮЧЕНИЯ</p><h2 className="font-display mt-2 text-2xl">Интеграции</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Ключи шифруются перед сохранением в SQLite и не показываются после сохранения. Для Telegram укажите токен бота и chat ID; ключ Яндекса используется для подсказок и расчёта расстояния.</p></div>
+        <form action={updateIntegrationSettingsAction} className="flex flex-col gap-6">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
+              <div><h3 className="font-semibold">Telegram Bot API</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Тестовое сообщение отправится в указанный чат.</p></div>
+              <div className="flex flex-col gap-2"><Label htmlFor="telegram-bot-token">Токен бота</Label><Input id="telegram-bot-token" name="telegramBotToken" type="password" autoComplete="new-password" maxLength={256} placeholder={telegramConfigured ? "Токен сохранён — оставьте пустым, чтобы не менять" : "Токен от BotFather"} /><p className="text-[11px] text-muted-foreground">{telegramConfigured ? "Токен сохранён и скрыт." : "Токен останется только на сервере."}</p></div>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramBotToken" className="size-4" />Удалить сохранённый токен</label>
+              <div className="flex flex-col gap-2"><Label htmlFor="telegram-chat-id">Chat ID или @канал</Label><Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @nami_orders" /></div>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramChatId" className="size-4" />Очистить chat ID</label>
+              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${telegramConfigured ? "text-primary" : "text-muted-foreground"}`}>{telegramConfigured ? "Бот настроен." : "Бот пока не подключён."}</p><TelegramTestButton configured={telegramConfigured} /></div>
+            </section>
+            <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
+              <div><h3 className="font-semibold">Яндекс Карты</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Ключ должен иметь доступ к Geosuggest и Geocoder API.</p></div>
+              <div className="flex flex-col gap-2"><Label htmlFor="yandex-geocoder-api-key">API-ключ Яндекса</Label><Input id="yandex-geocoder-api-key" name="yandexGeocoderApiKey" type="password" autoComplete="new-password" maxLength={256} placeholder={geocoderConfigured ? "Ключ сохранён — оставьте пустым, чтобы не менять" : "Вставьте API-ключ"} /><p className="text-[11px] text-muted-foreground">{geocoderConfigured ? "Ключ сохранён и скрыт." : "Ключ используется только на сервере."}</p></div>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearYandexGeocoderApiKey" className="size-4" />Удалить сохранённый ключ</label>
+              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${geocoderConfigured ? "text-primary" : "text-muted-foreground"}`}>{geocoderConfigured ? "Подсказки адреса настроены." : "Ключ Яндекса не задан."}</p><YandexTestButton configured={geocoderConfigured} /></div>
+            </section>
+          </div>
+          <Button type="submit" className="w-fit rounded-full">Сохранить интеграции</Button>
+        </form>
+      </section>
     </div>
   )
 }

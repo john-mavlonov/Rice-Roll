@@ -1,7 +1,12 @@
-export type AddressSuggestion = {
-  label: string
-  latitude: number
-  longitude: number
+import { getYandexGeocoderApiKey } from "@/lib/integrations"
+
+export type AddressSuggestion = { label: string }
+
+type YandexSuggestResponse = {
+  results?: Array<{
+    title?: { text?: string }
+    subtitle?: { text?: string }
+  }>
 }
 
 type YandexFeature = {
@@ -13,7 +18,7 @@ type YandexFeature = {
   }
 }
 
-type YandexResponse = {
+type YandexGeocoderResponse = {
   response?: {
     GeoObjectCollection?: {
       featureMember?: YandexFeature[]
@@ -21,48 +26,65 @@ type YandexResponse = {
   }
 }
 
-function getApiKey() {
-  return process.env.YANDEX_GEOCODER_API_KEY?.trim()
+export async function hasGeocoderKey() {
+  return Boolean(await getYandexGeocoderApiKey())
 }
 
-export function hasGeocoderKey() {
-  return Boolean(getApiKey())
+export async function searchAddresses(query: string, apiKey?: string | null): Promise<AddressSuggestion[]> {
+  const key = apiKey ?? await getYandexGeocoderApiKey()
+  if (!key) return []
+
+  const parameters = new URLSearchParams({ apikey: key, text: query, lang: "ru_RU", results: "5" })
+  const response = await fetch(`https://suggest-maps.yandex.ru/v1/suggest?${parameters}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok) throw new Error("Yandex Geosuggest request failed")
+
+  const data = await response.json() as YandexSuggestResponse
+  const labels = (data.results ?? []).flatMap((result) => {
+    const title = result.title?.text?.trim()
+    const subtitle = result.subtitle?.text?.trim()
+    const label = [title, subtitle].filter(Boolean).join(", ")
+    return label ? [label] : []
+  })
+  return [...new Set(labels)].map((label) => ({ label }))
 }
 
-export async function searchAddresses(query: string): Promise<AddressSuggestion[]> {
-  const apiKey = getApiKey()
-  if (!apiKey) return []
+export async function geocodeAddress(address: string, apiKey?: string | null) {
+  const key = apiKey ?? await getYandexGeocoderApiKey()
+  if (!key) return null
 
   const parameters = new URLSearchParams({
-    apikey: apiKey,
-    geocode: query,
+    apikey: key,
+    geocode: address,
     format: "json",
     lang: "ru_RU",
-    results: "5",
+    results: "1",
   })
   const response = await fetch(`https://geocode-maps.yandex.ru/1.x/?${parameters}`, {
     cache: "no-store",
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(6000),
   })
-  if (!response.ok) throw new Error("Geocoder request failed")
+  if (!response.ok) throw new Error("Yandex Geocoder request failed")
 
-  const data = await response.json() as YandexResponse
-  const features = data.response?.GeoObjectCollection?.featureMember ?? []
-  return features.flatMap((feature) => {
-    const item = feature.GeoObject
-    const point = item?.Point?.pos?.split(" ").map(Number)
-    const longitude = point?.[0]
-    const latitude = point?.[1]
-    const label = item?.metaDataProperty?.GeocoderMetaData?.text
-    if (!label || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return []
-    return [{ label, latitude: latitude as number, longitude: longitude as number }]
-  })
+  const data = await response.json() as YandexGeocoderResponse
+  const feature = data.response?.GeoObjectCollection?.featureMember?.[0]?.GeoObject
+  const point = feature?.Point?.pos?.split(" ").map(Number)
+  const longitude = point?.[0]
+  const latitude = point?.[1]
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  return { latitude: latitude as number, longitude: longitude as number }
 }
 
-export async function geocodeAddress(address: string) {
-  const suggestions = await searchAddresses(address)
-  const exact = suggestions.find((suggestion) => suggestion.label.toLowerCase() === address.trim().toLowerCase())
-  return exact ?? suggestions[0] ?? null
+export async function testYandexConnection() {
+  const key = await getYandexGeocoderApiKey()
+  if (!key) return { configured: false, suggestionCount: 0, geocoderWorks: false }
+  const [suggestions, geocoded] = await Promise.all([
+    searchAddresses("Москва", key),
+    geocodeAddress("Москва", key),
+  ])
+  return { configured: true, suggestionCount: suggestions.length, geocoderWorks: Boolean(geocoded) }
 }
 
 export function distanceInKm(

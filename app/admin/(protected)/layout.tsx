@@ -12,5 +12,5 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   if (!session?.user?.id || session.user.role !== "ADMIN") redirect("/admin/login")
   const context = await getStoreContext()
   if (!context.databaseReady) return <AdminDatabaseGate />
-  return <div style={getBrandStyle(context.settings)}><AdminShell storeName={context.settings.name} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell></div>
+  return <div style={getBrandStyle(context.settings)}><AdminShell storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell></div>
 }

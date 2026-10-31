@@ -1,4 +1,5 @@
 import Link from "next/link"
+import Image from "next/image"
 import { ArrowUpRight, AtSign, MapPin, Phone } from "lucide-react"
 import type { PublicStoreSettings } from "@/lib/storefront"
 
@@ -7,7 +8,10 @@ export function SiteFooter({ settings }: { settings: PublicStoreSettings }) {
     <footer className="border-t border-border/70 bg-card">
       <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.35fr_0.8fr_0.9fr] lg:px-12 lg:py-16">
         <div className="max-w-sm">
-          <Link href="/" className="font-display text-3xl font-semibold tracking-[0.12em]">{settings.name}</Link>
+          <Link href="/" className="flex items-center gap-3" aria-label={`${settings.name} — на главную`}>
+            {settings.logoUrl ? <Image src={settings.logoUrl} alt="" width={48} height={48} className="size-12 rounded-full object-cover" /> : null}
+            <span className="font-display text-3xl font-semibold tracking-[0.12em]">{settings.name}</span>
+          </Link>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">{settings.tagline}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             {settings.instagramUrl && <a className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs transition-colors hover:bg-secondary" href={settings.instagramUrl} target="_blank" rel="noreferrer"><AtSign aria-hidden="true" />Instagram<ArrowUpRight aria-hidden="true" /></a>}
@@ -20,7 +24,6 @@ export function SiteFooter({ settings }: { settings: PublicStoreSettings }) {
             <Link className="nav-link" href="/catalog">Все блюда</Link>
             <Link className="nav-link" href="/favorites">Избранное</Link>
             <Link className="nav-link" href="/history">История заказов</Link>
-            <Link className="nav-link" href="/admin">Для владельца</Link>
           </div>
         </div>
         <div>

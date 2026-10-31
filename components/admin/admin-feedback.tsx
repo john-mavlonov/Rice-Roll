@@ -12,6 +12,8 @@ const messages: Record<string, string> = {
   banner: "Проверьте текст, внутреннюю ссылку и изображение баннера.",
   sections: "Не удалось сохранить порядок блоков.",
   telegram: "Не удалось отправить сообщение в Telegram. Проверьте настройки бота.",
+  integration: "Проверьте формат Telegram-токена, chat ID и ключа Яндекса.",
+  "auth-secret": "Для шифрования ключей требуется AUTH_SECRET длиной не менее 32 символов.",
 }
 
 export function AdminFeedback({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {

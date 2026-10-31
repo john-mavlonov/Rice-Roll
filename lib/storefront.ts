@@ -1,5 +1,7 @@
 import { Prisma, type Banner, type Category, type HomeSection, type PaymentSettings, type Product, type ProductImage, type StoreSettings, type DeliverySettings, type WorkingHours } from "@prisma/client"
+import { unstable_cache } from "next/cache"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
+import { getIntegrationConfig } from "@/lib/integrations"
 import { DEFAULT_BANNER, DEFAULT_DELIVERY_SETTINGS, DEFAULT_HOME_SECTIONS, DEFAULT_PAYMENT_SETTINGS, DEFAULT_STORE_SETTINGS } from "@/lib/site-config"
 
 const productInclude = {
@@ -8,6 +10,7 @@ const productInclude = {
 }
 
 type ProductWithDetails = Prisma.ProductGetPayload<{ include: typeof productInclude }>
+const storefrontCacheOptions = { revalidate: 120, tags: ["nami-storefront"] }
 
 export type ProductCardData = {
   id: string
@@ -133,44 +136,57 @@ function defaultContext(databaseReady = false): StoreContext {
   }
 }
 
-export async function getStoreContext(): Promise<StoreContext> {
-  if (!isDatabaseConfigured()) return defaultContext()
-
-  try {
-    const [settings, delivery, payment, workingHours, banners, homeSections] = await Promise.all([
-      prisma.storeSettings.findUnique({ where: { id: "default" } }),
-      prisma.deliverySettings.findUnique({ where: { id: "default" } }),
-      prisma.paymentSettings.findUnique({ where: { id: "default" } }),
-      prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
-      prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
-      prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" } }),
-    ])
+const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => {
+  const [settings, delivery, payment, workingHours, banners, homeSections, integrations] = await Promise.all([
+    prisma.storeSettings.findUnique({
+      where: { id: "default" },
+      select: { id: true, name: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true },
+    }),
+    prisma.deliverySettings.findUnique({
+      where: { id: "default" },
+      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true },
+    }),
+    prisma.paymentSettings.findUnique({
+      where: { id: "default" },
+      select: { id: true, bankName: true, recipientName: true, transferDetails: true, instructions: true, qrCodeImage: true },
+    }),
+    prisma.workingHours.findMany({ orderBy: { weekday: "asc" }, select: { weekday: true, isClosed: true, intervals: true } }),
+    prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+    prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" }, select: { key: true, label: true, isActive: true, sortOrder: true } }),
+    getIntegrationConfig(),
+  ])
 
   return {
     databaseReady: true,
-    geocoderConfigured: Boolean(process.env.YANDEX_GEOCODER_API_KEY),
+    geocoderConfigured: Boolean(integrations.yandexGeocoderApiKey),
     settings: { ...DEFAULT_STORE_SETTINGS, ...settings },
-      delivery: {
-        ...DEFAULT_DELIVERY_SETTINGS,
-        ...delivery,
-        radiusKm: delivery?.radiusKm.toString() ?? DEFAULT_DELIVERY_SETTINGS.radiusKm,
-        deliveryFee: delivery?.deliveryFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.deliveryFee,
-        minimumOrder: delivery?.minimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumOrder,
-      },
-      payment: { ...DEFAULT_PAYMENT_SETTINGS, ...payment },
-      workingHours: workingHours.map(({ weekday, isClosed, intervals }) => ({ weekday, isClosed, intervals })),
-      banners: banners.length ? banners.map(serializeBanner) : [DEFAULT_BANNER],
-      homeSections: homeSections.length
-        ? homeSections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder }))
-        : DEFAULT_HOME_SECTIONS,
-    }
+    delivery: {
+      ...DEFAULT_DELIVERY_SETTINGS,
+      ...delivery,
+      radiusKm: delivery?.radiusKm.toString() ?? DEFAULT_DELIVERY_SETTINGS.radiusKm,
+      deliveryFee: delivery?.deliveryFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.deliveryFee,
+      minimumOrder: delivery?.minimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumOrder,
+    },
+    payment: { ...DEFAULT_PAYMENT_SETTINGS, ...payment },
+    workingHours: workingHours.map(({ weekday, isClosed, intervals }) => ({ weekday, isClosed, intervals })),
+    banners: banners.length ? banners.map(serializeBanner) : [DEFAULT_BANNER],
+    homeSections: homeSections.length
+      ? homeSections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder }))
+      : DEFAULT_HOME_SECTIONS,
+  }
+}, ["nami-store-context-v2"], { revalidate: 120, tags: ["nami-storefront"] })
+
+export async function getStoreContext(): Promise<StoreContext> {
+  if (!isDatabaseConfigured()) return defaultContext()
+  try {
+    return await getCachedStoreContext()
   } catch (error) {
     console.error("[nami] Store settings could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
     return defaultContext(false)
   }
 }
 
-export async function getPublicCategories() {
+export const getPublicCategories = unstable_cache(async () => {
   if (!isDatabaseConfigured()) return { databaseReady: false, categories: [] as ReturnType<typeof serializeCategory>[] }
   try {
     const categories = await prisma.category.findMany({
@@ -182,15 +198,15 @@ export async function getPublicCategories() {
     console.error("[nami] Categories could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
     return { databaseReady: false, categories: [] as ReturnType<typeof serializeCategory>[] }
   }
-}
+}, ["nami-public-categories-v1"], storefrontCacheOptions)
 
-export async function getCatalog(options: {
+const getCatalogUncached = async (options: {
   categorySlug?: string
   query?: string
   page?: number
   pageSize?: number
   sort?: string
-} = {}) {
+} = {}) => {
   const page = Math.max(1, options.page ?? 1)
   const pageSize = Math.min(36, Math.max(1, options.pageSize ?? 12))
   const query = options.query?.trim().slice(0, 100) ?? ""
@@ -246,7 +262,13 @@ export async function getCatalog(options: {
   }
 }
 
-export async function getProductsByFlag(flag: "isPopular" | "isNew" | "isPromotion", take = 4) {
+const getCachedCatalog = unstable_cache(getCatalogUncached, ["nami-catalog-v1"], storefrontCacheOptions)
+
+export async function getCatalog(options: Parameters<typeof getCatalogUncached>[0] = {}) {
+  return isDatabaseConfigured() ? getCachedCatalog(options) : getCatalogUncached(options)
+}
+
+const getProductsByFlagUncached = async (flag: "isPopular" | "isNew" | "isPromotion", take = 4) => {
   if (!isDatabaseConfigured()) return { databaseReady: false, products: [] as ProductCardData[] }
   try {
     const rows = await prisma.product.findMany({
@@ -262,7 +284,9 @@ export async function getProductsByFlag(flag: "isPopular" | "isNew" | "isPromoti
   }
 }
 
-export async function getProductBySlug(slug: string) {
+export const getProductsByFlag = unstable_cache(getProductsByFlagUncached, ["nami-featured-products-v1"], storefrontCacheOptions)
+
+export const getProductBySlug = unstable_cache(async (slug: string) => {
   if (!isDatabaseConfigured()) return { databaseReady: false, product: null as ProductCardData | null }
   try {
     const product = await prisma.product.findFirst({
@@ -274,9 +298,9 @@ export async function getProductBySlug(slug: string) {
     console.error("[nami] Product could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
     return { databaseReady: false, product: null as ProductCardData | null }
   }
-}
+}, ["nami-product-v1"], storefrontCacheOptions)
 
-export async function getCategoryBySlug(slug: string) {
+export const getCategoryBySlug = unstable_cache(async (slug: string) => {
   if (!isDatabaseConfigured()) return { databaseReady: false, category: null, products: [] as ProductCardData[] }
   try {
     const category = await prisma.category.findFirst({ where: { slug, isActive: true } })
@@ -291,9 +315,9 @@ export async function getCategoryBySlug(slug: string) {
     console.error("[nami] Category page could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
     return { databaseReady: false, category: null, products: [] as ProductCardData[] }
   }
-}
+}, ["nami-category-v1"], storefrontCacheOptions)
 
-export async function getPublicProductsByIds(ids: string[]) {
+export const getPublicProductsByIds = unstable_cache(async (ids: string[]) => {
   if (!isDatabaseConfigured() || ids.length === 0) return { databaseReady: isDatabaseConfigured(), products: [] as ProductCardData[] }
   try {
     const rows = await prisma.product.findMany({
@@ -306,4 +330,4 @@ export async function getPublicProductsByIds(ids: string[]) {
     console.error("[nami] Requested products could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
     return { databaseReady: false, products: [] as ProductCardData[] }
   }
-}
+}, ["nami-products-by-ids-v1"], storefrontCacheOptions)

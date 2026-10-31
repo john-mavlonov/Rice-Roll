@@ -1,7 +1,7 @@
 "use server"
 
 import { Prisma } from "@prisma/client"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { prisma } from "@/lib/db"
@@ -10,6 +10,7 @@ import { requireAdmin } from "@/lib/admin-auth"
 import { categoryFormSchema, hexColorSchema, productFormSchema } from "@/lib/schemas"
 import { slugify } from "@/lib/slug"
 import { sendTelegramOrder } from "@/lib/telegram"
+import { encryptIntegrationSecret } from "@/lib/integrations"
 
 const imageListSchema = z.array(z.object({
   url: z.string().regex(/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/).max(500),
@@ -48,6 +49,7 @@ async function uniqueSlug(model: "product" | "category", label: string, currentI
 }
 
 function refreshStorefront() {
+  updateTag("nami-storefront")
   revalidatePath("/", "layout")
   revalidatePath("/catalog")
   revalidatePath("/admin", "layout")
@@ -285,6 +287,53 @@ export async function updateWorkingHoursAction(formData: FormData) {
     create: { weekday: day.weekday, isClosed: day.isClosed, intervals: day.intervals as Prisma.InputJsonValue },
     update: { isClosed: day.isClosed, intervals: day.intervals as Prisma.InputJsonValue },
   })))
+  refreshStorefront()
+  redirect("/admin/settings?saved=1")
+}
+
+export async function updateIntegrationSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const telegramBotToken = field(formData, "telegramBotToken")
+  const telegramChatId = field(formData, "telegramChatId")
+  const yandexGeocoderApiKey = field(formData, "yandexGeocoderApiKey")
+  const clearTelegramBotToken = formData.get("clearTelegramBotToken") === "on"
+  const clearTelegramChatId = formData.get("clearTelegramChatId") === "on"
+  const clearYandexGeocoderApiKey = formData.get("clearYandexGeocoderApiKey") === "on"
+
+  const validTelegramToken = !telegramBotToken || /^\d+:[A-Za-z0-9_-]{20,}$/.test(telegramBotToken)
+  const validChatId = !telegramChatId || /^-?\d{3,30}$/.test(telegramChatId) || /^@[A-Za-z0-9_]{5,32}$/.test(telegramChatId)
+  const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
+  if (!validTelegramToken || !validChatId || !validYandexKey) redirect("/admin/settings?error=integration")
+  if ((telegramBotToken || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
+    redirect("/admin/settings?error=auth-secret")
+  }
+
+  const current = await prisma.integrationSettings.findUnique({ where: { id: "default" } })
+  let telegramBotTokenEncrypted = current?.telegramBotTokenEncrypted ?? null
+  let yandexGeocoderKeyEncrypted = current?.yandexGeocoderKeyEncrypted ?? null
+  try {
+    if (clearTelegramBotToken) telegramBotTokenEncrypted = null
+    else if (telegramBotToken) telegramBotTokenEncrypted = encryptIntegrationSecret(telegramBotToken)
+    if (clearYandexGeocoderApiKey) yandexGeocoderKeyEncrypted = null
+    else if (yandexGeocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(yandexGeocoderApiKey)
+  } catch {
+    redirect("/admin/settings?error=auth-secret")
+  }
+
+  await prisma.integrationSettings.upsert({
+    where: { id: "default" },
+    create: {
+      id: "default",
+      telegramBotTokenEncrypted,
+      telegramChatId: clearTelegramChatId ? null : telegramChatId || null,
+      yandexGeocoderKeyEncrypted,
+    },
+    update: {
+      telegramBotTokenEncrypted,
+      telegramChatId: clearTelegramChatId ? null : telegramChatId || current?.telegramChatId || null,
+      yandexGeocoderKeyEncrypted,
+    },
+  })
   refreshStorefront()
   redirect("/admin/settings?saved=1")
 }

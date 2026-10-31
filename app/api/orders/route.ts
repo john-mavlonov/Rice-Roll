@@ -3,7 +3,8 @@ import { NextResponse } from "next/server"
 import { Prisma, type Prisma as PrismaTypes } from "@prisma/client"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
 import { orderSchema } from "@/lib/schemas"
-import { distanceInKm, geocodeAddress, hasGeocoderKey } from "@/lib/geo"
+import { distanceInKm, geocodeAddress } from "@/lib/geo"
+import { getYandexGeocoderApiKey } from "@/lib/integrations"
 import { fromCents, toCents } from "@/lib/format"
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 import { getRestaurantStatus } from "@/lib/schedule"
@@ -78,10 +79,11 @@ export async function POST(request: Request) {
     let outOfZone = false
     let savedAddress: string | null = null
     if (input.fulfillment === "DELIVERY") {
-      if (!hasGeocoderKey() || delivery.latitude === null || delivery.longitude === null) {
-        return errorResponse("Доставка ещё не настроена. Укажите адрес ресторана и ключ Yandex Geocoder.", 503)
+      const apiKey = await getYandexGeocoderApiKey()
+      if (!apiKey || delivery.latitude === null || delivery.longitude === null) {
+        return errorResponse("Доставка ещё не настроена. Укажите адрес ресторана и ключ Яндекса в админке.", 503)
       }
-      const destination = await geocodeAddress(input.address)
+      const destination = await geocodeAddress(input.address, apiKey)
       if (!destination) return errorResponse("Не удалось проверить адрес. Уточните его и попробуйте снова.", 400)
       distanceKm = distanceInKm({ latitude: delivery.latitude, longitude: delivery.longitude }, destination)
       outOfZone = distanceKm > Number(delivery.radiusKm)

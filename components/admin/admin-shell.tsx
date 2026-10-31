@@ -1,6 +1,8 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
+import { ThemeToggle } from "@/components/shop/theme-toggle"
 import { usePathname } from "next/navigation"
 import { ArrowUpRight, ClipboardList, LayoutDashboard, LogOut, Package, PanelsTopLeft, Settings2, Tags } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -15,16 +17,17 @@ const links = [
   { href: "/admin/settings", label: "Настройки", icon: Settings2 },
 ]
 
-export function AdminShell({ children, storeName, adminName }: { children: React.ReactNode; storeName: string; adminName: string }) {
+export function AdminShell({ children, storeName, logoUrl, adminName }: { children: React.ReactNode; storeName: string; logoUrl: string | null; adminName: string }) {
   const pathname = usePathname()
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-card lg:flex">
-        <div className="border-b border-border/70 px-6 py-6">
-          <Link href="/admin" className="flex items-center gap-3" aria-label={`${storeName}, панель управления`}>
-            <span className="flex size-10 items-center justify-center rounded-full bg-primary font-display text-xl text-primary-foreground">N</span>
-            <span><span className="block font-display text-xl leading-none">{storeName}</span><span className="mt-1 block text-[9px] font-semibold tracking-[0.18em] text-muted-foreground">ПАНЕЛЬ УПРАВЛЕНИЯ</span></span>
+        <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-5">
+          <Link href="/admin" className="flex min-w-0 items-center gap-3" aria-label={`${storeName}, панель управления`}>
+            {logoUrl ? <Image src={logoUrl} alt="" width={40} height={40} className="size-10 shrink-0 rounded-full object-cover" /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary font-display text-xl text-primary-foreground">N</span>}
+            <span className="min-w-0"><span className="block truncate font-display text-xl leading-none">{storeName}</span><span className="mt-1 block text-[9px] font-semibold tracking-[0.18em] text-muted-foreground">ПАНЕЛЬ УПРАВЛЕНИЯ</span></span>
           </Link>
+          <ThemeToggle />
         </div>
         <nav aria-label="Разделы панели" className="flex flex-1 flex-col gap-1 p-4 pt-6">
           {links.map(({ href, label, icon: Icon }) => {
@@ -41,7 +44,7 @@ export function AdminShell({ children, storeName, adminName }: { children: React
 
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:hidden">
-          <div className="flex items-center justify-between gap-4"><Link href="/admin" className="font-display text-xl">{storeName}<span className="ml-2 font-sans text-[9px] font-semibold tracking-[0.16em] text-muted-foreground">ADMIN</span></Link><form action={logoutAction}><Button type="submit" variant="ghost" size="sm" className="rounded-full text-xs"><LogOut data-icon="inline-start" aria-hidden="true" />Выйти</Button></form></div>
+          <div className="flex items-center justify-between gap-3"><Link href="/admin" className="flex min-w-0 items-center gap-2 font-display text-xl">{logoUrl ? <Image src={logoUrl} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full object-cover" /> : null}<span className="truncate">{storeName}<span className="ml-2 font-sans text-[9px] font-semibold tracking-[0.16em] text-muted-foreground">ADMIN</span></span></Link><div className="flex items-center gap-1"><ThemeToggle /><form action={logoutAction}><Button type="submit" variant="ghost" size="sm" className="rounded-full text-xs"><LogOut data-icon="inline-start" aria-hidden="true" />Выйти</Button></form></div></div>
           <nav aria-label="Разделы панели" className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {links.map(({ href, label }) => {
               const active = href === "/admin" ? pathname === href : pathname.startsWith(href)

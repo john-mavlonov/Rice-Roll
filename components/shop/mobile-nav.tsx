@@ -60,7 +60,6 @@ export function MobileNav() {
           <div className="grid gap-2 px-4 pb-2">
             <Link href="/history" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl bg-secondary/70 p-4 text-sm font-medium"><Clock3 aria-hidden="true" />История заказов</Link>
             <Link href="/catalog" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl bg-secondary/70 p-4 text-sm font-medium"><UtensilsCrossed aria-hidden="true" />Полное меню</Link>
-            <Link href="/admin" onClick={() => setMoreOpen(false)} className="rounded-2xl px-4 py-3 text-xs text-muted-foreground">Вход для администратора</Link>
           </div>
         </SheetContent>
       </Sheet>

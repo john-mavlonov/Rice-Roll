@@ -167,6 +167,14 @@ model PaymentSettings {
   updatedAt       DateTime @updatedAt
 }
 
+model IntegrationSettings {
+  id                         String   @id @default("default")
+  telegramBotTokenEncrypted  String?
+  telegramChatId             String?
+  yandexGeocoderKeyEncrypted String?
+  updatedAt                  DateTime @updatedAt
+}
+
 model Order {
   id             String            @id @default(uuid())
   orderNumber    String            @unique
