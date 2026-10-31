@@ -2,7 +2,8 @@ import Image from "next/image"
 import Link from "next/link"
 import { ArrowDown, ArrowUpRight, Clock3, Leaf, MapPin, Sparkles, Truck, UtensilsCrossed } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "cn"
 import type { RestaurantStatus } from "@/lib/schedule"
 import type { PublicBanner, PublicDeliverySettings, PublicStoreSettings } from "@/lib/storefront"
 
@@ -31,7 +32,7 @@ export function StoreHero({
         <div className="relative flex min-h-[440px] flex-col justify-between gap-6 p-5 text-white sm:min-h-[560px] sm:p-9 lg:min-h-[610px] lg:p-14">
           <div className="flex items-start justify-between gap-2 sm:gap-4">
             <Badge variant="outline" className="h-auto rounded-full border-white/30 bg-white/10 px-3 py-1.5 text-[9px] tracking-[0.17em] text-white backdrop-blur-sm sm:text-[10px]">
-              <Leaf data-icon="inline-start" aria-hidden="true" /> NAMI · SUSHI ATELIER
+              <Leaf data-icon="inline-start" aria-hidden="true" /> {settings.name}{settings.brandSubtitle ? ` · ${settings.brandSubtitle}` : ""}
             </Badge>
             <div className="flex max-w-[45%] flex-col items-end gap-1 sm:max-w-none">
               <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/20 bg-black/15 px-2 py-1 text-[8px] font-medium text-white/90 backdrop-blur-sm sm:text-[10px]">
@@ -50,9 +51,9 @@ export function StoreHero({
             <h1 className="font-display max-w-[570px] text-[2.6rem] leading-[0.98] font-medium tracking-[-0.045em] sm:text-6xl lg:text-[76px]">{banner.title}</h1>
             <p className="mt-4 max-w-[430px] text-[13px] leading-5 text-white/80 sm:mt-5 sm:text-base sm:leading-7">{banner.description}</p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
-              <Button nativeButton={false} render={<Link href={banner.href} />} className="h-11 rounded-full bg-store-secondary px-5 text-xs font-semibold text-secondary-foreground shadow-lg shadow-black/10 hover:bg-store-secondary/90 sm:h-12 sm:px-6 sm:text-sm">
+              <Link href={banner.href} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-11 rounded-full px-5 text-xs font-semibold shadow-lg shadow-black/10 hover:bg-secondary/90 active:bg-secondary/80 sm:h-12 sm:px-6 sm:text-sm")}>
                 {banner.buttonText}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-              </Button>
+              </Link>
               <Link href="/catalog?sort=popular" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 px-4 text-xs font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm">
                 Популярное<ArrowDown aria-hidden="true" />
               </Link>

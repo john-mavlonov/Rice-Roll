@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight, Check, Clock3, HeartHandshake, Leaf, MapPin, PackageCheck, Truck } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { CategoryCard } from "@/components/shop/category-card"
 import { ProductGrid } from "@/components/shop/product-grid"
 import { StoreHero } from "@/components/shop/store-hero"
@@ -103,12 +102,6 @@ export default async function HomePage() {
       {context.databaseReady && <StoreBenefits delivery={context.delivery} geocoderConfigured={context.geocoderConfigured} />}
       {!context.databaseReady && <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-10"><DatabaseNotice /></div>}
       {context.databaseReady && <div id="menu">{context.homeSections.filter((section) => section.isActive).sort((a, b) => a.sortOrder - b.sortOrder).map((section) => sections.get(section.key) ?? null)}</div>}
-      <section className="mx-auto max-w-[1440px] px-4 pb-14 sm:px-6 lg:px-10">
-        <div className="flex flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-foreground">Собираем вручную. Показываем состав и вес.</p>
-          <Button nativeButton={false} render={<Link href="/catalog" />} variant="ghost" className="w-fit rounded-full">Открыть меню <ArrowRight data-icon="inline-end" aria-hidden="true" /></Button>
-        </div>
-      </section>
     </>
   )
 }

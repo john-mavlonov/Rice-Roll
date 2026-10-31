@@ -119,6 +119,7 @@ model HomeSection {
 model StoreSettings {
   id              String   @id @default("default")
   name            String   @default("NAMI")
+  brandSubtitle   String   @default("SUSHI ATELIER")
   tagline         String   @default("Роллы, которые собираем с уважением к продукту")
   aboutTitle      String   @default("Маленький повод сделать вечер лучше.")
   aboutText       String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
@@ -134,6 +135,7 @@ model StoreSettings {
   timeZone        String   @default("Europe/Moscow")
   statusBannerMode String  @default("ALWAYS")
   statusBannerText String  @default("")
+  footerVisibility String  @default("{}")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }

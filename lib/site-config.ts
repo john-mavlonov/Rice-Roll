@@ -1,6 +1,7 @@
 export const DEFAULT_STORE_SETTINGS = {
   id: "default",
   name: "NAMI",
+  brandSubtitle: "SUSHI ATELIER",
   tagline: "Роллы, которые собираем с уважением к продукту",
   aboutTitle: "Маленький повод сделать вечер лучше.",
   aboutText: "Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.",
@@ -16,6 +17,7 @@ export const DEFAULT_STORE_SETTINGS = {
   timeZone: "Europe/Moscow",
   statusBannerMode: "ALWAYS",
   statusBannerText: "",
+  footerVisibility: "{}",
 }
 
 export const DEFAULT_DELIVERY_SETTINGS = {

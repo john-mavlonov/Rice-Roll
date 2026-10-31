@@ -23,7 +23,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           )}
           <span className="flex min-w-0 flex-col leading-none">
             <span className="font-display truncate text-[23px] font-semibold tracking-[0.13em]">{settings.name}</span>
-            <span className="mt-1.5 text-[8px] font-medium tracking-[0.16em] text-muted-foreground sm:text-[9px] sm:tracking-[0.24em]">SUSHI ATELIER</span>
+            {settings.brandSubtitle && <span className="mt-1.5 truncate text-[8px] font-medium tracking-[0.16em] text-muted-foreground sm:text-[9px] sm:tracking-[0.24em]">{settings.brandSubtitle}</span>}
           </span>
         </Link>
 

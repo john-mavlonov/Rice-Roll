@@ -14,6 +14,7 @@ import { sendTelegramOrder } from "@/lib/telegram"
 import { encryptIntegrationSecret } from "@/lib/integrations"
 import { consumeRateLimit } from "@/lib/rate-limit"
 import { TELEGRAM_TEMPLATE_MAX_LENGTH } from "@/lib/telegram-template"
+import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 
 const imageListSchema = z.array(z.object({
   url: z.string().regex(/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/).max(500),
@@ -196,6 +197,7 @@ export async function deleteCategoryAction(formData: FormData) {
 export async function updateStoreSettingsAction(formData: FormData) {
   await requireAdmin()
   const name = field(formData, "name")
+  const brandSubtitle = field(formData, "brandSubtitle")
   const tagline = field(formData, "tagline")
   const aboutTitle = field(formData, "aboutTitle")
   const aboutText = field(formData, "aboutText")
@@ -210,7 +212,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const timeZone = field(formData, "timeZone")
   const statusBannerMode = field(formData, "statusBannerMode")
   const statusBannerText = field(formData, "statusBannerText")
-  const validText = name.length >= 2 && name.length <= 100 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
+  const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
   const validUrls = [instagramUrl, vkUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
   const validStatusBanner = ["ALWAYS", "OPEN", "CLOSED", "HIDDEN"].includes(statusBannerMode) && statusBannerText.length <= 180
   let validTimeZone = false
@@ -219,8 +221,24 @@ export async function updateStoreSettingsAction(formData: FormData) {
 
   await prisma.storeSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
-    update: { name, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
+    create: { id: "default", name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
+    update: { name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
+  })
+  refreshStorefront()
+  redirect("/admin/settings?saved=1")
+}
+
+export async function updateFooterVisibilityAction(formData: FormData) {
+  await requireAdmin()
+  const footerVisibility = Object.fromEntries(
+    STORE_FOOTER_PAGES.map(({ key }) => [key, formData.get(`footer-${key}`) === "on"]),
+  )
+  const serializedVisibility = JSON.stringify(footerVisibility)
+
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", footerVisibility: serializedVisibility },
+    update: { footerVisibility: serializedVisibility },
   })
   refreshStorefront()
   redirect("/admin/settings?saved=1")

@@ -11,7 +11,8 @@ import { prisma } from "@/lib/db"
 import { getStoreContext } from "@/lib/storefront"
 import { getIntegrationConfig } from "@/lib/integrations"
 import { getTimeZoneOptions } from "@/lib/time-zones"
-import { updateDeliverySettingsAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
+import { parseStoreFooterVisibility, STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
+import { updateDeliverySettingsAction, updateFooterVisibilityAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
 export const dynamic = "force-dynamic"
 type SearchParams = Promise<{ error?: string; saved?: string }>
@@ -39,6 +40,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const { settings, delivery, payment } = context
   const timeZoneOptions = getTimeZoneOptions(settings.timeZone)
   const selectedTimeZone = timeZoneOptions.some((option) => option.value === settings.timeZone) ? settings.timeZone : "Europe/Moscow"
+  const footerVisibility = parseStoreFooterVisibility(settings.footerVisibility)
 
   return (
     <div>
@@ -51,6 +53,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           <div className="grid gap-4 md:grid-cols-2">
             <div><Label htmlFor="store-name">Название магазина</Label><Input id="store-name" name="name" required maxLength={100} defaultValue={settings.name} className="mt-2" /></div>
             <div><Label htmlFor="store-phone">Телефон</Label><Input id="store-phone" name="phone" type="tel" maxLength={32} defaultValue={settings.phone} className="mt-2" placeholder="+7 900 000-00-00" /></div>
+            <div className="md:col-span-2"><Label htmlFor="store-brand-subtitle">Подпись под названием</Label><Input id="store-brand-subtitle" name="brandSubtitle" maxLength={80} defaultValue={settings.brandSubtitle} className="mt-2" placeholder="SUSHI ATELIER" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Показывается под названием в шапке, баннере и футере.</p></div>
             <div className="md:col-span-2"><Label htmlFor="store-tagline">Короткий слоган</Label><Input id="store-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} className="mt-2" /></div>
             <div className="md:col-span-2"><Label htmlFor="store-address">Адрес для витрины</Label><Input id="store-address" name="address" maxLength={240} defaultValue={settings.address} className="mt-2" /></div>
             <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
@@ -71,6 +74,25 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <div><Label htmlFor="status-banner-text">Текст плашки</Label><Input id="status-banner-text" name="statusBannerText" maxLength={180} defaultValue={settings.statusBannerText} placeholder="Пустое поле показывает текущий статус" className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Оставьте пустым, чтобы автоматически показывать статус ресторана.</p></div>
           </fieldset>
           <Button type="submit" className="rounded-full">Сохранить оформление</Button>
+        </form>
+      </section>
+
+      <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ВИТРИНА</p><h2 className="font-display mt-2 text-2xl">Отображение футера</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Настройки независимы для разделов сайта. Для страниц товаров и категорий параметр применяется ко всем страницам соответствующего типа.</p></div>
+        <form action={updateFooterVisibilityAction} className="space-y-5">
+          <fieldset className="grid gap-3 md:grid-cols-2">
+            <legend className="sr-only">Показывать футер на страницах</legend>
+            {STORE_FOOTER_PAGES.map((page) => (
+              <label key={page.key} className="flex items-start gap-3 rounded-2xl border border-border/70 bg-background p-4">
+                <input type="checkbox" name={`footer-${page.key}`} defaultChecked={footerVisibility[page.key] ?? true} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{page.label}</span>
+                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">Показывать футер · {page.path}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <Button type="submit" className="rounded-full">Сохранить отображение футера</Button>
         </form>
       </section>
 

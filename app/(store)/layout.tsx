@@ -3,6 +3,7 @@ import { Clock3, MapPin } from "lucide-react"
 import { ShopProviders } from "@/components/shop/shop-providers"
 import { SiteHeader } from "@/components/shop/site-header"
 import { SiteFooter } from "@/components/shop/site-footer"
+import { StoreFooter } from "@/components/shop/store-footer"
 import { MobileNav } from "@/components/shop/mobile-nav"
 import { getBrandStyle } from "@/lib/brand-style"
 import { getStoreContext } from "@/lib/storefront"
@@ -41,7 +42,9 @@ export default async function StoreLayout({ children }: { children: ReactNode })
         )}
         <SiteHeader settings={context.settings} />
         <main className="min-h-[65vh] pb-24 md:pb-0">{children}</main>
-        <SiteFooter settings={context.settings} />
+        <StoreFooter visibility={context.settings.footerVisibility}>
+          <SiteFooter settings={context.settings} />
+        </StoreFooter>
         <MobileNav />
       </ShopProviders>
     </div>
