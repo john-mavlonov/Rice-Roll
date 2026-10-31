@@ -53,7 +53,7 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
             <Button type="button" size="icon-sm" variant="secondary" className="absolute right-2 top-2 rounded-full" aria-label={`Удалить фото ${index + 1}`} onClick={() => setImages((current) => current.filter((_, imageIndex) => imageIndex !== index))}><X aria-hidden="true" /></Button>
           </div>
         ))}
-        {images.length < 8 && <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-secondary/20 text-center text-[11px] text-muted-foreground transition hover:bg-secondary/50">
+        {images.length < 8 && <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-secondary/20 text-center text-[11px] text-muted-foreground transition hover:bg-muted">
           <Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={pending} onChange={handleFiles} className="sr-only" aria-label="Загрузить изображения товара" />
           {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
           <span>{pending ? "Загружаем…" : "Добавить фото"}</span>

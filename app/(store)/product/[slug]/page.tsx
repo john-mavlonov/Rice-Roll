@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: { params: RouteParams }) {
       {result.product && <ProductDetail product={result.product} />}
       {safeJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd }} />}
       <RecentlyViewedShelf excludeId={result.product?.id} />
-      {recommendations.length > 0 && <section className="mx-auto max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-10"><div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">ЕЩЁ ИЗ ЭТОЙ КАТЕГОРИИ</p><h2 className="font-display mt-2 text-3xl">Может понравиться</h2></div><ProductGrid products={recommendations} /></section>}
+      {recommendations.length > 0 && <section className="mx-auto max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-10"><div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ЕЩЁ ИЗ ЭТОЙ КАТЕГОРИИ</p><h2 className="font-display mt-2 text-3xl">Может понравиться</h2></div><ProductGrid products={recommendations} /></section>}
     </>
   )
 }

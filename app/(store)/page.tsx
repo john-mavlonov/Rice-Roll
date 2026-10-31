@@ -133,7 +133,7 @@ function StoreBenefits({ delivery, geocoderConfigured }: { delivery: PublicDeliv
       <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
         {benefits.map(({ icon: Icon, title, description }) => (
           <div key={title} className="flex flex-col items-center gap-1.5 border-r border-border/70 px-2 py-3 text-center last:border-r-0 sm:flex-row sm:gap-3 sm:px-5 sm:py-4 sm:text-left">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-primary sm:size-10"><Icon className="size-4 sm:size-[18px]" aria-hidden="true" /></span>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground sm:size-10"><Icon className="size-4 sm:size-[18px]" aria-hidden="true" /></span>
             <div>
               <p className="text-[9px] leading-tight font-semibold sm:text-sm">{title}</p>
               <p className="mt-1 hidden text-xs leading-relaxed text-muted-foreground sm:block">{description}</p>
@@ -149,7 +149,7 @@ function SectionHeading({ eyebrow, title, href, linkLabel }: { eyebrow: string; 
   return (
     <div className="flex items-end justify-between gap-4">
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.21em] text-store-accent">{eyebrow}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.21em] text-foreground">{eyebrow}</p>
         <h2 className="font-display mt-2 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">{title}</h2>
       </div>
       <Link href={href} className="inline-flex shrink-0 items-center gap-1.5 pb-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground sm:gap-2 sm:text-xs">{linkLabel}<ArrowRight className="size-3.5 sm:size-4" aria-hidden="true" /></Link>

@@ -28,7 +28,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
     <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-10 lg:pt-16">
       <header className="flex flex-col gap-6 border-b border-border/70 pb-7 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-store-accent">МЕНЮ NAMI</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-foreground">МЕНЮ NAMI</p>
           <h1 className="font-display mt-2 text-4xl leading-tight font-medium tracking-[-0.04em] sm:text-5xl">Выбирайте по настроению</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Фирменные роллы, сеты и суши — каждый заказ собираем перед отправкой.</p>
         </div>
@@ -69,9 +69,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
 
           {pageCount > 1 && (
             <nav aria-label="Страницы каталога" className="mt-10 flex items-center justify-center gap-2">
-              {page > 1 && <Link className="rounded-full border border-border px-4 py-2 text-xs hover:bg-secondary" href={catalogHref({ ...params, page: String(page - 1) })}>Назад</Link>}
+              {page > 1 && <Link className="rounded-full border border-border px-4 py-2 text-xs hover:bg-secondary hover:text-secondary-foreground" href={catalogHref({ ...params, page: String(page - 1) })}>Назад</Link>}
               <span className="px-3 text-xs text-muted-foreground">{page} / {pageCount}</span>
-              {page < pageCount && <Link className="rounded-full border border-border px-4 py-2 text-xs hover:bg-secondary" href={catalogHref({ ...params, page: String(page + 1) })}>Дальше</Link>}
+              {page < pageCount && <Link className="rounded-full border border-border px-4 py-2 text-xs hover:bg-secondary hover:text-secondary-foreground" href={catalogHref({ ...params, page: String(page + 1) })}>Дальше</Link>}
             </nav>
           )}
         </>
@@ -81,11 +81,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
 }
 
 function CategoryPill({ href, active, label }: { href: string; active: boolean; label: string }) {
-  return <Link href={href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-full border px-4 py-2.5 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary"}`}>{label}</Link>
+  return <Link href={href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-full border px-4 py-2.5 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary hover:text-secondary-foreground"}`}>{label}</Link>
 }
 
 function SortLink({ active, href, children }: { active: boolean; href: string; children: React.ReactNode }) {
-  return <Link href={href} aria-current={active ? "page" : undefined} className={`rounded-full px-3 py-2 transition-colors ${active ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"}`}>{children}</Link>
+  return <Link href={href} aria-current={active ? "page" : undefined} className={`rounded-full px-3 py-2 transition-colors ${active ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"}`}>{children}</Link>
 }
 
 function catalogHref(params: { q?: string; category?: string; sort?: string; page?: string }) {

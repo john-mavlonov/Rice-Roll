@@ -21,5 +21,5 @@ export function AdminFeedback({ searchParams }: { searchParams: Record<string, s
   const error = Array.isArray(searchParams.error) ? searchParams.error[0] : searchParams.error
   const success = searchParams.saved || searchParams.deleted
   if (!error && !success) return null
-  return <p role={error ? "alert" : "status"} className={`mb-6 rounded-2xl border px-4 py-3 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-primary/20 bg-primary/5 text-primary"}`}>{error ? messages[error] ?? "Не удалось выполнить действие." : messages.saved ?? "Изменения сохранены."}</p>
+  return <p role={error ? "alert" : "status"} className={`mb-6 rounded-2xl border px-4 py-3 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-primary/20 bg-primary/5 text-foreground"}`}>{error ? messages[error] ?? "Не удалось выполнить действие." : messages.saved ?? "Изменения сохранены."}</p>
 }

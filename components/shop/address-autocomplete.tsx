@@ -75,7 +75,7 @@ export function AddressAutocomplete({ id, value, onChange, disabled }: { id: str
             <ul id={`${id}-suggestions`} role="listbox" aria-label="Варианты адреса">
               {suggestions.map((suggestion, index) => (
                 <li key={`${suggestion.label}-${index}`} role="presentation">
-                  <button type="button" role="option" aria-selected={suggestion.label === value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(suggestion)} className="flex w-full items-start gap-2 rounded-xl px-3 py-2.5 text-left text-xs transition hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none">
+                  <button type="button" role="option" aria-selected={suggestion.label === value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(suggestion)} className="flex w-full items-start gap-2 rounded-xl px-3 py-2.5 text-left text-xs transition hover:bg-secondary hover:text-secondary-foreground focus-visible:bg-secondary focus-visible:text-secondary-foreground focus-visible:outline-none">
                     {suggestion.label === value ? <Check aria-hidden="true" /> : <MapPin aria-hidden="true" />}
                     <span>{suggestion.label}</span>
                   </button>

@@ -19,7 +19,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           {settings.logoUrl ? (
             <Image src={settings.logoUrl} alt="" width={42} height={42} className="size-10 rounded-full object-cover" />
           ) : (
-            <span className="font-display flex size-10 shrink-0 items-center justify-center rounded-full border border-store-primary/20 bg-store-secondary text-xl text-store-primary">N</span>
+            <span className="font-display flex size-10 shrink-0 items-center justify-center rounded-full border border-store-primary/20 bg-store-secondary text-xl text-secondary-foreground">N</span>
           )}
           <span className="flex min-w-0 flex-col leading-none">
             <span className="font-display truncate text-[23px] font-semibold tracking-[0.13em]">{settings.name}</span>
@@ -37,7 +37,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           <label htmlFor="header-search" className="sr-only">Поиск по меню</label>
           <div className="relative w-full">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input id="header-search" name="q" type="search" placeholder="Найти блюдо" className="h-10 rounded-full border-transparent bg-secondary/70 pl-10 focus-visible:border-ring" />
+            <Input id="header-search" name="q" type="search" placeholder="Найти блюдо" className="h-10 rounded-full border-border/70 bg-card pl-10 focus-visible:border-ring" />
           </div>
         </form>
 
@@ -48,7 +48,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           <ThemeToggle />
           <Button type="button" variant="ghost" size="icon" className="relative" aria-label={`Открыть корзину, ${itemCount} товаров`} onClick={openCart}>
             <ShoppingBag aria-hidden="true" />
-            {itemCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-store-accent px-1 text-[9px] font-semibold leading-4 text-white">{itemCount}</span>}
+            {itemCount > 0 && <span className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-store-accent px-1 text-[9px] font-semibold leading-4 text-accent-foreground">{itemCount}</span>}
           </Button>
         </div>
       </div>

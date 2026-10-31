@@ -42,7 +42,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
 
   return (
     <div>
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, доставка, график и оплата.</p></header>
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, доставка, график и оплата.</p></header>
       <AdminFeedback searchParams={params} />
 
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
@@ -86,7 +86,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <div><Label htmlFor="minimum-order">Минимальный заказ для доставки, ₽</Label><Input id="minimum-order" name="minimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.minimumOrder} className="mt-2" /></div>
           </div>
           <div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="deliveryEnabled" defaultChecked={delivery.deliveryEnabled} className="size-4 accent-[var(--store-primary)]" />Доставка включена</label><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="pickupEnabled" defaultChecked={delivery.pickupEnabled} className="size-4 accent-[var(--store-primary)]" />Самовывоз включён</label></div>
-          <p className={`rounded-xl px-4 py-3 text-xs ${geocoderConfigured ? "bg-primary/5 text-primary" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? "Ключ Яндекса настроен." : "Для подсказок адреса и расчёта зоны доставки добавьте ключ в блок «Интеграции» ниже."}</p>
+          <p className={`rounded-xl px-4 py-3 text-xs ${geocoderConfigured ? "bg-primary/5 text-foreground" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? "Ключ Яндекса настроен." : "Для подсказок адреса и расчёта зоны доставки добавьте ключ в блок «Интеграции» ниже."}</p>
           <Button type="submit" className="rounded-full">Сохранить доставку</Button>
         </form>
       </section>
@@ -118,13 +118,13 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramBotToken" className="size-4" />Удалить сохранённый токен</label>
               <div className="flex flex-col gap-2"><Label htmlFor="telegram-chat-id">Chat ID или @канал</Label><Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @nami_orders" /></div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramChatId" className="size-4" />Очистить chat ID</label>
-              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${telegramConfigured ? "text-primary" : "text-muted-foreground"}`}>{telegramConfigured ? "Бот настроен." : "Бот пока не подключён."}</p><TelegramTestButton configured={telegramConfigured} /></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${telegramConfigured ? "text-foreground" : "text-muted-foreground"}`}>{telegramConfigured ? "Бот настроен." : "Бот пока не подключён."}</p><TelegramTestButton configured={telegramConfigured} /></div>
             </section>
             <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
               <div><h3 className="font-semibold">Яндекс Карты</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Ключ должен иметь доступ к Geosuggest и Geocoder API.</p></div>
               <div className="flex flex-col gap-2"><Label htmlFor="yandex-geocoder-api-key">API-ключ Яндекса</Label><Input id="yandex-geocoder-api-key" name="yandexGeocoderApiKey" type="password" autoComplete="new-password" maxLength={256} placeholder={geocoderConfigured ? "Ключ сохранён — оставьте пустым, чтобы не менять" : "Вставьте API-ключ"} /><p className="text-[11px] text-muted-foreground">{geocoderConfigured ? "Ключ сохранён и скрыт." : "Ключ используется только на сервере."}</p></div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearYandexGeocoderApiKey" className="size-4" />Удалить сохранённый ключ</label>
-              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${geocoderConfigured ? "text-primary" : "text-muted-foreground"}`}>{geocoderConfigured ? "Подсказки адреса настроены." : "Ключ Яндекса не задан."}</p><YandexTestButton configured={geocoderConfigured} /></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${geocoderConfigured ? "text-foreground" : "text-muted-foreground"}`}>{geocoderConfigured ? "Подсказки адреса настроены." : "Ключ Яндекса не задан."}</p><YandexTestButton configured={geocoderConfigured} /></div>
             </section>
           </div>
           <TelegramTemplateEditor initialTemplate={integrations.telegramOrderTemplate} />

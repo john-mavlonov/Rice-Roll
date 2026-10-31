@@ -26,10 +26,10 @@ export function RecentlyViewedShelf({ excludeId }: { excludeId?: string }) {
     <section className="mx-auto max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-10" aria-labelledby="recently-viewed-title">
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">ВОЗВРАЩАЕМСЯ КО ВКУСАМ</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ВОЗВРАЩАЕМСЯ КО ВКУСАМ</p>
           <h2 id="recently-viewed-title" className="font-display mt-2 text-3xl">Вы недавно смотрели</h2>
         </div>
-        <Link href="/catalog" className="hidden text-xs font-semibold text-primary underline-offset-4 hover:underline sm:block">Всё меню</Link>
+        <Link href="/catalog" className="hidden text-xs font-semibold text-foreground underline-offset-4 hover:underline sm:block">Всё меню</Link>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {data.products.map((product) => <ProductCard key={product.id} product={product} />)}

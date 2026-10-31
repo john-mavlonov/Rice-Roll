@@ -26,8 +26,8 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
       <section className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md">
           <Link href="/" className="mb-10 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden="true" />На витрину</Link>
-          <span className="mb-6 flex size-12 items-center justify-center rounded-full bg-secondary text-store-primary lg:hidden"><ShieldCheck aria-hidden="true" /></span>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">NAMI · ВЛАДЕЛЕЦ</p><h2 className="font-display mt-2 text-4xl tracking-tight">Войти в панель</h2><p className="mb-8 mt-3 text-sm leading-6 text-muted-foreground">Вход только для владельца. Создать или подобрать пароль на этой странице нельзя.</p>
+          <span className="mb-6 flex size-12 items-center justify-center rounded-full bg-secondary text-secondary-foreground lg:hidden"><ShieldCheck aria-hidden="true" /></span>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">NAMI · ВЛАДЕЛЕЦ</p><h2 className="font-display mt-2 text-4xl tracking-tight">Войти в панель</h2><p className="mb-8 mt-3 text-sm leading-6 text-muted-foreground">Вход только для владельца. Создать или подобрать пароль на этой странице нельзя.</p>
           {params.accountUpdated === "1" && <Alert className="mb-5"><AlertTitle>Данные аккаунта обновлены</AlertTitle><AlertDescription>Войдите с актуальным email и паролем.</AlertDescription></Alert>}
           {!databaseConfigured && <Alert className="mb-5"><AlertTitle>SQLite ещё не настроена</AlertTitle><AlertDescription>Укажите DATABASE_URL, примените миграции и запустите seed. Инструкция находится в README проекта.</AlertDescription></Alert>}
           {databaseConfigured && !authConfigured && <Alert className="mb-5"><AlertTitle>Нужен секрет авторизации</AlertTitle><AlertDescription>Добавьте AUTH_SECRET в окружение сервера перед входом.</AlertDescription></Alert>}

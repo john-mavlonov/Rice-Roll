@@ -36,7 +36,7 @@ export default async function AdminAccountPage({ searchParams }: { searchParams:
   return (
     <div>
       <header className="mb-7">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">БЕЗОПАСНОСТЬ</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">БЕЗОПАСНОСТЬ</p>
         <h1 className="font-display mt-2 text-4xl tracking-tight">Учётная запись</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">Изменение адреса входа и пароля администратора.</p>
       </header>

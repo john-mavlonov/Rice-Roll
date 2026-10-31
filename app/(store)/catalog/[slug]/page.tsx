@@ -28,7 +28,7 @@ export default async function CategoryPage({ params }: { params: RouteParams }) 
       {!result.databaseReady ? <DatabaseNotice /> : (
         <>
           <header className="mb-8 max-w-3xl">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-store-accent">КАТЕГОРИЯ</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-foreground">КАТЕГОРИЯ</p>
             <h1 className="font-display mt-2 text-4xl font-medium tracking-[-0.04em] sm:text-5xl">{result.category?.name}</h1>
             {result.category?.description && <p className="mt-3 text-sm leading-6 text-muted-foreground">{result.category.description}</p>}
           </header>

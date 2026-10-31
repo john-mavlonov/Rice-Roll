@@ -33,11 +33,11 @@ export function AdminShell({ children, storeName, logoUrl, adminName }: { childr
         <nav aria-label="Разделы панели" className="flex flex-1 flex-col gap-1 p-4 pt-6">
           {links.map(({ href, label, icon: Icon }) => {
             const active = href === "/admin" ? pathname === href : pathname.startsWith(href)
-            return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}><Icon aria-hidden="true" />{label}</Link>
+            return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"}`}><Icon aria-hidden="true" />{label}</Link>
           })}
         </nav>
         <div className="border-t border-border/70 p-4">
-          <Link href="/" className="mb-2 flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"><ArrowUpRight aria-hidden="true" />Открыть витрину</Link>
+          <Link href="/" className="mb-2 flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"><ArrowUpRight aria-hidden="true" />Открыть витрину</Link>
           <p className="truncate px-3 pb-2 text-[11px] text-muted-foreground">{adminName}</p>
           <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start rounded-xl text-muted-foreground"><LogOut data-icon="inline-start" aria-hidden="true" />Выйти</Button></form>
         </div>
@@ -49,7 +49,7 @@ export function AdminShell({ children, storeName, logoUrl, adminName }: { childr
           <nav aria-label="Разделы панели" className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {links.map(({ href, label }) => {
               const active = href === "/admin" ? pathname === href : pathname.startsWith(href)
-              return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-medium ${active ? "bg-primary text-primary-foreground" : "bg-secondary/70 text-muted-foreground"}`}>{label}</Link>
+              return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-medium ${active ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>{label}</Link>
             })}
           </nav>
         </header>

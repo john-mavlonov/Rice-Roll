@@ -19,7 +19,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     : 0
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[1.4rem] border border-border/70 bg-card transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(24,59,50,0.10)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[1.4rem] border border-border/70 bg-card transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_color-mix(in_oklch,var(--store-primary)_10%,transparent)]">
       <div className="relative aspect-[1.08/1] overflow-hidden bg-secondary/50">
         <Link href={`/product/${product.slug}`} className="absolute inset-0" aria-label={`Подробнее: ${product.name}`}>
           <Image
@@ -30,28 +30,30 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             className="object-cover transition-transform duration-700 group-hover:scale-[1.045]"
           />
         </Link>
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
-          {product.isNew && <Badge variant="secondary" className="rounded-full bg-background/90 text-[10px]">Новинка</Badge>}
-          {product.isPopular && <Badge variant="outline" className="rounded-full border-background/60 bg-background/85 text-[10px]">Выбирают часто</Badge>}
-          {discount > 0 && <Badge className="rounded-full bg-store-accent text-[10px] text-white">−{discount}%</Badge>}
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap content-start gap-1.5">
+            {product.isNew && <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal break-words rounded-full border-border/60 bg-background/90 py-1 text-[10px] leading-tight text-foreground">Новинка</Badge>}
+            {product.isPopular && <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal break-words rounded-full border-background/60 bg-background/85 py-1 text-[10px] leading-tight text-foreground">Выбирают часто</Badge>}
+            {discount > 0 && <Badge className="h-auto min-h-5 max-w-full whitespace-normal break-words rounded-full bg-store-accent py-1 text-[10px] leading-tight text-accent-foreground">−{discount}%</Badge>}
+          </div>
+          <button
+            type="button"
+            aria-label={isFavorite ? `Убрать ${product.name} из избранного` : `Добавить ${product.name} в избранное`}
+            aria-pressed={isFavorite}
+            onClick={() => toggle(product.id)}
+            className="pointer-events-auto relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Heart aria-hidden="true" className={isFavorite ? "fill-store-accent text-foreground" : ""} />
+          </button>
         </div>
-        <button
-          type="button"
-          aria-label={isFavorite ? `Убрать ${product.name} из избранного` : `Добавить ${product.name} в избранное`}
-          aria-pressed={isFavorite}
-          onClick={() => toggle(product.id)}
-          className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur transition hover:scale-105 hover:text-store-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Heart aria-hidden="true" className={isFavorite ? "fill-store-accent text-store-accent" : ""} />
-        </button>
       </div>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{product.categoryName}</p>
-        <Link href={`/product/${product.slug}`} className="mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <h3 className="font-display text-xl font-medium leading-tight sm:text-[22px]">{product.name}</h3>
+        <p className="line-clamp-1 break-words text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{product.categoryName}</p>
+        <Link href={`/product/${product.slug}`} className="mt-2 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <h3 className="font-display break-words text-balance text-xl font-medium leading-tight sm:text-[22px]">{product.name}</h3>
         </Link>
-        <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-muted-foreground sm:text-sm">{product.shortDescription}</p>
+        <p className="mt-2 min-h-10 break-words text-xs leading-5 text-muted-foreground line-clamp-2 sm:text-sm">{product.shortDescription}</p>
         <div className="mt-auto pt-4">
           <div className="flex items-end justify-between gap-2">
             <div>
@@ -65,7 +67,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               <Plus data-icon="inline-start" aria-hidden="true" />В корзину
             </Button>
           ) : (
-            <span className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-secondary px-3 py-2 text-xs text-muted-foreground"><Sparkles aria-hidden="true" />Нет в наличии</span>
+            <span className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full bg-secondary px-3 py-2 text-xs text-secondary-foreground"><Sparkles aria-hidden="true" />Нет в наличии</span>
           )}
         </div>
       </div>

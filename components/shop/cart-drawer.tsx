@@ -21,7 +21,7 @@ export function CartDrawer() {
         </SheetHeader>
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
-            <span className="flex size-16 items-center justify-center rounded-full bg-secondary text-store-primary"><ShoppingBag aria-hidden="true" /></span>
+            <span className="flex size-16 items-center justify-center rounded-full bg-secondary text-secondary-foreground"><ShoppingBag aria-hidden="true" /></span>
             <div>
               <p className="font-display text-2xl">Пока пусто</p>
               <p className="mt-2 text-sm text-muted-foreground">Выберите роллы — мы бережно соберём их для вас.</p>

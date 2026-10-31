@@ -19,7 +19,7 @@ export default async function AdminHomepagePage({ searchParams }: { searchParams
 
   return (
     <div>
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">КОНТЕНТ</p><h1 className="font-display mt-2 text-4xl tracking-tight">Главная страница</h1><p className="mt-2 text-sm text-muted-foreground">Баннеры и порядок блоков, которые видят гости.</p></header>
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТЕНТ</p><h1 className="font-display mt-2 text-4xl tracking-tight">Главная страница</h1><p className="mt-2 text-sm text-muted-foreground">Баннеры и порядок блоков, которые видят гости.</p></header>
       <AdminFeedback searchParams={params} />
       <section className="mb-8 rounded-3xl border border-border/70 bg-card p-5 sm:p-7"><div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">КОМПОЗИЦИЯ</p><h2 className="font-display mt-2 text-2xl">Блоки главной</h2></div><HomeSectionsForm initialSections={orderedSections} /></section>
       <div className="mb-4 flex items-end justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПРОМО</p><h2 className="font-display mt-2 text-2xl">Баннеры</h2></div><span className="text-xs text-muted-foreground">Активные баннеры показываются по порядку.</span></div>

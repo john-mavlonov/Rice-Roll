@@ -35,7 +35,7 @@ export function ProductDetail({ product }: { product: ProductCardData }) {
         <div>
           <div className="relative aspect-[1.08/0.92] overflow-hidden rounded-[1.8rem] bg-secondary">
             <Image src={images[activeImage]?.url ?? product.imageUrl} alt={images[activeImage]?.alt ?? product.imageAlt} fill priority sizes="(max-width: 1024px) 100vw, 55vw" className="object-cover" />
-            {discount > 0 && <Badge className="absolute left-4 top-4 rounded-full bg-store-accent text-white">−{discount}%</Badge>}
+            {discount > 0 && <Badge className="absolute left-4 top-4 rounded-full bg-store-accent text-accent-foreground">−{discount}%</Badge>}
           </div>
           {images.length > 1 && (
             <div className="mt-3 flex gap-3 overflow-x-auto pb-1" aria-label="Фотографии блюда">
@@ -49,11 +49,11 @@ export function ProductDetail({ product }: { product: ProductCardData }) {
         </div>
 
         <div className="flex flex-col pt-1 lg:pt-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-store-accent">{product.categoryName}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">{product.categoryName}</p>
           <div className="mt-3 flex items-start justify-between gap-4">
             <h1 className="font-display text-4xl leading-[1.04] font-medium tracking-[-0.04em] sm:text-5xl">{product.name}</h1>
-            <button type="button" aria-label={favorite ? "Убрать из избранного" : "Добавить в избранное"} aria-pressed={favorite} onClick={() => toggle(product.id)} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition hover:border-store-accent hover:text-store-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Heart aria-hidden="true" className={favorite ? "fill-store-accent text-store-accent" : ""} />
+            <button type="button" aria-label={favorite ? "Убрать из избранного" : "Добавить в избранное"} aria-pressed={favorite} onClick={() => toggle(product.id)} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Heart aria-hidden="true" className={favorite ? "fill-store-accent text-foreground" : ""} />
             </button>
           </div>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">{product.description}</p>
@@ -61,7 +61,7 @@ export function ProductDetail({ product }: { product: ProductCardData }) {
           <div className="mt-6 flex flex-wrap gap-2">
             {product.isNew && <Badge variant="secondary" className="rounded-full">Новинка</Badge>}
             {product.isPopular && <Badge variant="outline" className="rounded-full">Выбирают часто</Badge>}
-            {product.isPromotion && <Badge className="rounded-full bg-store-accent text-white">Предложение</Badge>}
+            {product.isPromotion && <Badge className="rounded-full bg-store-accent text-accent-foreground">Предложение</Badge>}
           </div>
 
           <dl className="mt-7 grid grid-cols-2 gap-3 border-y border-border/70 py-4 text-xs">

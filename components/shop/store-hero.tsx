@@ -35,7 +35,7 @@ export function StoreHero({
             </Badge>
             <div className="flex max-w-[45%] flex-col items-end gap-1 sm:max-w-none">
               <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/20 bg-black/15 px-2 py-1 text-[8px] font-medium text-white/90 backdrop-blur-sm sm:text-[10px]">
-                <span className={`size-1.5 shrink-0 rounded-full ${status.isOpen ? "bg-emerald-300" : "bg-amber-300"}`} />
+                <span className={`size-1.5 shrink-0 rounded-full ${status.isOpen ? "bg-store-accent" : "bg-primary-foreground/55"}`} />
                 <Clock3 aria-hidden="true" />
                 <span className="truncate">{status.label.replace(" сегодня", "")}</span>
               </span>
@@ -50,7 +50,7 @@ export function StoreHero({
             <h1 className="font-display max-w-[570px] text-[2.6rem] leading-[0.98] font-medium tracking-[-0.045em] sm:text-6xl lg:text-[76px]">{banner.title}</h1>
             <p className="mt-4 max-w-[430px] text-[13px] leading-5 text-white/80 sm:mt-5 sm:text-base sm:leading-7">{banner.description}</p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
-              <Button nativeButton={false} render={<Link href={banner.href} />} className="h-11 rounded-full bg-store-secondary px-5 text-xs font-semibold text-store-primary shadow-lg shadow-black/10 hover:bg-store-secondary/90 sm:h-12 sm:px-6 sm:text-sm">
+              <Button nativeButton={false} render={<Link href={banner.href} />} className="h-11 rounded-full bg-store-secondary px-5 text-xs font-semibold text-secondary-foreground shadow-lg shadow-black/10 hover:bg-store-secondary/90 sm:h-12 sm:px-6 sm:text-sm">
                 {banner.buttonText}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
               </Button>
               <Link href="/catalog?sort=popular" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 px-4 text-xs font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm">

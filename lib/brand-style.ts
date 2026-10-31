@@ -2,11 +2,21 @@ import type { CSSProperties } from "react"
 import type { PublicStoreSettings } from "@/lib/storefront"
 
 function readableForeground(hex: string) {
-  const channels = hex.replace("#", "").match(/.{2}/g)?.map((channel) => Number.parseInt(channel, 16))
-  if (!channels || channels.length !== 3 || channels.some((channel) => Number.isNaN(channel))) return "#fffaf2"
-  const [red = 0, green = 0, blue = 0] = channels
-  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255
-  return luminance > 0.62 ? "#183b32" : "#fffaf2"
+  const value = hex.trim().replace(/^#/, "")
+  const normalized = value.length === 3 ? [...value].map((channel) => `${channel}${channel}`).join("") : value
+  if (!/^[\da-f]{6}$/i.test(normalized)) return "#ffffff"
+
+  const channels = normalized.match(/.{2}/g)?.map((channel) => Number.parseInt(channel, 16) / 255)
+  if (!channels || channels.length !== 3) return "#ffffff"
+
+  const [red = 0, green = 0, blue = 0] = channels.map((channel) =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+  )
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+  const blackContrast = (luminance + 0.05) / 0.05
+  const whiteContrast = 1.05 / (luminance + 0.05)
+
+  return blackContrast >= whiteContrast ? "#000000" : "#ffffff"
 }
 
 export function getBrandStyle(settings: PublicStoreSettings): CSSProperties {

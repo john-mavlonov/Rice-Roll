@@ -136,13 +136,13 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
       <div className="space-y-6">
         {!status.isOpen && <Alert><AlertCircle aria-hidden="true" /><AlertTitle>Сейчас заказы не принимаются</AlertTitle><AlertDescription>{status.label}{status.nextOpening ? ` · ${status.nextOpening}` : ""}</AlertDescription></Alert>}
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
-          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">01</span><div><h2 className="font-display text-2xl">Как получить заказ</h2><p className="mt-1 text-xs text-muted-foreground">Выберите удобный вариант</p></div></div>
+          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">01</span><div><h2 className="font-display text-2xl">Как получить заказ</h2><p className="mt-1 text-xs text-muted-foreground">Выберите удобный вариант</p></div></div>
           <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ получения</legend>
-            <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "DELIVERY" ? "border-primary bg-secondary/60" : "border-border"} ${!canDeliver ? "cursor-not-allowed opacity-55" : ""}`}>
+            <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "DELIVERY" ? "border-primary bg-primary/5" : "border-border"} ${!canDeliver ? "cursor-not-allowed opacity-55" : ""}`}>
               <input type="radio" name="fulfillment" value="DELIVERY" checked={fulfillment === "DELIVERY"} disabled={!canDeliver} onChange={() => { setFulfillment("DELIVERY"); setPaymentMethod("TRANSFER") }} className="mt-1 accent-[var(--store-primary)]" />
               <span><span className="flex items-center gap-2 text-sm font-semibold"><MapPin aria-hidden="true" />Доставка</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{canDeliver ? `От ${formatPrice(delivery.deliveryFee)} · радиус ${delivery.radiusKm} км` : "Сервис доставки настраивается"}</span></span>
             </label>
-            <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "PICKUP" ? "border-primary bg-secondary/60" : "border-border"} ${!canPickup ? "cursor-not-allowed opacity-55" : ""}`}>
+            <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "PICKUP" ? "border-primary bg-primary/5" : "border-border"} ${!canPickup ? "cursor-not-allowed opacity-55" : ""}`}>
               <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} disabled={!canPickup} onChange={() => setFulfillment("PICKUP")} className="mt-1 accent-[var(--store-primary)]" />
               <span><span className="flex items-center gap-2 text-sm font-semibold"><Store aria-hidden="true" />Самовывоз</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Без платы за доставку</span></span>
             </label>
@@ -160,13 +160,13 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
                   <AlertDescription>{estimate.distanceKm.toFixed(1)} км от ресторана{estimate.outOfZone ? ". Мы всё равно примем заказ и уточним возможность доставки." : ` · радиус ${estimate.radiusKm} км`}</AlertDescription>
                 </Alert>
               )}
-              {estimate?.configured === false && estimate.error && <p className="mt-2 text-xs text-store-accent">{estimate.error}</p>}
+              {estimate?.configured === false && estimate.error && <p className="mt-2 text-xs text-destructive">{estimate.error}</p>}
             </div>
           )}
         </section>
 
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
-          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">02</span><div><h2 className="font-display text-2xl">Контактные данные</h2><p className="mt-1 text-xs text-muted-foreground">Чтобы подтвердить детали заказа</p></div></div>
+          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">02</span><div><h2 className="font-display text-2xl">Контактные данные</h2><p className="mt-1 text-xs text-muted-foreground">Чтобы подтвердить детали заказа</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="customerName">Ваше имя</Label><Input id="customerName" autoComplete="name" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} className="mt-2" placeholder="Например, Анна" /></div>
             <div className="sm:col-span-2"><Label htmlFor="phone">Телефон</Label><Input id="phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} className="mt-2" placeholder="+7 900 000-00-00" /></div>
@@ -176,11 +176,11 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
         </section>
 
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
-          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Без онлайн-эквайринга</p></div></div>
-          {fulfillment === "DELIVERY" ? <div className="rounded-2xl bg-secondary/70 p-4"><p className="text-sm font-semibold">Перевод на карту или по QR</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Реквизиты появятся на следующем шаге. Сначала проверим ваш заказ.</p></div> : (
+          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Без онлайн-эквайринга</p></div></div>
+          {fulfillment === "DELIVERY" ? <div className="rounded-2xl bg-secondary/20 p-4"><p className="text-sm font-semibold">Перевод на карту или по QR</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Реквизиты появятся на следующем шаге. Сначала проверим ваш заказ.</p></div> : (
             <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ оплаты</legend>
-              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "TRANSFER" ? "border-primary bg-secondary/60" : "border-border"}`}><input type="radio" name="paymentMethod" value="TRANSFER" checked={paymentMethod === "TRANSFER"} onChange={() => setPaymentMethod("TRANSFER")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Перевод</span><span className="mt-1 block text-xs text-muted-foreground">Реквизиты после заказа</span></span></label>
-              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "CASH" ? "border-primary bg-secondary/60" : "border-border"}`}><input type="radio" name="paymentMethod" value="CASH" checked={paymentMethod === "CASH"} onChange={() => setPaymentMethod("CASH")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Наличные</span><span className="mt-1 block text-xs text-muted-foreground">При получении в ресторане</span></span></label>
+              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "TRANSFER" ? "border-primary bg-primary/5" : "border-border"}`}><input type="radio" name="paymentMethod" value="TRANSFER" checked={paymentMethod === "TRANSFER"} onChange={() => setPaymentMethod("TRANSFER")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Перевод</span><span className="mt-1 block text-xs text-muted-foreground">Реквизиты после заказа</span></span></label>
+              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "CASH" ? "border-primary bg-primary/5" : "border-border"}`}><input type="radio" name="paymentMethod" value="CASH" checked={paymentMethod === "CASH"} onChange={() => setPaymentMethod("CASH")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Наличные</span><span className="mt-1 block text-xs text-muted-foreground">При получении в ресторане</span></span></label>
             </fieldset>
           )}
         </section>
@@ -193,7 +193,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
           {items.map((item) => <li key={item.productId} className="flex justify-between gap-3 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{item.name}</span><span className="text-xs text-muted-foreground">{item.quantity} × {formatPrice(item.price)}</span></span><span className="shrink-0 tabular-nums">{formatPrice(Number(item.price) * item.quantity)}</span></li>)}
         </ul>
         <div className="mt-5 space-y-3 border-t border-border/70 pt-4 text-sm"><div className="flex justify-between gap-3"><span className="text-muted-foreground">Блюда</span><span className="tabular-nums">{formatPrice(subtotal)}</span></div><div className="flex justify-between gap-3"><span className="text-muted-foreground">Доставка</span><span className="tabular-nums">{fulfillment === "PICKUP" ? "Бесплатно" : formatPrice(delivery.deliveryFee)}</span></div>{fulfillment === "DELIVERY" && <p className="text-[11px] leading-5 text-muted-foreground">Минимальный заказ для доставки — {formatPrice(delivery.minimumOrder)}. За пределами радиуса возможность доставки уточнит менеджер.</p>}</div>
-        {minimumNotMet && <p className="mt-3 text-xs text-store-accent">Добавьте ещё на {formatPrice(fromCents(minimumCents - subtotalCents))}</p>}
+        {minimumNotMet && <p className="mt-3 text-xs font-medium text-foreground">Добавьте ещё на {formatPrice(fromCents(minimumCents - subtotalCents))}</p>}
         <div className="mt-5 flex items-end justify-between border-t border-border/70 pt-4"><span className="text-sm font-medium">Итого</span><span className="font-display text-3xl font-semibold tabular-nums">{formatPrice(fromCents(totalCents))}</span></div>
         <Button type="submit" disabled={pending || !status.isOpen || !validCart || minimumNotMet || (fulfillment === "DELIVERY" && !canDeliver)} className="mt-5 h-12 w-full rounded-full">
           {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : null}{pending ? "Оформляем…" : "Подтвердить заказ"}

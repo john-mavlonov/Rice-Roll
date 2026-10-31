@@ -40,14 +40,14 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
           <p className="mt-4 text-sm opacity-80">Номер заказа <span className="font-semibold">{order.orderNumber}</span></p>
         </div>
         <div className="space-y-5 p-6 sm:p-10">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/70 p-4"><div className="flex items-center gap-3">{order.fulfillment === "PICKUP" ? <Store aria-hidden="true" /> : <MapPin aria-hidden="true" />}<span className="text-sm font-medium">{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</span></div><div className="text-right"><p className="text-xs text-muted-foreground">К оплате</p><p className="font-display text-2xl font-semibold tabular-nums">{formatPrice(order.total.toString())}</p></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/20 p-4"><div className="flex items-center gap-3">{order.fulfillment === "PICKUP" ? <Store aria-hidden="true" /> : <MapPin aria-hidden="true" />}<span className="text-sm font-medium">{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</span></div><div className="text-right"><p className="text-xs text-foreground">К оплате</p><p className="font-display text-2xl font-semibold tabular-nums">{formatPrice(order.total.toString())}</p></div></div>
           {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес оказался за пределами обычной зоны. Менеджер свяжется с вами и подтвердит возможность доставки.</div>}
           {order.paymentMethod === "TRANSFER" ? (
             <div className="rounded-2xl border border-border p-5">
               <h2 className="font-display text-xl">Оплата переводом</h2>
               {payment?.transferDetails ? <div className="mt-3 space-y-2 text-sm"><p><span className="text-muted-foreground">Банк: </span>{payment.bankName || "—"}</p><p><span className="text-muted-foreground">Получатель: </span>{payment.recipientName || "—"}</p><p className="font-semibold">{payment.transferDetails}</p>{payment.instructions && <p className="whitespace-pre-line text-xs leading-5 text-muted-foreground">{payment.instructions}</p>}{payment.qrCodeImage && <img src={payment.qrCodeImage} alt="QR-код для оплаты" className="mt-4 size-48 rounded-2xl border border-border object-contain" />}</div> : <p className="mt-2 text-sm leading-6 text-muted-foreground">Реквизиты ещё не настроены. Мы свяжемся с вами для подтверждения оплаты.</p>}
             </div>
-          ) : <p className="rounded-2xl bg-secondary/60 p-4 text-sm">Оплата наличными при получении заказа.</p>}
+          ) : <p className="rounded-2xl bg-secondary/20 p-4 text-sm">Оплата наличными при получении заказа.</p>}
           <p className="text-xs text-muted-foreground">Создан: {formatDateTime(order.createdAt, settings.timeZone)}</p>
           <div className="flex flex-wrap gap-3 pt-1"><Button nativeButton={false} render={<Link href="/catalog" />} className="rounded-full">Вернуться в меню</Button><Button render={<Link href="/history" />} variant="outline" className="rounded-full">История заказов</Button></div>
         </div>

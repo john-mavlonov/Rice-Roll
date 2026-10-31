@@ -25,7 +25,7 @@ export function FavoriteProducts() {
   if (!ids.length) {
     return (
       <div className="rounded-[1.6rem] border border-dashed border-border px-6 py-16 text-center">
-        <Heart className="mx-auto text-store-accent" aria-hidden="true" />
+        <Heart className="mx-auto fill-store-accent text-foreground" aria-hidden="true" />
         <h2 className="font-display mt-4 text-2xl">Здесь пока тихо</h2>
         <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">Нажмите на сердечко у блюда, чтобы сохранить его для следующего заказа.</p>
       </div>

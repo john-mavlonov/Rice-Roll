@@ -14,8 +14,8 @@ export function SiteFooter({ settings }: { settings: PublicStoreSettings }) {
           </Link>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">{settings.tagline}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            {settings.instagramUrl && <a className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs transition-colors hover:bg-secondary" href={settings.instagramUrl} target="_blank" rel="noreferrer"><AtSign aria-hidden="true" />Instagram<ArrowUpRight aria-hidden="true" /></a>}
-            {settings.vkUrl && <a className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs transition-colors hover:bg-secondary" href={settings.vkUrl} target="_blank" rel="noreferrer">ВКонтакте<ArrowUpRight aria-hidden="true" /></a>}
+            {settings.instagramUrl && <a className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs transition-colors hover:bg-secondary hover:text-secondary-foreground" href={settings.instagramUrl} target="_blank" rel="noreferrer"><AtSign aria-hidden="true" />Instagram<ArrowUpRight aria-hidden="true" /></a>}
+            {settings.vkUrl && <a className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs transition-colors hover:bg-secondary hover:text-secondary-foreground" href={settings.vkUrl} target="_blank" rel="noreferrer">ВКонтакте<ArrowUpRight aria-hidden="true" /></a>}
           </div>
         </div>
         <div>
@@ -29,7 +29,7 @@ export function SiteFooter({ settings }: { settings: PublicStoreSettings }) {
         <div>
           <p className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground">МЫ РЯДОМ</p>
           <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">
-            {settings.phone && <a className="flex items-center gap-2 text-foreground transition-colors hover:text-store-accent" href={`tel:${settings.phone}`}><Phone aria-hidden="true" />{settings.phone}</a>}
+            {settings.phone && <a className="flex items-center gap-2 text-foreground transition-colors hover:underline underline-offset-4" href={`tel:${settings.phone}`}><Phone aria-hidden="true" />{settings.phone}</a>}
             {settings.address && <p className="flex items-start gap-2"><MapPin aria-hidden="true" />{settings.address}</p>}
             {!settings.phone && !settings.address && <p>Адрес и телефон появятся здесь после настройки магазина.</p>}
             <p className="pt-2 text-xs">Ежедневно, по расписанию ресторана</p>
