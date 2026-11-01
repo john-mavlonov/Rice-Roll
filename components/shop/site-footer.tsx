@@ -1,13 +1,21 @@
+// Ссылки между страницами
 import Link from "next/link"
+// Оптимизированные изображения
 import Image from "next/image"
+// Иконки: стрелка, почта, метка, телефон
 import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react"
+// Тип настроек магазина
 import type { PublicStoreSettings } from "@/lib/storefront"
 
+// Страница, ссылку на которую показываем в подвале
 type FooterPage = { slug: string; title: string }
 
+// Общий стиль ссылок подвала
 const linkClass = "w-fit text-sm text-primary-foreground/80 transition-colors hover:text-store-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-store-accent"
 
+// Подвал сайта: название, меню, страницы, контакты и соцсети
 export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings; pages: FooterPage[] }) {
+  // Соцсети; без ссылки пункт отбрасывается
   const socials = [
     { label: "Instagram", href: settings.instagramUrl },
     { label: "ВКонтакте", href: settings.vkUrl },
@@ -19,8 +27,10 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
   return (
     <footer className="relative overflow-hidden bg-primary text-primary-foreground">
       <div className="mx-auto max-w-[1440px] px-5 pt-14 sm:px-8 lg:px-12 lg:pt-20">
+        {/* Верхняя часть: крупное название и слоган */}
         <div className="flex flex-col gap-8 border-b border-primary-foreground/15 pb-10 lg:flex-row lg:items-end lg:justify-between">
           <Link href="/" className="inline-flex items-center gap-4" aria-label={`${settings.name} — на главную`}>
+            {/* Логотип показываем, только если он задан */}
             {settings.logoUrl ? <Image src={settings.logoUrl} alt="" width={64} height={64} className="size-14 rounded-full object-cover ring-1 ring-primary-foreground/25 sm:size-16" /> : null}
             <span className="flex min-w-0 flex-col">
               <span className="font-display text-5xl font-semibold leading-none tracking-[0.08em] sm:text-6xl lg:text-7xl">{settings.name}</span>
@@ -30,6 +40,7 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
           {settings.tagline && <p className="max-w-md text-pretty text-sm leading-6 text-primary-foreground/75 lg:text-right">{settings.tagline}</p>}
         </div>
 
+        {/* Колонки: меню, о компании, контакты, соцсети */}
         <div className="grid gap-10 py-10 sm:grid-cols-2 lg:grid-cols-4">
           <nav aria-label="Меню витрины" className="flex flex-col gap-3">
             <p className="text-[10px] font-semibold tracking-[0.22em] text-primary-foreground/55">МЕНЮ</p>
@@ -38,6 +49,7 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
             <Link className={linkClass} href="/history">История заказов</Link>
           </nav>
 
+          {/* Информационные страницы из админки */}
           {pages.length > 0 && (
             <nav aria-label="О компании" className="flex flex-col gap-3">
               <p className="text-[10px] font-semibold tracking-[0.22em] text-primary-foreground/55">О КОМПАНИИ</p>
@@ -45,6 +57,7 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
             </nav>
           )}
 
+          {/* Контакты: показываем, только если заполнено хотя бы одно поле */}
           {(settings.phone || settings.email || settings.address) && (
             <div className="flex flex-col gap-3">
               <p className="text-[10px] font-semibold tracking-[0.22em] text-primary-foreground/55">КОНТАКТЫ</p>
@@ -54,6 +67,7 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
             </div>
           )}
 
+          {/* Соцсети открываются в новой вкладке */}
           {socials.length > 0 && (
             <div className="flex flex-col gap-3">
               <p className="text-[10px] font-semibold tracking-[0.22em] text-primary-foreground/55">МЫ В СЕТИ</p>
@@ -69,6 +83,7 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
         </div>
       </div>
 
+      {/* Нижняя полоса: авторские права и примечание */}
       <div className="border-t border-primary-foreground/15">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-5 py-5 text-[11px] text-primary-foreground/65 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
           <span>© {new Date().getFullYear()} {settings.name}. Все права защищены.</span>

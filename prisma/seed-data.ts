@@ -1,8 +1,13 @@
+// Стартовые категории меню; загружаются в базу командой seed
 export const seedCategories = [
   {
+    // Название, которое видит покупатель
     name: "Фирменные роллы",
+    // Часть адреса: /catalog/signature-rolls
     slug: "signature-rolls",
+    // Короткое описание на карточке категории
     description: "Роллы, в которых каждая деталь на своём месте.",
+    // Путь к картинке в папке public
     imageUrl: "/images/salmon-roll.png",
   },
   {
@@ -25,22 +30,32 @@ export const seedCategories = [
   },
 ]
 
+// Стартовые товары; каждый привязан к категории через categorySlug
 export const seedProducts = [
   {
     name: "Филадельфия классик",
+    // Часть адреса: /product/filadelfiya-klassik
     slug: "filadelfiya-klassik",
+    // Короткое описание на карточке
     shortDescription: "Лосось, сливочный сыр и огурец — в любимой классике.",
+    // Полное описание на странице товара
     description: "Собираем ролл вручную из свежего лосося, нежного сливочного сыра и хрустящего огурца. Рис заправляем собственным рисовым уксусом.",
     ingredients: "Лосось, сливочный сыр, огурец, рис, нори",
+    // Вес в граммах и количество штук
     weightGrams: 260,
     pieces: 8,
+    // Цены строками, чтобы не терять копейки
     price: "690.00",
+    // Старая цена: если указана, на карточке появится скидка
     oldPrice: "790.00",
+    // Слаг категории, к которой относится товар
     categorySlug: "signature-rolls",
+    // Метки: новинка, популярное, акция
     isNew: false,
     isPopular: true,
     isPromotion: true,
     imageUrl: "/images/salmon-roll.png",
+    // Описание картинки для скринридеров
     imageAlt: "Ролл с лососем на керамической тарелке",
   },
   {
@@ -52,6 +67,7 @@ export const seedProducts = [
     weightGrams: 245,
     pieces: 8,
     price: "620.00",
+    // null — старой цены нет, скидка не показывается
     oldPrice: null,
     categorySlug: "signature-rolls",
     isNew: true,

@@ -1,3 +1,4 @@
+// Тексты сообщений по кодам из адреса страницы (?error=... или ?saved=1)
 const messages: Record<string, string> = {
   saved: "Изменения сохранены.",
   deleted: "Запись удалена.",
@@ -19,9 +20,14 @@ const messages: Record<string, string> = {
   "auth-secret": "Для шифрования ключей требуется AUTH_SECRET длиной не менее 32 символов.",
 }
 
+// Плашка с результатом последнего действия: успех или ошибка
 export function AdminFeedback({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
+  // Берём первый код ошибки, если параметр передан несколько раз
   const error = Array.isArray(searchParams.error) ? searchParams.error[0] : searchParams.error
+  // Успех: что-то сохранено или удалено
   const success = searchParams.saved || searchParams.deleted
+  // Нечего показывать — не рисуем ничего
   if (!error && !success) return null
+  // role="alert" для ошибок (зачитывается сразу), role="status" для успеха (спокойное уведомление)
   return <p role={error ? "alert" : "status"} className={`mb-6 rounded-2xl border px-4 py-3 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-primary/20 bg-primary/5 text-foreground"}`}>{error ? messages[error] ?? "Не удалось выполнить действие." : messages.saved ?? "Изменения сохранены."}</p>
 }

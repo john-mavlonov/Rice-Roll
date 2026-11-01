@@ -1,83 +1,118 @@
+// Компонент интерактивный: работает в браузере
 "use client"
 
+// Оптимизированные изображения
 import Image from "next/image"
+// Хук состояния
 import { useState } from "react"
+// Иконки: добавить фото, загрузка, закрыть
 import { ImagePlus, LoaderCircle, X } from "lucide-react"
+// Кнопка
 import { Button } from "@/components/ui/button"
+// Поле ввода (здесь — выбор файла)
 import { Input } from "@/components/ui/input"
 
+// Запись галереи: адрес картинки и её описание
 type ImageEntry = { url: string; alt: string }
+// Ответ сервера на загрузку: адрес файла или текст ошибки
 type UploadResult = { url?: string; error?: string }
 
+// Отправляет файл на сервер и возвращает адрес сохранённой картинки
 async function uploadImage(file: File) {
+  // Файл отправляется как форма
   const form = new FormData()
   form.set("file", file)
   const response = await fetch("/api/admin/upload", { method: "POST", body: form })
   const result = await response.json() as UploadResult
+  // Если сервер вернул ошибку или адреса нет — выбрасываем понятную ошибку
   if (!response.ok || !result.url) throw new Error(result.error || "Не удалось загрузить изображение")
   return result.url
 }
 
+// Галерея фотографий товара: до 8 штук, первая — обложка
 export function ImageGalleryField({ initialImages, productName }: { initialImages: ImageEntry[]; productName: string }) {
+  // Текущий список фото
   const [images, setImages] = useState(initialImages)
+  // Идёт ли загрузка
   const [pending, setPending] = useState(false)
+  // Текст ошибки загрузки
   const [error, setError] = useState("")
 
+  // Обработка выбора файлов
   const handleFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget
     const files = Array.from(input.files ?? [])
+    // Сбрасываем поле, чтобы можно было выбрать тот же файл снова
     input.value = ""
     if (!files.length) return
     setPending(true)
     setError("")
     try {
+      // Сколько ещё фото можно добавить (максимум 8)
       const remaining = Math.max(0, 8 - images.length)
       if (!remaining) throw new Error("Можно добавить не более 8 изображений")
+      // Загружаем файлы параллельно, лишние отбрасываем
       const urls = await Promise.all(files.slice(0, remaining).map(uploadImage))
+      // Добавляем новые фото с автоматическим описанием
       setImages((current) => [...current, ...urls.map((url, index) => ({ url, alt: `${productName || "Блюдо"} — фото ${current.length + index + 1}` }))].slice(0, 8))
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить изображение")
     } finally {
+      // В любом случае снимаем индикатор загрузки
       setPending(false)
     }
   }
 
   return (
     <div className="space-y-3">
+      {/* Список фото уходит на сервер скрытым полем в формате JSON */}
       <input type="hidden" name="images" value={JSON.stringify(images)} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {images.map((image, index) => (
           <div key={`${image.url}-${index}`} className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-secondary/50">
             <Image src={image.url} alt={image.alt} fill sizes="(max-width: 640px) 50vw, 160px" className="object-cover" />
+            {/* Первое фото помечается как обложка */}
             {index === 0 && <span className="absolute bottom-2 left-2 rounded-full bg-background/90 px-2 py-1 text-[9px] font-semibold">Обложка</span>}
+            {/* Кнопка удаления фото */}
             <Button type="button" size="icon-sm" variant="secondary" className="absolute right-2 top-2 rounded-full" aria-label={`Удалить фото ${index + 1}`} onClick={() => setImages((current) => current.filter((_, imageIndex) => imageIndex !== index))}><X aria-hidden="true" /></Button>
           </div>
         ))}
+        {/* Плитка «Добавить фото» пока не набрано 8 штук */}
         {images.length < 8 && <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-secondary/20 text-center text-[11px] text-muted-foreground transition hover:bg-muted">
+          {/* Скрытое поле выбора файлов; можно выбрать несколько */}
           <Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={pending} onChange={handleFiles} className="sr-only" aria-label="Загрузить изображения товара" />
           {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
           <span>{pending ? "Загружаем…" : "Добавить фото"}</span>
         </label>}
       </div>
+      {/* Подсказка по форматам и размеру */}
       <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP или AVIF, до 8 МБ за файл. Фотографии автоматически оптимизируются в WebP.</p>
+      {/* Ошибка загрузки */}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
   )
 }
 
+// Поле одной картинки (логотип, баннер, QR-код): загрузка файлом и удаление
 export function ImageUrlField({ name, initialUrl, label }: { name: string; initialUrl: string; label: string }) {
+  // Адрес текущей картинки
   const [url, setUrl] = useState(initialUrl)
+  // Идёт ли загрузка
   const [pending, setPending] = useState(false)
+  // Текст ошибки загрузки
   const [error, setError] = useState("")
 
+  // Обработка выбора файла
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget
     const file = input.files?.[0]
+    // Сбрасываем поле, чтобы можно было выбрать тот же файл снова
     input.value = ""
     if (!file) return
     setPending(true)
     setError("")
     try {
+      // После загрузки сохраняем адрес новой картинки
       setUrl(await uploadImage(file))
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить изображение")
@@ -88,16 +123,21 @@ export function ImageUrlField({ name, initialUrl, label }: { name: string; initi
 
   return (
     <div className="space-y-2">
+      {/* Адрес картинки уходит на сервер скрытым полем */}
       <input type="hidden" name={name} value={url} />
+      {/* Превью, если картинка есть */}
       {url && <div className="relative aspect-[2/1] max-w-sm overflow-hidden rounded-2xl border border-border bg-secondary/30"><Image src={url} alt={label} fill sizes="(max-width: 640px) 80vw, 400px" className="object-cover" /></div>}
       <div className="flex flex-wrap items-center gap-3">
+        {/* Кнопка-подпись для скрытого поля выбора файла */}
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-medium transition hover:bg-secondary">
           <Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={pending} onChange={handleFile} className="sr-only" aria-label={`Загрузить: ${label}`} />
           {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
           {pending ? "Загружаем…" : "Загрузить изображение"}
         </label>
+        {/* Удалить картинку (очищает адрес) */}
         {url && <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setUrl("")}>Удалить</Button>}
       </div>
+      {/* Ошибка загрузки */}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
   )

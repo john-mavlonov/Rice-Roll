@@ -1,79 +1,124 @@
+// Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+// Поле загрузки изображения по ссылке или файлом
 import { ImageUrlField } from "@/components/admin/image-fields"
+// Кнопка проверки Telegram
 import { TelegramTestButton } from "@/components/admin/telegram-test-button"
+// Редактор шаблона сообщения о заказе
 import { TelegramTemplateEditor } from "@/components/admin/telegram-template-editor"
+// Кнопка проверки Яндекс Карт
 import { YandexTestButton } from "@/components/admin/yandex-test-button"
+// Кнопка
 import { Button } from "@/components/ui/button"
+// Поле ввода
 import { Input } from "@/components/ui/input"
+// Подпись к полю
 import { Label } from "@/components/ui/label"
+// Многострочное поле ввода
 import { Textarea } from "@/components/ui/textarea"
+// Клиент базы данных
 import { prisma } from "@/lib/db"
+// Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+// Чтение сохранённых ключей интеграций
 import { getIntegrationConfig } from "@/lib/integrations"
+// Список часовых поясов для выпадающего списка
 import { getTimeZoneOptions } from "@/lib/time-zones"
+// Страницы, на которых можно скрыть футер, и разбор настройки
 import { parseStoreFooterVisibility, STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
+// Серверные действия: сохранение каждого раздела настроек
 import { updateDeliverySettingsAction, updateFooterVisibilityAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
+// Страница всегда строится заново
 export const dynamic = "force-dynamic"
+// Параметры адреса: сообщения после действий
 type SearchParams = Promise<{ error?: string; saved?: string }>
+// Названия дней недели; индекс совпадает с номером дня (0 — воскресенье)
 const weekDays = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 
+// Превращает сохранённые интервалы работы в текст «11:00–15:00, 17:00–23:00»
 function intervalText(value: unknown) {
+  // Если данные не список — пустая строка
   if (!Array.isArray(value)) return ""
   return value.flatMap((entry) => {
+    // Пропускаем некорректные элементы
     if (!entry || typeof entry !== "object") return []
     const interval = entry as Record<string, unknown>
+    // Берём только интервалы с временем открытия и закрытия
     return typeof interval.open === "string" && typeof interval.close === "string" ? [`${interval.open}–${interval.close}`] : []
   }).join(", ")
 }
 
+// Страница настроек магазина
 export default async function AdminSettingsPage({ searchParams }: { searchParams: SearchParams }) {
+  // Читаем параметры адреса
   const params = await searchParams
+  // Параллельно загружаем настройки, часы работы и интеграции
   const [context, hours, integrations] = await Promise.all([
     getStoreContext(),
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
     getIntegrationConfig(),
   ])
+  // Часы работы по номеру дня недели для быстрого доступа
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
+  // Подключены ли геокодер Яндекса и Telegram
   const geocoderConfigured = Boolean(integrations.yandexGeocoderApiKey)
   const telegramConfigured = Boolean(integrations.telegramBotToken && integrations.telegramChatId)
+  // Основные настройки
   const { settings, delivery, payment } = context
+  // Варианты часовых поясов; если сохранённого нет в списке — берём Москву
   const timeZoneOptions = getTimeZoneOptions(settings.timeZone)
   const selectedTimeZone = timeZoneOptions.some((option) => option.value === settings.timeZone) ? settings.timeZone : "Europe/Moscow"
+  // На каких страницах показывать футер
   const footerVisibility = parseStoreFooterVisibility(settings.footerVisibility)
 
   return (
     <div>
+      {/* Заголовок страницы */}
       <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, доставка, график и оплата.</p></header>
+      {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
 
+      {/* Раздел 1: магазин и оформление */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
         <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ВИТРИНА</p><h2 className="font-display mt-2 text-2xl">Магазин и оформление</h2></div>
         <form action={updateStoreSettingsAction} className="space-y-6">
           <div className="grid gap-4 md:grid-cols-2">
+            {/* Название и телефон */}
             <div><Label htmlFor="store-name">Название магазина</Label><Input id="store-name" name="name" required maxLength={100} defaultValue={settings.name} className="mt-2" /></div>
             <div><Label htmlFor="store-phone">Телефон</Label><Input id="store-phone" name="phone" type="tel" maxLength={32} defaultValue={settings.phone} className="mt-2" placeholder="+7 900 000-00-00" /></div>
+            {/* Подпись под названием */}
             <div className="md:col-span-2"><Label htmlFor="store-brand-subtitle">Подпись под названием</Label><Input id="store-brand-subtitle" name="brandSubtitle" maxLength={80} defaultValue={settings.brandSubtitle} className="mt-2" placeholder="SUSHI ATELIER" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Показывается под названием в шапке, баннере и футере.</p></div>
+            {/* Слоган и адрес */}
             <div className="md:col-span-2"><Label htmlFor="store-tagline">Короткий слоган</Label><Input id="store-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} className="mt-2" /></div>
             <div className="md:col-span-2"><Label htmlFor="store-address">Адрес для витрины</Label><Input id="store-address" name="address" maxLength={240} defaultValue={settings.address} className="mt-2" /></div>
+            {/* Ссылки на соцсети */}
             <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
             <div><Label htmlFor="store-vk">VK URL</Label><Input id="store-vk" name="vkUrl" type="url" defaultValue={settings.vkUrl ?? ""} className="mt-2" placeholder="https://vk.com/…" /></div>
             <div><Label htmlFor="store-telegram">Telegram URL</Label><Input id="store-telegram" name="telegramUrl" type="url" defaultValue={settings.telegramUrl ?? ""} className="mt-2" placeholder="https://t.me/…" /></div>
             <div><Label htmlFor="store-whatsapp">WhatsApp URL</Label><Input id="store-whatsapp" name="whatsappUrl" type="url" defaultValue={settings.whatsappUrl ?? ""} className="mt-2" placeholder="https://wa.me/…" /></div>
             <div><Label htmlFor="store-youtube">YouTube URL</Label><Input id="store-youtube" name="youtubeUrl" type="url" defaultValue={settings.youtubeUrl ?? ""} className="mt-2" placeholder="https://youtube.com/…" /></div>
+            {/* Email для связи */}
             <div><Label htmlFor="store-email">Email для связи</Label><Input id="store-email" name="email" type="email" maxLength={254} defaultValue={settings.email} className="mt-2" placeholder="hello@example.com" /></div>
+            {/* Заметка в футере */}
             <div className="md:col-span-2"><Label htmlFor="store-footer-note">Короткая заметка в футере</Label><Input id="store-footer-note" name="footerNote" maxLength={240} defaultValue={settings.footerNote} className="mt-2" placeholder="Например: Доставка ежедневно, готовим после заказа" /><p className="mt-2 text-xs text-muted-foreground">Пустые поля и ссылки в футере не отображаются. Страницы футера редактируются в разделе «Страницы».</p></div>
+            {/* Блок «О нас»: заголовок и часовой пояс */}
             <div><Label htmlFor="store-about-title">Заголовок блока «О нас»</Label><Input id="store-about-title" name="aboutTitle" maxLength={180} defaultValue={settings.aboutTitle} className="mt-2" /></div>
             <div><Label htmlFor="store-timezone">Часовой пояс</Label><select id="store-timezone" name="timeZone" required defaultValue={selectedTimeZone} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{timeZoneOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><p className="mt-2 text-xs leading-5 text-muted-foreground">Выберите город из списка IANA. Смещение UTC указано для текущей даты; расписание и время заказов будут отображаться в этой зоне.</p></div>
+            {/* Текст блока «О нас» */}
             <div className="md:col-span-2"><Label htmlFor="store-about-text">Текст блока «О нас»</Label><Textarea id="store-about-text" name="aboutText" maxLength={2000} defaultValue={settings.aboutText} className="mt-2 min-h-24" /></div>
           </div>
+          {/* Логотип */}
           <div><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
+          {/* Палитра бренда: три цвета */}
           <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-3"><legend className="px-1 text-xs font-semibold">Палитра бренда</legend>
             <div><Label htmlFor="primary-color">Основной цвет</Label><Input id="primary-color" type="color" name="primaryColor" defaultValue={settings.primaryColor} className="mt-2 h-12 p-1" /></div>
             <div><Label htmlFor="secondary-color">Дополнительный цвет</Label><Input id="secondary-color" type="color" name="secondaryColor" defaultValue={settings.secondaryColor} className="mt-2 h-12 p-1" /></div>
             <div><Label htmlFor="accent-color">Акцентный цвет</Label><Input id="accent-color" type="color" name="accentColor" defaultValue={settings.accentColor} className="mt-2 h-12 p-1" /></div>
           </fieldset>
+          {/* Ручное включение и отключение приёма заказов */}
           <label className="flex items-center gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="size-4 accent-[var(--store-primary)]" /><span><strong>Принимать заказы</strong><span className="mt-1 block text-xs text-muted-foreground">Ручное включение или приостановка оформления.</span></span></label>
+          {/* Настройка верхней плашки со статусом */}
           <fieldset className="grid gap-4 rounded-2xl border border-border/70 p-4 md:grid-cols-2"><legend className="px-1 text-xs font-semibold">Плашка режима работы</legend>
             <div><Label htmlFor="status-banner-mode">Когда показывать</Label><select id="status-banner-mode" name="statusBannerMode" required defaultValue={settings.statusBannerMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="ALWAYS">Показывать всегда</option><option value="OPEN">Только во время работы</option><option value="CLOSED">Только в нерабочее время</option><option value="HIDDEN">Не показывать</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">Режим учитывает расписание и состояние приёма заказов.</p></div>
             <div><Label htmlFor="status-banner-text">Текст плашки</Label><Input id="status-banner-text" name="statusBannerText" maxLength={180} defaultValue={settings.statusBannerText} placeholder="Пустое поле показывает текущий статус" className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Оставьте пустым, чтобы автоматически показывать статус ресторана.</p></div>
@@ -82,11 +127,14 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         </form>
       </section>
 
+      {/* Раздел 2: отображение футера на страницах */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
         <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ВИТРИНА</p><h2 className="font-display mt-2 text-2xl">Отображение футера</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Настройки независимы для разделов сайта. Для страниц товаров и категорий параметр применяется ко всем страницам соответствующего типа.</p></div>
         <form action={updateFooterVisibilityAction} className="space-y-5">
           <fieldset className="grid gap-3 md:grid-cols-2">
+            {/* Подпись группы только для скринридеров */}
             <legend className="sr-only">Показывать футер на страницах</legend>
+            {/* По одному переключателю на каждую страницу; по умолчанию футер включён */}
             {STORE_FOOTER_PAGES.map((page) => (
               <label key={page.key} className="flex items-start gap-3 rounded-2xl border border-border/70 bg-background p-4">
                 <input type="checkbox" name={`footer-${page.key}`} defaultChecked={footerVisibility[page.key] ?? true} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" />
@@ -101,59 +149,81 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         </form>
       </section>
 
+      {/* Раздел 3: доставка и самовывоз */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
         <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЛОГИСТИКА</p><h2 className="font-display mt-2 text-2xl">Доставка и самовывоз</h2></div>
         <form action={updateDeliverySettingsAction} className="space-y-5">
           <div className="grid gap-4 md:grid-cols-2">
+            {/* Адрес ресторана */}
             <div className="md:col-span-2"><Label htmlFor="restaurant-address">Адрес ресторана для расчёта расстояния</Label><Input id="restaurant-address" name="restaurantAddress" defaultValue={delivery.restaurantAddress} className="mt-2" placeholder="Город, улица, дом" /><p className="mt-2 text-[10px] text-muted-foreground">Координаты ресторана укажите ниже. Геокодирование выполняется на сервере.</p></div>
+            {/* Координаты ресторана */}
             <div><Label htmlFor="latitude">Широта</Label><Input id="latitude" name="latitude" type="number" step="any" min={-90} max={90} defaultValue={delivery.latitude ?? ""} className="mt-2" /></div>
             <div><Label htmlFor="longitude">Долгота</Label><Input id="longitude" name="longitude" type="number" step="any" min={-180} max={180} defaultValue={delivery.longitude ?? ""} className="mt-2" /></div>
+            {/* Радиус бесплатной доставки */}
             <div><Label htmlFor="radius-km">Радиус бесплатной доставки, км</Label><Input id="radius-km" name="radiusKm" type="number" min={0.1} max={150} step="0.1" required defaultValue={delivery.radiusKm} className="mt-2" /><p className="mt-2 text-xs text-muted-foreground">Адреса внутри радиуса получают бесплатную доставку.</p></div>
+            {/* Цена за каждый километр сверх радиуса */}
             <div><Label htmlFor="extra-km-fee">Цена за каждый км сверх радиуса, ₽</Label><Input id="extra-km-fee" name="extraKmFee" type="number" min={0} step="0.01" required defaultValue={delivery.extraKmFee} className="mt-2" /><p className="mt-2 text-xs text-muted-foreground">Каждый начатый километр за пределами радиуса. 0 — вне зоны доставка тоже бесплатная.</p></div>
+            {/* Минимальная сумма заказа */}
             <div><Label htmlFor="minimum-order">Минимальный заказ для доставки, ₽</Label><Input id="minimum-order" name="minimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.minimumOrder} className="mt-2" /></div>
           </div>
+          {/* Включение доставки и самовывоза */}
           <div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="deliveryEnabled" defaultChecked={delivery.deliveryEnabled} className="size-4 accent-[var(--store-primary)]" />Доставка включена</label><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="pickupEnabled" defaultChecked={delivery.pickupEnabled} className="size-4 accent-[var(--store-primary)]" />Самовывоз включён</label></div>
+          {/* Состояние ключа геокодера и подсказка по координатам */}
           <p className={`rounded-xl px-4 py-3 text-xs ${geocoderConfigured ? "bg-primary/5 text-foreground" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? `Ключ сохранён. Для автоматической оценки нужны координаты ресторана и доступ к Geocoder API. ${delivery.latitude === null || delivery.longitude === null ? "Координаты ресторана не заданы; заказы будут отмечаться для ручной проверки." : ""}` : "Ключ нужен для подсказок; если Geocoder API недоступен, заказ всё равно можно оформить с ручной проверкой адреса."}</p>
           <Button type="submit" className="rounded-full">Сохранить доставку</Button>
         </form>
       </section>
 
+      {/* Раздел 4: часы работы по дням недели */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
         <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">РАСПИСАНИЕ</p><h2 className="font-display mt-2 text-2xl">Часы работы</h2><p className="mt-2 text-xs text-muted-foreground">Можно указать несколько интервалов через запятую, например 11:00–15:00, 17:00–23:00.</p></div>
         <form action={updateWorkingHoursAction} className="space-y-3">
+          {/* Строка на каждый день: интервалы и флажок «Выходной» */}
           {weekDays.map((label, weekday) => { const day = byWeekday.get(weekday); return <div key={weekday} className="grid gap-3 rounded-2xl border border-border/70 p-3 sm:grid-cols-[150px_1fr_auto] sm:items-center"><Label htmlFor={`intervals-${weekday}`} className="text-xs">{label}</Label><Input id={`intervals-${weekday}`} name={`intervals-${weekday}`} defaultValue={intervalText(day?.intervals)} placeholder="11:00–23:00" className="text-xs" /><label className="flex items-center gap-2 text-xs"><input type="checkbox" name={`closed-${weekday}`} defaultChecked={day?.isClosed ?? false} className="size-4 accent-[var(--store-primary)]" />Выходной</label></div> })}
           <Button type="submit" className="rounded-full">Сохранить расписание</Button>
         </form>
       </section>
 
+      {/* Раздел 5: реквизиты оплаты переводом */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
         <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПЕРЕВОД</p><h2 className="font-display mt-2 text-2xl">Реквизиты оплаты</h2><p className="mt-2 text-xs text-muted-foreground">Ссылки и QR появятся после подтверждения заказа. Не сохраняйте секреты платёжных сервисов в этих полях.</p></div>
         <form action={updatePaymentSettingsAction} className="space-y-5">
+          {/* Банк, получатель, номер для перевода и инструкция */}
           <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="bank-name">Банк</Label><Input id="bank-name" name="bankName" maxLength={100} defaultValue={payment.bankName} className="mt-2" /></div><div><Label htmlFor="recipient-name">Получатель</Label><Input id="recipient-name" name="recipientName" maxLength={140} defaultValue={payment.recipientName} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="transfer-details">Номер карты или телефона для перевода</Label><Input id="transfer-details" name="transferDetails" maxLength={180} defaultValue={payment.transferDetails} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="payment-instructions">Инструкция</Label><Textarea id="payment-instructions" name="instructions" maxLength={500} defaultValue={payment.instructions} className="mt-2 min-h-20" /></div></div>
+          {/* QR-код оплаты */}
           <div><Label>QR-код оплаты</Label><div className="mt-2"><ImageUrlField name="qrCodeImage" initialUrl={payment.qrCodeImage ?? ""} label="QR-код для оплаты" /></div></div>
           <Button type="submit" className="rounded-full">Сохранить реквизиты</Button>
         </form>
       </section>
 
+      {/* Раздел 6: интеграции (Telegram и Яндекс Карты) */}
       <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
         <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПОДКЛЮЧЕНИЯ</p><h2 className="font-display mt-2 text-2xl">Интеграции</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Ключи шифруются перед сохранением в SQLite и не показываются после сохранения. Для Telegram укажите токен бота и chat ID; ключ Яндекса используется для подсказок и расчёта расстояния.</p></div>
         <form action={updateIntegrationSettingsAction} className="flex flex-col gap-6">
           <div className="grid gap-5 lg:grid-cols-2">
+            {/* Карточка Telegram */}
             <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
               <div><h3 className="font-semibold">Telegram Bot API</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Тестовое сообщение отправится в указанный чат.</p></div>
+              {/* Токен бота: сохранённое значение не показывается */}
               <div className="flex flex-col gap-2"><Label htmlFor="telegram-bot-token">Токен бота</Label><Input id="telegram-bot-token" name="telegramBotToken" type="password" autoComplete="new-password" maxLength={256} placeholder={telegramConfigured ? "Токен сохранён — оставьте пустым, чтобы не менять" : "Токен от BotFather"} /><p className="text-[11px] text-muted-foreground">{telegramConfigured ? "Токен сохранён и скрыт." : "Токен останется только на сервере."}</p></div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramBotToken" className="size-4" />Удалить сохранённый токен</label>
+              {/* Chat ID или имя канала */}
               <div className="flex flex-col gap-2"><Label htmlFor="telegram-chat-id">Chat ID или @канал</Label><Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @nami_orders" /></div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramChatId" className="size-4" />Очистить chat ID</label>
+              {/* Статус подключения и кнопка тестового сообщения */}
               <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${telegramConfigured ? "text-foreground" : "text-muted-foreground"}`}>{telegramConfigured ? "Бот настроен." : "Бот пока не подключён."}</p><TelegramTestButton configured={telegramConfigured} /></div>
             </section>
+            {/* Карточка Яндекс Карт */}
             <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
               <div><h3 className="font-semibold">Яндекс Карты</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Доступ Geosuggest и Geocoder проверяется отдельно: ключ может разрешать подсказки, но отклонять геокодирование. Заказы при сбое не блокируются и отмечаются для ручной проверки.</p></div>
+              {/* API-ключ: сохранённое значение не показывается */}
               <div className="flex flex-col gap-2"><Label htmlFor="yandex-geocoder-api-key">API-ключ Яндекса</Label><Input id="yandex-geocoder-api-key" name="yandexGeocoderApiKey" type="password" autoComplete="new-password" maxLength={256} placeholder={geocoderConfigured ? "Ключ сохранён — оставьте пустым, чтобы не менять" : "Вставьте API-ключ"} /><p className="text-[11px] text-muted-foreground">{geocoderConfigured ? "Ключ сохранён и скрыт." : "Ключ используется только на сервере."}</p></div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearYandexGeocoderApiKey" className="size-4" />Удалить сохранённый ключ</label>
+              {/* Статус подключения и кнопка проверки */}
               <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${geocoderConfigured ? "text-foreground" : "text-muted-foreground"}`}>{geocoderConfigured ? "Подсказки адреса настроены." : "Ключ Яндекса не задан."}</p><YandexTestButton configured={geocoderConfigured} /></div>
             </section>
           </div>
+          {/* Редактор шаблона сообщения о новом заказе */}
           <TelegramTemplateEditor initialTemplate={integrations.telegramOrderTemplate} />
           <Button type="submit" className="w-fit rounded-full">Сохранить интеграции</Button>
         </form>

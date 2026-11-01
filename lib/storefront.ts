@@ -1,80 +1,135 @@
+// Типы моделей Prisma и сам Prisma для построения запросов
 import { Prisma, type Banner, type Category, type HomeSection, type PaymentSettings, type Product, type ProductImage, type StoreSettings, type DeliverySettings, type WorkingHours } from "@prisma/client"
+// Кэширование результатов запросов средствами Next.js
 import { unstable_cache } from "next/cache"
+// Клиент базы и проверка настройки базы
 import { prisma, isDatabaseConfigured } from "@/lib/db"
+// Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
+// Настройки интеграций (нужны, чтобы узнать, подключён ли геокодер)
 import { getIntegrationConfig } from "@/lib/integrations"
+// Значения по умолчанию на случай пустой базы
 import { DEFAULT_BANNER, DEFAULT_DELIVERY_SETTINGS, DEFAULT_HOME_SECTIONS, DEFAULT_PAYMENT_SETTINGS, DEFAULT_STORE_SETTINGS } from "@/lib/site-config"
 
+// Какие связанные данные подгружать вместе с товаром
 const productInclude = {
+  // Категория товара (только нужные поля)
   category: { select: { id: true, name: true, slug: true } },
+  // Фотографии товара в порядке сортировки
   images: { orderBy: { sortOrder: "asc" as const }, select: { id: true, url: true, alt: true, sortOrder: true } },
 }
 
+// Тип товара вместе с категорией и фотографиями
 type ProductWithDetails = Prisma.ProductGetPayload<{ include: typeof productInclude }>
+// Параметры кэша витрины: обновление раз в 120 секунд и общий тег для сброса
 const storefrontCacheOptions = { revalidate: 120, tags: ["nami-storefront"] }
 
+// Данные товара для карточек на витрине (то, что уходит в браузер)
 export type ProductCardData = {
+  // Идентификатор
   id: string
+  // Название
   name: string
+  // Адрес-слаг
   slug: string
+  // Короткое описание
   shortDescription: string | null
+  // Полное описание
   description: string
+  // Состав
   ingredients: string | null
+  // Вес в граммах
   weightGrams: number | null
+  // Количество штук
   pieces: number | null
+  // Цена строкой
   price: string
+  // Старая цена строкой
   oldPrice: string | null
+  // Статус товара
   status: string
+  // Новинка
   isNew: boolean
+  // Популярный
   isPopular: boolean
+  // Акция
   isPromotion: boolean
+  // Идентификатор категории
   categoryId: string
+  // Название категории
   categoryName: string
+  // Слаг категории
   categorySlug: string
+  // Все фотографии
   images: { id: string; url: string; alt: string; sortOrder: number }[]
+  // Главное фото
   imageUrl: string
+  // Описание главного фото
   imageAlt: string
 }
 
+// Публичные настройки магазина (без секретов)
 export type PublicStoreSettings = Pick<StoreSettings,
   "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "telegramUrl" | "whatsappUrl" | "youtubeUrl" | "email" | "footerNote" | "logoUrl" |
   "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility"
 >
 
+// Публичные настройки доставки; денежные поля превращены в строки
 export type PublicDeliverySettings = Pick<DeliverySettings,
   "id" | "restaurantAddress" | "latitude" | "longitude" | "deliveryEnabled" | "pickupEnabled"
 > & { radiusKm: string; deliveryFee: string; extraKmFee: string; minimumOrder: string }
 
+// Публичные настройки оплаты
 export type PublicPaymentSettings = Pick<PaymentSettings,
   "id" | "bankName" | "recipientName" | "transferDetails" | "instructions" | "qrCodeImage"
 >
 
+// Публичные данные баннера
 export type PublicBanner = Pick<Banner,
   "id" | "title" | "description" | "buttonText" | "href" | "imageUrl" | "imageAlt" | "isActive" | "sortOrder"
 >
 
+// Часы работы на один день недели
 export type PublicWorkingHours = Pick<WorkingHours, "weekday" | "isClosed" | "intervals">
+// Секция главной страницы
 export type PublicHomeSection = Pick<HomeSection, "key" | "label" | "isActive" | "sortOrder">
 
+// Общий контекст магазина, доступный всем страницам витрины
 export type StoreContext = {
+  // Работает ли база
   databaseReady: boolean
+  // Подключён ли геокодер адресов
   geocoderConfigured: boolean
+  // Настройки магазина
   settings: PublicStoreSettings
+  // Настройки доставки
   delivery: PublicDeliverySettings
+  // Настройки оплаты
   payment: PublicPaymentSettings
+  // График работы
   workingHours: PublicWorkingHours[]
+  // Баннеры
   banners: PublicBanner[]
+  // Секции главной
   homeSections: PublicHomeSection[]
 }
 
+// Превращает товар из базы в объект для витрины
 function serializeProduct(product: ProductWithDetails): ProductCardData {
+  // Оставляем у фотографий только нужные поля
   const images = product.images.map((image: Pick<ProductImage, "id" | "url" | "alt" | "sortOrder">) => ({
+    // Идентификатор фото
     id: image.id,
+    // Адрес фото
     url: image.url,
+    // Описание фото
     alt: image.alt,
+    // Порядок фото
     sortOrder: image.sortOrder,
   }))
+  // Собираем итоговый объект
   return {
+    // Основные поля копируются как есть
     id: product.id,
     name: product.name,
     slug: product.slug,
@@ -83,22 +138,29 @@ function serializeProduct(product: ProductWithDetails): ProductCardData {
     ingredients: product.ingredients,
     weightGrams: product.weightGrams,
     pieces: product.pieces,
+    // Decimal превращаем в строку, чтобы передать в браузер
     price: product.price.toString(),
+    // Старая цена тоже строкой, если она есть
     oldPrice: product.oldPrice?.toString() ?? null,
     status: product.status,
     isNew: product.isNew,
     isPopular: product.isPopular,
     isPromotion: product.isPromotion,
     categoryId: product.categoryId,
+    // Данные категории берём из связанной записи
     categoryName: product.category.name,
     categorySlug: product.category.slug,
     images,
+    // Главное фото — первое, иначе запасная картинка
     imageUrl: images[0]?.url ?? "/images/signature-set.png",
+    // Описание главного фото, иначе название товара
     imageAlt: images[0]?.alt ?? product.name,
   }
 }
 
+// Превращает категорию из базы в простой объект
 function serializeCategory(category: Category) {
+  // Копируем только нужные поля
   return {
     id: category.id,
     name: category.name,
@@ -110,7 +172,9 @@ function serializeCategory(category: Category) {
   }
 }
 
+// Превращает баннер из базы в публичный объект
 function serializeBanner(banner: Banner): PublicBanner {
+  // Копируем только публичные поля
   return {
     id: banner.id,
     title: banner.title,
@@ -124,241 +188,371 @@ function serializeBanner(banner: Banner): PublicBanner {
   }
 }
 
+// Контекст по умолчанию — используется, когда база недоступна
 function defaultContext(databaseReady = false): StoreContext {
+  // Собираем контекст из значений по умолчанию
   return {
+    // Состояние базы
     databaseReady,
+    // Геокодер считается подключённым, если ключ есть в окружении
     geocoderConfigured: Boolean(process.env.YANDEX_GEOCODER_API_KEY),
+    // Настройки магазина по умолчанию
     settings: DEFAULT_STORE_SETTINGS,
+    // Доставка по умолчанию
     delivery: DEFAULT_DELIVERY_SETTINGS,
+    // Оплата по умолчанию
     payment: DEFAULT_PAYMENT_SETTINGS,
+    // График не задан
     workingHours: [],
+    // Один баннер по умолчанию
     banners: [DEFAULT_BANNER],
+    // Секции главной по умолчанию
     homeSections: DEFAULT_HOME_SECTIONS,
   }
 }
 
+// Загружает контекст магазина из базы и кэширует его на 120 секунд
 const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => {
+  // Параллельно загружаем все нужные данные
   const [settings, delivery, payment, workingHours, banners, homeSections, integrations] = await Promise.all([
+    // Основные настройки магазина
     prisma.storeSettings.findUnique({
       where: { id: "default" },
       select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true },
     }),
+    // Настройки доставки
     prisma.deliverySettings.findUnique({
       where: { id: "default" },
       select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, extraKmFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true },
     }),
+    // Настройки оплаты
     prisma.paymentSettings.findUnique({
       where: { id: "default" },
       select: { id: true, bankName: true, recipientName: true, transferDetails: true, instructions: true, qrCodeImage: true },
     }),
+    // График работы по дням недели
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" }, select: { weekday: true, isClosed: true, intervals: true } }),
+    // Активные баннеры
     prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+    // Секции главной страницы
     prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" }, select: { key: true, label: true, isActive: true, sortOrder: true } }),
+    // Настройки интеграций
     getIntegrationConfig(),
   ])
 
+  // Собираем итоговый контекст
   return {
+    // База работает
     databaseReady: true,
+    // Геокодер подключён, если ключ найден
     geocoderConfigured: Boolean(integrations.yandexGeocoderApiKey),
+    // Настройки из базы поверх значений по умолчанию
     settings: { ...DEFAULT_STORE_SETTINGS, ...settings },
+    // Доставка: значения по умолчанию, затем из базы
     delivery: {
       ...DEFAULT_DELIVERY_SETTINGS,
       ...delivery,
+      // Денежные поля превращаем в строки
       radiusKm: delivery?.radiusKm.toString() ?? DEFAULT_DELIVERY_SETTINGS.radiusKm,
       deliveryFee: delivery?.deliveryFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.deliveryFee,
       extraKmFee: delivery?.extraKmFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.extraKmFee,
       minimumOrder: delivery?.minimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumOrder,
     },
+    // Оплата: по умолчанию, затем из базы
     payment: { ...DEFAULT_PAYMENT_SETTINGS, ...payment },
+    // График работы в простом виде
     workingHours: workingHours.map(({ weekday, isClosed, intervals }) => ({ weekday, isClosed, intervals })),
+    // Баннеры из базы или баннер по умолчанию
     banners: banners.length ? banners.map(serializeBanner) : [DEFAULT_BANNER],
+    // Секции из базы или по умолчанию
     homeSections: homeSections.length
       ? homeSections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder }))
       : DEFAULT_HOME_SECTIONS,
   }
+  // Ключ кэша и параметры обновления
 }, ["nami-store-context-v5"], { revalidate: 120, tags: ["nami-storefront"] })
 
+// Публичная функция получения контекста магазина
 export async function getStoreContext(): Promise<StoreContext> {
+  // Если база не настроена — отдаём значения по умолчанию
   if (!isDatabaseConfigured()) return defaultContext()
+  // Пробуем получить данные из кэша или базы
   try {
+    // Возвращаем кэшированный контекст
     return await getCachedStoreContext()
   } catch (error) {
+    // Записываем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.settings_load_failed", message: "Store settings could not be loaded.", route: "store.context", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Показываем витрину в резервном режиме
     return defaultContext(false)
   }
 }
 
+// Список активных категорий (кэшируется)
 export const getPublicCategories = unstable_cache(async () => {
+  // Без базы категорий нет
   if (!isDatabaseConfigured()) return { databaseReady: false, categories: [] as ReturnType<typeof serializeCategory>[] }
+  // Защищаемся от ошибок базы
   try {
+    // Читаем активные категории по порядку сортировки
     const categories = await prisma.category.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
     })
+    // Возвращаем подготовленные данные
     return { databaseReady: true, categories: categories.map(serializeCategory) }
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.categories_load_failed", message: "Store categories could not be loaded.", route: "store.categories", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем пустой список
     return { databaseReady: false, categories: [] as ReturnType<typeof serializeCategory>[] }
   }
 }, ["nami-public-categories-v1"], storefrontCacheOptions)
 
+// Загрузка каталога без кэша: фильтры, поиск, сортировка, постраничный вывод
 const getCatalogUncached = async (options: {
+  // Слаг категории для фильтра
   categorySlug?: string
+  // Поисковый запрос
   query?: string
+  // Номер страницы
   page?: number
+  // Размер страницы
   pageSize?: number
+  // Вариант сортировки
   sort?: string
 } = {}) => {
+  // Номер страницы не меньше 1
   const page = Math.max(1, options.page ?? 1)
+  // Размер страницы от 1 до 36
   const pageSize = Math.min(36, Math.max(1, options.pageSize ?? 12))
+  // Поисковый запрос не длиннее 100 символов
   const query = options.query?.trim().slice(0, 100) ?? ""
+  // Пустой результат на случай ошибок
   const empty = { databaseReady: false, products: [] as ProductCardData[], categories: [] as ReturnType<typeof serializeCategory>[], total: 0, page, pageSize }
+  // Без базы возвращаем пустой результат
   if (!isDatabaseConfigured()) return empty
 
+  // Защищаемся от ошибок базы
   try {
+    // Условия отбора товаров
     const where: Prisma.ProductWhereInput = {
+      // Показываем только доступные и «нет в наличии»
       status: { in: ["ACTIVE", "OUT_OF_STOCK"] },
+      // Категория должна быть активной
       category: { isActive: true },
+      // Фильтр по выбранной категории
       ...(options.categorySlug ? { category: { slug: options.categorySlug, isActive: true } } : {}),
+      // Режим «популярное»
       ...(options.sort === "popular" ? { isPopular: true } : {}),
+      // Режим «новинки»
       ...(options.sort === "new" ? { isNew: true } : {}),
+      // Режим «акции»
       ...(options.sort === "offers" ? { isPromotion: true } : {}),
     }
+    // Порядок сортировки в зависимости от выбранного режима
     const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "price-asc"
+        // Сначала дешёвые
         ? [{ price: "asc" }, { sortOrder: "asc" }]
       : options.sort === "price-desc"
+        // Сначала дорогие
         ? [{ price: "desc" }, { sortOrder: "asc" }]
         : options.sort === "new"
+        // Сначала новые
         ? [{ createdAt: "desc" }, { sortOrder: "asc" }]
         : options.sort === "popular"
+          // Сначала популярные
           ? [{ isPopular: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
+          // По умолчанию — ручной порядок
           : [{ sortOrder: "asc" }, { createdAt: "desc" }]
+    // Параллельно получаем товары, общее количество и категории
     const [rows, total, categoryRows] = await Promise.all([
+      // Список товаров
       prisma.product.findMany({
         where,
         include: productInclude,
         orderBy,
+        // При поиске фильтруем в памяти, поэтому пропуск не нужен
         skip: query ? undefined : (page - 1) * pageSize,
+        // При поиске берём до 500 записей, иначе одну страницу
         take: query ? 500 : pageSize,
       }),
+      // Общее количество (при поиске считаем позже в памяти)
       query ? Promise.resolve(null) : prisma.product.count({ where }),
+      // Активные категории для фильтров
       prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
     ])
+    // Поисковая строка в нижнем регистре (русская локаль)
     const searchTerm = query.toLocaleLowerCase("ru-RU")
+    // Поиск по названию и составу (регистронезависимый, работает для кириллицы)
     const matchingRows = query
       ? rows.filter((product) => `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
       : rows
+    // Для поиска вручную режем нужную страницу
     const pageRows = query ? matchingRows.slice((page - 1) * pageSize, page * pageSize) : matchingRows
 
+    // Возвращаем результат
     return {
       databaseReady: true,
       products: pageRows.map(serializeProduct),
       categories: categoryRows.map(serializeCategory),
+      // Общее количество: из базы или из найденного в памяти
       total: total ?? matchingRows.length,
       page,
       pageSize,
     }
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.catalog_load_failed", message: "Store catalog could not be loaded.", route: "store.catalog", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем пустой каталог
     return empty
   }
 }
 
+// Кэшированная версия каталога
 const getCachedCatalog = unstable_cache(getCatalogUncached, ["nami-catalog-v1"], storefrontCacheOptions)
 
+// Публичная функция каталога: кэш используется только при настроенной базе
 export async function getCatalog(options: Parameters<typeof getCatalogUncached>[0] = {}) {
+  // Выбираем кэшированную или обычную версию
   return isDatabaseConfigured() ? getCachedCatalog(options) : getCatalogUncached(options)
 }
 
+// Получение товаров по флагу (популярное, новинки, акции) без кэша
 const getProductsByFlagUncached = async (flag: "isPopular" | "isNew" | "isPromotion", take = 4) => {
+  // Без базы товаров нет
   if (!isDatabaseConfigured()) return { databaseReady: false, products: [] as ProductCardData[] }
+  // Защищаемся от ошибок базы
   try {
+    // Читаем товары с нужным флагом
     const rows = await prisma.product.findMany({
+      // Только доступные товары активных категорий
       where: { status: "ACTIVE", [flag]: true, category: { isActive: true } },
       include: productInclude,
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      // Не более 12 товаров
       take: Math.min(12, take),
     })
+    // Возвращаем подготовленные данные
     return { databaseReady: true, products: rows.map(serializeProduct) }
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.featured_load_failed", message: "Featured products could not be loaded.", route: "store.home", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем пустой список
     return { databaseReady: false, products: [] as ProductCardData[] }
   }
 }
 
+// Кэшированная версия выборки по флагу
 export const getProductsByFlag = unstable_cache(getProductsByFlagUncached, ["nami-featured-products-v1"], storefrontCacheOptions)
 
+// Получение товара по слагу (кэшируется)
 export const getProductBySlug = unstable_cache(async (slug: string) => {
+  // Без базы товара нет
   if (!isDatabaseConfigured()) return { databaseReady: false, product: null as ProductCardData | null }
+  // Защищаемся от ошибок базы
   try {
+    // Ищем доступный товар активной категории
     const product = await prisma.product.findFirst({
       where: { slug, status: { in: ["ACTIVE", "OUT_OF_STOCK"] }, category: { isActive: true } },
       include: productInclude,
     })
+    // Возвращаем товар или null
     return { databaseReady: true, product: product ? serializeProduct(product) : null }
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.product_load_failed", message: "Product details could not be loaded.", route: "store.product", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем «не найдено»
     return { databaseReady: false, product: null as ProductCardData | null }
   }
 }, ["nami-product-v1"], storefrontCacheOptions)
 
+// Получение категории вместе с её товарами (кэшируется)
 export const getCategoryBySlug = unstable_cache(async (slug: string) => {
+  // Без базы данных нет
   if (!isDatabaseConfigured()) return { databaseReady: false, category: null, products: [] as ProductCardData[] }
+  // Защищаемся от ошибок базы
   try {
+    // Ищем активную категорию
     const category = await prisma.category.findFirst({ where: { slug, isActive: true } })
+    // Если категории нет — возвращаем пустой результат
     if (!category) return { databaseReady: true, category: null, products: [] as ProductCardData[] }
+    // Загружаем товары категории
     const products = await prisma.product.findMany({
       where: { categoryId: category.id, status: { in: ["ACTIVE", "OUT_OF_STOCK"] } },
       include: productInclude,
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     })
+    // Возвращаем категорию и товары
     return { databaseReady: true, category: serializeCategory(category), products: products.map(serializeProduct) }
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.category_load_failed", message: "Store category page could not be loaded.", route: "store.category", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем пустой результат
     return { databaseReady: false, category: null, products: [] as ProductCardData[] }
   }
 }, ["nami-category-v1"], storefrontCacheOptions)
 
+// Публичные данные информационной страницы (о нас, доставка, оплата и т. д.)
 export type PublicInfoPage = { id: string; slug: string; title: string; content: string; sortOrder: number; showInFooter: boolean }
 
+// Страницы, которые показываются в футере (кэшируется)
 export const getFooterInfoPages = unstable_cache(async (): Promise<Pick<PublicInfoPage, "slug" | "title">[]> => {
+  // Без базы страниц нет
   if (!isDatabaseConfigured()) return []
+  // Защищаемся от ошибок базы
   try {
+    // Берём опубликованные страницы, помеченные для футера
     return await prisma.infoPage.findMany({
       where: { isPublished: true, showInFooter: true },
       orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
       select: { slug: true, title: true },
     })
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.info_pages_load_failed", message: "Footer pages could not be loaded.", route: "store.footer", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем пустой список
     return []
   }
 }, ["nami-footer-info-pages-v1"], storefrontCacheOptions)
 
+// Получение информационной страницы по слагу (кэшируется)
 export const getInfoPageBySlug = unstable_cache(async (slug: string): Promise<PublicInfoPage | null> => {
+  // Без базы страниц нет
   if (!isDatabaseConfigured()) return null
+  // Защищаемся от ошибок базы
   try {
+    // Ищем опубликованную страницу
     return await prisma.infoPage.findFirst({
       where: { slug, isPublished: true },
       select: { id: true, slug: true, title: true, content: true, sortOrder: true, showInFooter: true },
     })
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.info_page_load_failed", message: "Information page could not be loaded.", route: "store.info-page", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем «не найдено»
     return null
   }
 }, ["nami-info-page-v1"], storefrontCacheOptions)
 
+// Получение товаров по списку идентификаторов (для избранного и недавно просмотренных)
 export const getPublicProductsByIds = unstable_cache(async (ids: string[]) => {
+  // Без базы или без идентификаторов возвращаем пустой список
   if (!isDatabaseConfigured() || ids.length === 0) return { databaseReady: isDatabaseConfigured(), products: [] as ProductCardData[] }
+  // Защищаемся от ошибок базы
   try {
+    // Ищем доступные товары из списка
     const rows = await prisma.product.findMany({
       where: { id: { in: ids }, status: { in: ["ACTIVE", "OUT_OF_STOCK"] }, category: { isActive: true } },
       include: productInclude,
       orderBy: { sortOrder: "asc" },
     })
+    // Возвращаем подготовленные данные
     return { databaseReady: true, products: rows.map(serializeProduct) }
   } catch (error) {
+    // Пишем ошибку в журнал
     await logAppEvent({ level: "ERROR", category: "database", event: "store.requested_products_load_failed", message: "Requested products could not be loaded.", route: "store.products", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    // Возвращаем пустой список
     return { databaseReady: false, products: [] as ProductCardData[] }
   }
 }, ["nami-products-by-ids-v1"], storefrontCacheOptions)

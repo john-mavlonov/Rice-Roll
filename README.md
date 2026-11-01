@@ -1,68 +1,323 @@
-# NAMI
+# NAMI — магазин суши (Next.js + SQLite)
 
-NAMI — единое Next.js-приложение: витрина, каталог, корзина, оформление заказа и защищённая админ-панель. Для развёртывания на одном VPS приложение использует SQLite-файл и Prisma; отдельный сервер базы данных не нужен.
+NAMI — единое Next.js-приложение: витрина, каталог, корзина, оформление заказа с расчётом доставки и защищённая админ-панель. Данные хранятся в одном SQLite-файле через Prisma, поэтому отдельный сервер базы данных не нужен.
 
-## Стек
+## Содержание
 
-- Next.js App Router, React и TypeScript
-- SQLite и Prisma ORM
-- Auth.js Credentials с bcrypt-хешированием паролей
+1. [Стек и структура проекта](#стек-и-структура-проекта)
+2. [Локальный запуск](#локальный-запуск)
+3. [Переменные окружения](#переменные-окружения)
+4. [Установка на VPS (Ubuntu 22.04 / 24.04)](#установка-на-vps-ubuntu-2204--2404)
+5. [Включение HTTPS](#включение-https)
+6. [Обновление сайта](#обновление-сайта)
+7. [Резервные копии](#резервные-копии)
+8. [Диагностика и логи](#диагностика-и-логи)
+9. [Частые проблемы](#частые-проблемы)
+
+## Стек и структура проекта
+
+- Next.js App Router, React 19, TypeScript, Tailwind CSS 4
+- SQLite + Prisma ORM
+- Auth.js (Credentials) с bcrypt-хешированием паролей
 - Zod для проверки входных данных
-- Telegram Bot API для уведомлений о новых заказах (опционально)
-- Яндекс Геокодер для расчёта доставки (опционально)
-- Локальные WebP-загрузки в `public/uploads`
+- Telegram Bot API — уведомления о заказах (опционально)
+- Яндекс Геокодер и Геосаджест — подсказки адреса и расчёт доставки (опционально)
+
+| Каталог | Что внутри |
+| --- | --- |
+| `app/(store)` | Страницы витрины: главная, каталог, товар, корзина, оформление, информационные страницы |
+| `app/admin` | Админ-панель: заказы, меню, настройки, страницы, логи |
+| `app/api` | Серверные маршруты: заказы, подсказки адреса, расчёт доставки, загрузка файлов |
+| `components` | Компоненты интерфейса (`shop` — витрина, `admin` — админка, `ui` — базовые элементы) |
+| `lib` | Серверная логика: доставка, геокодирование, логирование, Telegram, настройки |
+| `prisma` | Схема базы, миграции и начальные данные (`seed`) |
+| `deploy` | Шаблоны для systemd и Nginx |
+
+Почти каждая строка исходного кода снабжена поясняющим комментарием на русском языке.
 
 ## Локальный запуск
 
-Требуются Node.js 22+ и pnpm.
+Нужны Node.js 22+ и pnpm.
 
-1. Скопируйте `.env.example` в `.env` и настройте `AUTH_SECRET`. Для локального запуска оставьте `DATABASE_URL="file:./dev.db"` — Prisma создаст `prisma/dev.db` рядом со схемой.
-2. Установите зависимости: `pnpm install --frozen-lockfile`.
-3. Создайте или обновите локальную схему: `pnpm exec prisma migrate dev`.
-4. Добавьте демо-категории, блюда, настройки магазина, часы работы и главные секции: `pnpm db:seed`.
-5. Запустите приложение: `pnpm dev`.
+```bash
+cp .env.example .env          # затем заполните AUTH_SECRET
+pnpm install --frozen-lockfile
+pnpm exec prisma migrate dev  # создаёт локальную базу prisma/dev.db
+pnpm db:seed                  # демо-меню, настройки, часы работы
+pnpm dev                      # http://localhost:3000
+```
 
-Локальный seed не создаёт администратора, если `ADMIN_EMAIL` и `ADMIN_PASSWORD` не заданы. Чтобы сразу подготовить тестовый вход в `/admin/login`, задайте оба значения перед запуском seed; пароль должен содержать не менее 12 символов. В production seed требует эти переменные, если в базе ещё нет администратора.
+Seed создаёт администратора, только если заданы `ADMIN_EMAIL` и `ADMIN_PASSWORD` (пароль не короче 12 символов). Вход в админку: `/admin/login`.
 
 ## Переменные окружения
 
 | Переменная | Назначение |
 | --- | --- |
-| `DATABASE_URL` | SQLite URL. Локально: `file:./dev.db`; на VPS: абсолютный путь к постоянному файлу, например `file:/var/lib/nami-sushi/nami.db`. |
-| `AUTH_SECRET` | Случайный секрет Auth.js длиной не менее 32 символов. |
-| `ADMIN_EMAIL` | Email первого администратора при первоначальном `pnpm db:seed`. |
-| `ADMIN_PASSWORD` | Пароль первого администратора; не менее 12 символов. |
-| `ADMIN_NAME` | Имя первого администратора (необязательно). |
-| `TELEGRAM_BOT_TOKEN` | Токен Telegram-бота для уведомлений (необязательно). |
-| `TELEGRAM_CHAT_ID` | Чат или группа для уведомлений (необязательно). |
-| `YANDEX_GEOCODER_API_KEY` | Ключ геокодера для оформления доставки по адресу (необязательно). |
-| `NEXT_PUBLIC_SITE_URL` | Канонический адрес сайта для sitemap и SEO. |
-| `UPLOAD_DIR` | Каталог загрузок; по умолчанию `public/uploads`. |
+| `DATABASE_URL` | Путь к SQLite. Локально `file:./dev.db`, на VPS — абсолютный путь, например `file:/var/lib/nami-sushi/nami.db`. |
+| `AUTH_SECRET` | Случайный секрет Auth.js, не короче 32 символов (`openssl rand -base64 32`). |
+| `AUTH_TRUST_HOST` | Поставьте `true`, если приложение работает за Nginx. |
+| `ADMIN_EMAIL` | Email первого администратора (нужен только при первом `db:seed`). |
+| `ADMIN_PASSWORD` | Пароль первого администратора, не короче 12 символов. |
+| `ADMIN_NAME` | Имя администратора (необязательно). |
+| `TELEGRAM_BOT_TOKEN` | Токен Telegram-бота (необязательно). |
+| `TELEGRAM_CHAT_ID` | Чат для уведомлений (необязательно). |
+| `YANDEX_GEOCODER_API_KEY` | Ключ Яндекса для подсказок адреса и доставки (необязательно). |
+| `NEXT_PUBLIC_SITE_URL` | Адрес сайта с `https://`, используется для sitemap и SEO. |
+| `UPLOAD_DIR` | Каталог загрузок, по умолчанию `public/uploads`. |
 
-Не коммитьте `.env` или реальные секреты. Для production храните переменные вне каталога приложения, например в `/etc/nami-sushi.env` с правами `0600`.
+Никогда не коммитьте `.env` и реальные ключи. На сервере храните их в `/etc/nami-sushi.env` с правами `0600`.
 
-## Развёртывание на одном VPS
+## Установка на VPS (Ubuntu 22.04 / 24.04)
 
-Рекомендуемая схема — Ubuntu LTS, Node.js 22+, Nginx с TLS и systemd. SQLite-файл должен лежать на постоянном диске вне каталога релиза: например, `/var/lib/nami-sushi/nami.db`. Каталог должен принадлежать пользователю, от которого запускается `deploy/nami-sushi.service`. Используйте один экземпляр приложения: SQLite допускает параллельное чтение, но сериализует записи. Для небольшого магазина и одного VPS это проще в обслуживании; при нескольких экземплярах или высокой частоте одновременных записей используйте PostgreSQL.
+Перед началом нужны: VPS с публичным IP, доменное имя и доступ по SSH. Ниже `example.com` замените на свой домен.
 
-1. Разместите репозиторий и создайте постоянный каталог базы данных с правами записи для пользователя systemd-сервиса.
-2. В `/etc/nami-sushi.env` задайте `DATABASE_URL="file:/var/lib/nami-sushi/nami.db"`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL` и при необходимости Telegram/Яндекс-переменные. Для первого seed также задайте `ADMIN_EMAIL` и `ADMIN_PASSWORD`.
-3. Установите зависимости и примените схему: `pnpm install --frozen-lockfile`, `pnpm exec prisma generate`, `pnpm exec prisma migrate deploy`.
-4. Один раз заполните тестовое меню/настройки: `pnpm db:seed`. После создания администратора удалите `ADMIN_PASSWORD` из окружения сервиса.
-5. Соберите приложение: `pnpm build`.
-6. Настройте Nginx и запустите `deploy/nami-sushi.service`.
+### 1. Направьте домен на сервер
 
-Файл `prisma/dev.db` и его журналы не попадают в Git. В production резервируйте SQLite безопасной копией через SQLite backup API, например `sqlite3 /var/lib/nami-sushi/nami.db ".backup '/var/backups/nami-sushi.db'"`; также включайте `public/uploads` в бэкап. Не копируйте активный файл базы обычным `cp` во время записи.
+В панели регистратора домена создайте A-записи на IP вашего VPS:
 
-## Основные сценарии
+| Тип | Имя | Значение |
+| --- | --- | --- |
+| A | `@` | IP-адрес VPS |
+| A | `www` | IP-адрес VPS |
 
-- Каталог, категории, поиск, сортировка, избранное и история заказов.
-- Сервер повторно проверяет цены и статусы блюд, вычисляет итоговую сумму и записывает заказ в SQLite-транзакции с уникальным idempotency key.
-- Варианты доставки и самовывоза, реквизиты перевода и оплата при получении настраиваются в админ-панели.
-- Telegram — best-effort уведомление после записи заказа; сбой уведомления не отменяет заказ.
-- Изображения проверяются и перекодируются в WebP; для одного VPS достаточно постоянного локального диска.
+Распространение DNS занимает от нескольких минут до нескольких часов. Проверьте командой `dig +short example.com`.
 
-## Проверки
+### 2. Подключитесь и обновите систему
 
-- `pnpm typecheck`
-- `pnpm build`
+```bash
+ssh root@IP_ВАШЕГО_VPS
+apt update && apt upgrade -y
+apt install -y git curl ufw nginx sqlite3 build-essential
+```
+
+### 3. Настройте файрвол
+
+Сначала разрешите SSH, иначе потеряете доступ к серверу.
+
+```bash
+ufw allow OpenSSH
+ufw allow 'Nginx Full'   # порты 80 и 443
+ufw enable
+ufw status
+```
+
+### 4. Установите Node.js 22 и pnpm
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+apt install -y nodejs
+npm install -g pnpm
+node -v && pnpm -v
+```
+
+### 5. Создайте пользователя и каталоги
+
+Приложение не должно работать от root.
+
+```bash
+adduser --system --group --home /opt/nami-sushi nami
+mkdir -p /var/lib/nami-sushi /var/backups/nami-sushi
+chown -R nami:nami /var/lib/nami-sushi
+```
+
+### 6. Загрузите код
+
+```bash
+git clone https://github.com/ВАШ_АККАУНТ/ВАШ_РЕПОЗИТОРИЙ.git /opt/nami-sushi
+cd /opt/nami-sushi
+git checkout main          # или ветку, которую хотите запускать
+mkdir -p public/uploads
+chown -R nami:nami /opt/nami-sushi
+```
+
+### 7. Создайте файл с секретами
+
+```bash
+nano /etc/nami-sushi.env
+```
+
+Содержимое (подставьте свои значения):
+
+```ini
+DATABASE_URL="file:/var/lib/nami-sushi/nami.db"
+AUTH_SECRET="сгенерируйте: openssl rand -base64 32"
+AUTH_TRUST_HOST=true
+NEXT_PUBLIC_SITE_URL="https://example.com"
+ADMIN_EMAIL="you@example.com"
+ADMIN_PASSWORD="минимум-12-символов"
+ADMIN_NAME="Владелец"
+YANDEX_GEOCODER_API_KEY=""
+TELEGRAM_BOT_TOKEN=""
+TELEGRAM_CHAT_ID=""
+```
+
+Закройте файл от чужого чтения:
+
+```bash
+chown root:nami /etc/nami-sushi.env
+chmod 640 /etc/nami-sushi.env
+```
+
+### 8. Установите зависимости, примените миграции и соберите сайт
+
+Команды выполняются от пользователя `nami`. Переменные из файла подгружаются в сессию.
+
+```bash
+sudo -u nami -H bash -c '
+  set -a; source /etc/nami-sushi.env; set +a
+  cd /opt/nami-sushi
+  pnpm install --frozen-lockfile
+  pnpm exec prisma migrate deploy
+  pnpm db:seed
+  pnpm build
+'
+```
+
+`db:seed` создаёт демо-меню и администратора. После успешного запуска удалите строку `ADMIN_PASSWORD` из `/etc/nami-sushi.env` — пароль уже сохранён в базе в виде хеша.
+
+### 9. Запустите приложение как службу systemd
+
+```bash
+cp /opt/nami-sushi/deploy/nami-sushi.service /etc/systemd/system/nami-sushi.service
+systemctl daemon-reload
+systemctl enable --now nami-sushi
+systemctl status nami-sushi
+```
+
+Проверка: `curl -I http://127.0.0.1:3000` должен вернуть `200`. Если путь к pnpm отличается от `/usr/bin/pnpm`, узнайте его командой `which pnpm` и поправьте `ExecStart` в файле службы.
+
+### 10. Настройте Nginx (пока без HTTPS)
+
+Создайте временный конфиг только для порта 80. Certbot сам добавит HTTPS.
+
+```bash
+nano /etc/nginx/sites-available/nami-sushi
+```
+
+```nginx
+server {
+    listen 80;
+    server_name example.com www.example.com;
+    client_max_body_size 6m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 60s;
+    }
+}
+```
+
+```bash
+ln -s /etc/nginx/sites-available/nami-sushi /etc/nginx/sites-enabled/nami-sushi
+rm -f /etc/nginx/sites-enabled/default
+nginx -t && systemctl reload nginx
+```
+
+Откройте `http://example.com` — сайт должен загрузиться.
+
+## Включение HTTPS
+
+Бесплатный сертификат выдаёт Let's Encrypt, утилита Certbot получает и продлевает его автоматически.
+
+### 1. Установите Certbot
+
+```bash
+apt install -y certbot python3-certbot-nginx
+```
+
+### 2. Получите сертификат
+
+DNS уже должен указывать на сервер, а порты 80 и 443 быть открыты.
+
+```bash
+certbot --nginx -d example.com -d www.example.com --redirect --agree-tos -m you@example.com
+```
+
+Certbot сам изменит конфиг Nginx: добавит блок `listen 443 ssl`, пути к сертификату и перенаправление с HTTP на HTTPS.
+
+### 3. Проверьте автоматическое продление
+
+```bash
+systemctl status certbot.timer
+certbot renew --dry-run
+```
+
+Сертификат действует 90 дней и продлевается автоматически за 30 дней до конца срока.
+
+### 4. Убедитесь, что приложение знает об HTTPS
+
+- В `/etc/nami-sushi.env` указан `NEXT_PUBLIC_SITE_URL="https://example.com"` и `AUTH_TRUST_HOST=true`.
+- Nginx передаёт `X-Forwarded-Proto` (он есть в конфиге выше).
+- Перезапустите службу: `systemctl restart nami-sushi`.
+
+Проверьте в браузере, что у адреса замок, а `http://example.com` перенаправляет на `https://example.com`. Вход в админку (`/admin/login`) при HTTPS использует защищённые cookie.
+
+### Готовый конфиг со всеми заголовками
+
+Если хотите вручную управлять конфигом вместо Certbot, используйте шаблон `deploy/nginx.conf.example`: замените `example.com`, а сертификат сначала получите командой `certbot certonly --nginx -d example.com -d www.example.com`.
+
+## Обновление сайта
+
+```bash
+cd /opt/nami-sushi
+sudo -u nami git pull
+sudo -u nami -H bash -c '
+  set -a; source /etc/nami-sushi.env; set +a
+  cd /opt/nami-sushi
+  pnpm install --frozen-lockfile
+  pnpm exec prisma migrate deploy
+  pnpm build
+'
+systemctl restart nami-sushi
+```
+
+Миграции только добавляют таблицы и колонки, данные заказов и настроек сохраняются.
+
+## Резервные копии
+
+Копируйте базу штатной командой SQLite, а не обычным `cp`, пока сайт пишет в неё:
+
+```bash
+sqlite3 /var/lib/nami-sushi/nami.db ".backup '/var/backups/nami-sushi/nami-$(date +%F).db'"
+tar -czf /var/backups/nami-sushi/uploads-$(date +%F).tar.gz -C /opt/nami-sushi public/uploads
+```
+
+Автоматизация ежедневной копией в 03:30 (`crontab -e` от root):
+
+```cron
+30 3 * * * sqlite3 /var/lib/nami-sushi/nami.db ".backup '/var/backups/nami-sushi/nami-$(date +\%F).db'" && find /var/backups/nami-sushi -type f -mtime +14 -delete
+```
+
+Периодически копируйте каталог `/var/backups/nami-sushi` на другой сервер или в облако.
+
+## Диагностика и логи
+
+- Журнал службы: `journalctl -u nami-sushi -f`
+- Журнал Nginx: `/var/log/nginx/error.log`
+- Журнал приложения в админке: раздел «Логи». События хранятся 30 дней, старые записи удаляются автоматически, список сортируется по времени, уровню и источнику.
+- Проверка ключа Яндекса и Telegram: «Настройки» → кнопки «Проверить».
+
+## Частые проблемы
+
+| Симптом | Причина и решение |
+| --- | --- |
+| `502 Bad Gateway` | Служба не запущена: `systemctl status nami-sushi`, смотрите `journalctl`. |
+| Сертификат не выдаётся | DNS ещё не обновился или закрыт порт 80: проверьте `dig` и `ufw status`. |
+| `unable to open database file` | Нет прав на каталог базы: `chown -R nami:nami /var/lib/nami-sushi`. |
+| Загрузка фото не работает | Нет прав на `public/uploads` или лимит Nginx: проверьте `chown` и `client_max_body_size`. |
+| Вход в админку зацикливается | Не заданы `AUTH_SECRET` и `AUTH_TRUST_HOST=true` либо сайт открыт без HTTPS. |
+| Геокодер отвечает `403` | У ключа Яндекса не включён нужный API (Геокодер, Геосаджест) или не разрешён домен. Заказ при этом оформляется с пометкой «ручная проверка адреса». |
+
+## Проверки перед выкладкой
+
+```bash
+pnpm typecheck
+pnpm build
+```

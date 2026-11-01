@@ -1,17 +1,26 @@
+// Компонент интерактивный: работает в браузере
 "use client"
 
+// Хук состояния
 import { useState } from "react"
+// Иконки: загрузка и отправка
 import { LoaderCircle, Send } from "lucide-react"
+// Всплывающие уведомления
 import { toast } from "sonner"
+// Кнопка
 import { Button } from "@/components/ui/button"
 
+// Кнопка проверки соединения с Telegram; configured=false отключает её
 export function TelegramTestButton({ configured }: { configured: boolean }) {
+  // Идёт ли проверка
   const [pending, setPending] = useState(false)
+  // Запрашивает у сервера проверку бота
   const test = async () => {
     setPending(true)
     try {
       const response = await fetch("/api/admin/telegram/test", { method: "POST" })
       const result = await response.json() as { ok?: boolean; botName?: string; error?: string }
+      // Любой неуспешный ответ превращаем в ошибку с понятным текстом
       if (!response.ok || !result.ok) throw new Error(result.error || "Проверка не прошла")
       toast.success("Соединение с Telegram работает", { description: result.botName ? `Бот: ${result.botName}` : undefined })
     } catch (error) {
@@ -20,5 +29,6 @@ export function TelegramTestButton({ configured }: { configured: boolean }) {
       setPending(false)
     }
   }
+  // Кнопка неактивна, если бот не настроен или проверка уже идёт
   return <Button type="button" variant="outline" className="rounded-full" disabled={!configured || pending} onClick={test}>{pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Send data-icon="inline-start" aria-hidden="true" />}Проверить Telegram</Button>
 }

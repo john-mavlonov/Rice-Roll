@@ -1,70 +1,130 @@
+// Настройки магазина по умолчанию (используются, пока база пуста или недоступна)
 export const DEFAULT_STORE_SETTINGS = {
+  // Идентификатор единственной записи настроек
   id: "default",
+  // Название магазина
   name: "NAMI",
+  // Подзаголовок бренда
   brandSubtitle: "SUSHI ATELIER",
+  // Слоган в шапке
   tagline: "Роллы, которые собираем с уважением к продукту",
+  // Заголовок блока «О нас»
   aboutTitle: "Маленький повод сделать вечер лучше.",
+  // Текст блока «О нас»
   aboutText: "Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.",
+  // Телефон
   phone: "",
+  // Адрес ресторана
   address: "",
+  // Ссылка на Instagram
   instagramUrl: "",
+  // Ссылка на ВКонтакте
   vkUrl: "",
+  // Ссылка на Telegram
   telegramUrl: "",
+  // Ссылка на WhatsApp
   whatsappUrl: "",
+  // Ссылка на YouTube
   youtubeUrl: "",
+  // Почта для связи
   email: "",
+  // Примечание в футере
   footerNote: "",
+  // Логотип (пока не загружен)
   logoUrl: null,
+  // Основной цвет бренда
   primaryColor: "#183B32",
+  // Вторичный цвет бренда
   secondaryColor: "#F3EEE5",
+  // Акцентный цвет бренда
   accentColor: "#D87958",
+  // Принимает ли магазин заказы сейчас
   acceptingOrders: true,
+  // Часовой пояс магазина
   timeZone: "Europe/Moscow",
+  // Режим показа плашки статуса
   statusBannerMode: "ALWAYS",
+  // Текст плашки статуса
   statusBannerText: "",
+  // Настройки видимости футера (JSON)
   footerVisibility: "{}",
 }
 
+// Настройки доставки по умолчанию
 export const DEFAULT_DELIVERY_SETTINGS = {
+  // Идентификатор записи
   id: "default",
+  // Адрес ресторана для расчёта расстояния
   restaurantAddress: "",
+  // Широта ресторана
   latitude: null,
+  // Долгота ресторана
   longitude: null,
+  // Радиус бесплатной доставки, км
   radiusKm: "5.00",
+  // Базовая стоимость доставки
   deliveryFee: "250.00",
+  // Цена за каждый километр сверх радиуса
   extraKmFee: "50.00",
+  // Минимальная сумма заказа
   minimumOrder: "1000.00",
+  // Включена ли доставка
   deliveryEnabled: true,
+  // Включён ли самовывоз
   pickupEnabled: true,
 }
 
+// Настройки оплаты по умолчанию
 export const DEFAULT_PAYMENT_SETTINGS = {
+  // Идентификатор записи
   id: "default",
+  // Название банка
   bankName: "",
+  // Получатель перевода
   recipientName: "",
+  // Реквизиты для перевода
   transferDetails: "",
+  // Инструкция клиенту
   instructions: "Оплата переводом после подтверждения заказа.",
+  // QR-код оплаты (пока не загружен)
   qrCodeImage: null,
 }
 
+// Главный баннер по умолчанию
 export const DEFAULT_BANNER = {
+  // Идентификатор баннера
   id: "default-banner",
+  // Заголовок
   title: "Вкус, к которому возвращаются",
+  // Описание
   description: "Роллы и сеты из свежей рыбы и хорошего риса — собираем вручную, после вашего заказа.",
+  // Текст кнопки
   buttonText: "Выбрать роллы",
+  // Куда ведёт кнопка
   href: "/catalog",
+  // Картинка баннера
   imageUrl: "/images/nami-editorial-hero.png",
+  // Описание картинки для скринридеров
   imageAlt: "Роллы и нигири NAMI на тёмном камне, готовые к подаче",
+  // Показывать ли баннер
   isActive: true,
+  // Порядок сортировки
   sortOrder: 0,
 }
 
+// Секции главной страницы по умолчанию и их порядок
 export const DEFAULT_HOME_SECTIONS = [
+  // Категории
   { key: "categories", label: "Категории", isActive: true, sortOrder: 0 },
+  // Популярное
   { key: "popular", label: "Часто выбирают", isActive: true, sortOrder: 1 },
+  // Новинки
   { key: "new", label: "Новинки", isActive: true, sortOrder: 2 },
+  // Акции
   { key: "promotions", label: "Специальные предложения", isActive: true, sortOrder: 3 },
+  // О компании
   { key: "about", label: "О NAMI", isActive: true, sortOrder: 4 },
 ]
 
+// Адрес сайта без завершающего слэша (берётся из NEXT_PUBLIC_SITE_URL)
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "")

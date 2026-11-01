@@ -1,22 +1,40 @@
+// Перенаправление на другую страницу
 import { redirect } from "next/navigation"
+// Оболочка админки: меню и шапка
 import { AdminShell } from "@/components/admin/admin-shell"
+// Получение текущей сессии
 import { auth } from "@/auth"
+// Заглушка, если база недоступна
 import { AdminDatabaseGate } from "@/components/admin/database-gate"
+// Всплывающие уведомления
 import { Toaster } from "@/components/ui/sonner"
+// Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
+// Цвета бренда в виде CSS-переменных
 import { getBrandStyle } from "@/lib/brand-style"
+// Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
 
+// Страницы админки всегда строятся заново
 export const dynamic = "force-dynamic"
 
+// Общий макет всех защищённых страниц админки
 export default async function ProtectedAdminLayout({ children }: { children: React.ReactNode }) {
+  // Получаем сессию
   const session = await auth()
+  // Без входа администратора пускать нельзя
   if (!session?.user?.id || session.user.role !== "ADMIN") {
+    // Записываем попытку доступа
     await logAppEvent({ level: "WARN", category: "auth", event: "admin.page_access_denied", message: "Protected admin page redirected to the sign-in screen.", route: "/admin/*", statusCode: 401 })
+    // Отправляем на страницу входа
     redirect("/admin/login")
   }
+  // Загружаем настройки магазина
   const context = await getStoreContext()
+  // Если база недоступна — показываем заглушку вместо панели
   if (!context.databaseReady) return <AdminDatabaseGate />
+  // Цвета бренда для админки
   const brandStyle = getBrandStyle(context.settings)
+  // Оборачиваем страницу в оболочку админки и подключаем уведомления
   return <div style={brandStyle}><AdminShell storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell><Toaster position="top-right" richColors style={brandStyle} /></div>
 }

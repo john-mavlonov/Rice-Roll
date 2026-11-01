@@ -1,6 +1,9 @@
+// Блок-сообщение
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+// Иконка базы данных
 import { Database } from "lucide-react"
 
+// Уведомление для витрины, когда база данных ещё не подключена; compact — короткий вариант текста
 export function DatabaseNotice({ compact = false }: { compact?: boolean }) {
   return (
     <Alert className="border-accent/30 bg-accent/5">
