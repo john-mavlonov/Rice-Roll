@@ -1,6 +1,7 @@
 import { Prisma, type Banner, type Category, type HomeSection, type PaymentSettings, type Product, type ProductImage, type StoreSettings, type DeliverySettings, type WorkingHours } from "@prisma/client"
 import { unstable_cache } from "next/cache"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
+import { logAppEvent } from "@/lib/app-logger"
 import { getIntegrationConfig } from "@/lib/integrations"
 import { DEFAULT_BANNER, DEFAULT_DELIVERY_SETTINGS, DEFAULT_HOME_SECTIONS, DEFAULT_PAYMENT_SETTINGS, DEFAULT_STORE_SETTINGS } from "@/lib/site-config"
 
@@ -181,7 +182,7 @@ export async function getStoreContext(): Promise<StoreContext> {
   try {
     return await getCachedStoreContext()
   } catch (error) {
-    console.error("[nami] Store settings could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.settings_load_failed", message: "Store settings could not be loaded.", route: "store.context", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return defaultContext(false)
   }
 }
@@ -195,7 +196,7 @@ export const getPublicCategories = unstable_cache(async () => {
     })
     return { databaseReady: true, categories: categories.map(serializeCategory) }
   } catch (error) {
-    console.error("[nami] Categories could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.categories_load_failed", message: "Store categories could not be loaded.", route: "store.categories", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return { databaseReady: false, categories: [] as ReturnType<typeof serializeCategory>[] }
   }
 }, ["nami-public-categories-v1"], storefrontCacheOptions)
@@ -257,7 +258,7 @@ const getCatalogUncached = async (options: {
       pageSize,
     }
   } catch (error) {
-    console.error("[nami] Catalog could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.catalog_load_failed", message: "Store catalog could not be loaded.", route: "store.catalog", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return empty
   }
 }
@@ -279,7 +280,7 @@ const getProductsByFlagUncached = async (flag: "isPopular" | "isNew" | "isPromot
     })
     return { databaseReady: true, products: rows.map(serializeProduct) }
   } catch (error) {
-    console.error("[nami] Featured products could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.featured_load_failed", message: "Featured products could not be loaded.", route: "store.home", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return { databaseReady: false, products: [] as ProductCardData[] }
   }
 }
@@ -295,7 +296,7 @@ export const getProductBySlug = unstable_cache(async (slug: string) => {
     })
     return { databaseReady: true, product: product ? serializeProduct(product) : null }
   } catch (error) {
-    console.error("[nami] Product could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.product_load_failed", message: "Product details could not be loaded.", route: "store.product", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return { databaseReady: false, product: null as ProductCardData | null }
   }
 }, ["nami-product-v1"], storefrontCacheOptions)
@@ -312,7 +313,7 @@ export const getCategoryBySlug = unstable_cache(async (slug: string) => {
     })
     return { databaseReady: true, category: serializeCategory(category), products: products.map(serializeProduct) }
   } catch (error) {
-    console.error("[nami] Category page could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.category_load_failed", message: "Store category page could not be loaded.", route: "store.category", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return { databaseReady: false, category: null, products: [] as ProductCardData[] }
   }
 }, ["nami-category-v1"], storefrontCacheOptions)
@@ -327,7 +328,7 @@ export const getPublicProductsByIds = unstable_cache(async (ids: string[]) => {
     })
     return { databaseReady: true, products: rows.map(serializeProduct) }
   } catch (error) {
-    console.error("[nami] Requested products could not be loaded.", error instanceof Error ? error.message : "Unknown database error")
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.requested_products_load_failed", message: "Requested products could not be loaded.", route: "store.products", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return { databaseReady: false, products: [] as ProductCardData[] }
   }
 }, ["nami-products-by-ids-v1"], storefrontCacheOptions)

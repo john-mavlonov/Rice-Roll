@@ -117,27 +117,27 @@ model HomeSection {
 }
 
 model StoreSettings {
-  id              String   @id @default("default")
-  name            String   @default("NAMI")
-  brandSubtitle   String   @default("SUSHI ATELIER")
-  tagline         String   @default("Роллы, которые собираем с уважением к продукту")
-  aboutTitle      String   @default("Маленький повод сделать вечер лучше.")
-  aboutText       String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
-  phone           String   @default("")
-  address         String   @default("")
-  instagramUrl    String?
-  vkUrl           String?
-  logoUrl         String?
-  primaryColor    String   @default("#183B32")
-  secondaryColor  String   @default("#F3EEE5")
-  accentColor     String   @default("#D87958")
-  acceptingOrders Boolean  @default(true)
-  timeZone        String   @default("Europe/Moscow")
-  statusBannerMode String  @default("ALWAYS")
-  statusBannerText String  @default("")
-  footerVisibility String  @default("{}")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id               String   @id @default("default")
+  name             String   @default("NAMI")
+  brandSubtitle    String   @default("SUSHI ATELIER")
+  tagline          String   @default("Роллы, которые собираем с уважением к продукту")
+  aboutTitle       String   @default("Маленький повод сделать вечер лучше.")
+  aboutText        String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
+  phone            String   @default("")
+  address          String   @default("")
+  instagramUrl     String?
+  vkUrl            String?
+  logoUrl          String?
+  primaryColor     String   @default("#183B32")
+  secondaryColor   String   @default("#F3EEE5")
+  accentColor      String   @default("#D87958")
+  acceptingOrders  Boolean  @default(true)
+  timeZone         String   @default("Europe/Moscow")
+  statusBannerMode String   @default("ALWAYS")
+  statusBannerText String   @default("")
+  footerVisibility String   @default("{}")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 model DeliverySettings {
@@ -181,25 +181,26 @@ model IntegrationSettings {
 }
 
 model Order {
-  id             String            @id @default(uuid())
-  orderNumber    String            @unique
-  idempotencyKey String            @unique
-  customerName   String
-  phone          String
-  fulfillment    FulfillmentMethod
-  paymentMethod  PaymentMethod
-  address        String?
-  distanceKm     Decimal?
-  outOfZone      Boolean           @default(false)
-  subtotal       Decimal
-  deliveryFee    Decimal           @default(0.00)
-  total          Decimal
-  comment        String?
-  telegramSentAt DateTime?
-  telegramError  String?
-  items          OrderItem[]
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id                        String            @id @default(uuid())
+  orderNumber               String            @unique
+  idempotencyKey            String            @unique
+  customerName              String
+  phone                     String
+  fulfillment               FulfillmentMethod
+  paymentMethod             PaymentMethod
+  address                   String?
+  distanceKm                Decimal?
+  outOfZone                 Boolean           @default(false)
+  addressVerificationStatus String            @default("NOT_REQUIRED")
+  subtotal                  Decimal
+  deliveryFee               Decimal           @default(0.00)
+  total                     Decimal
+  comment                   String?
+  telegramSentAt            DateTime?
+  telegramError             String?
+  items                     OrderItem[]
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
 
   @@index([createdAt])
   @@index([phone, createdAt])
@@ -220,4 +221,21 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+}
+
+model AppLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  level      String
+  category   String
+  event      String
+  message    String
+  route      String?
+  statusCode Int?
+  durationMs Int?
+  details    String?
+
+  @@index([createdAt])
+  @@index([level, createdAt])
+  @@index([category, createdAt])
 }

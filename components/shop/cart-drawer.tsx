@@ -1,5 +1,6 @@
 "use client"
 
+import type { CSSProperties } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react"
@@ -8,13 +9,13 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { useCart } from "@/components/shop/cart-context"
 import { formatPrice } from "@/lib/format"
 
-export function CartDrawer() {
+export function CartDrawer({ brandStyle }: { brandStyle: CSSProperties }) {
   const router = useRouter()
   const { items, itemCount, subtotalCents, isOpen, closeCart, updateQuantity, removeItem } = useCart()
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => open ? undefined : closeCart()}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-[440px]">
+      <SheetContent side="right" style={brandStyle} className="w-full gap-0 sm:max-w-[440px]">
         <SheetHeader className="border-b border-border/70 px-5 py-5">
           <SheetTitle className="font-display text-2xl">Корзина</SheetTitle>
           <SheetDescription>{itemCount ? `${itemCount} ${itemCount === 1 ? "позиция" : "позиций"} · можно изменить количество` : "Здесь появятся ваши любимые блюда."}</SheetDescription>

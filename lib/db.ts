@@ -15,3 +15,13 @@ if (process.env.NODE_ENV !== "production") {
 export function isDatabaseConfigured() {
   return Boolean(process.env.DATABASE_URL?.trim())
 }
+
+export async function isDatabaseReachable() {
+  if (!isDatabaseConfigured()) return false
+  try {
+    await prisma.$queryRaw`SELECT 1`
+    return true
+  } catch {
+    return false
+  }
+}

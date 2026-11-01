@@ -2,7 +2,8 @@ import Link from "next/link"
 import { ArrowLeft, ShieldCheck } from "lucide-react"
 import { LoginForm } from "@/components/admin/login-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { isDatabaseConfigured } from "@/lib/db"
+import { logAppEvent } from "@/lib/app-logger"
+import { isDatabaseConfigured, isDatabaseReachable } from "@/lib/db"
 
 export const metadata = {
   title: "Вход администратора · NAMI",
@@ -13,8 +14,13 @@ export const dynamic = "force-dynamic"
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ accountUpdated?: string }> }) {
   const params = await searchParams
   const databaseConfigured = isDatabaseConfigured()
-  const authConfigured = Boolean(process.env.AUTH_SECRET)
-  const enabled = databaseConfigured && authConfigured
+  const databaseReachable = await isDatabaseReachable()
+  const authSecret = process.env.AUTH_SECRET?.trim() ?? ""
+  const authConfigured = authSecret.length >= 32
+  if (databaseConfigured && !databaseReachable) {
+    await logAppEvent({ level: "ERROR", category: "database", event: "admin.login.database_unreachable", message: "Database health check failed on the administrator sign-in page.", route: "/admin/login", statusCode: 503 })
+  }
+  const enabled = databaseReachable && authConfigured
   return (
     <main className="grid min-h-dvh bg-background lg:grid-cols-[1fr_0.9fr]">
       <section className="relative hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12">
@@ -30,9 +36,10 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">NAMI · ВЛАДЕЛЕЦ</p><h2 className="font-display mt-2 text-4xl tracking-tight">Войти в панель</h2><p className="mb-8 mt-3 text-sm leading-6 text-muted-foreground">Вход только для владельца. Создать или подобрать пароль на этой странице нельзя.</p>
           {params.accountUpdated === "1" && <Alert className="mb-5"><AlertTitle>Данные аккаунта обновлены</AlertTitle><AlertDescription>Войдите с актуальным email и паролем.</AlertDescription></Alert>}
           {!databaseConfigured && <Alert className="mb-5"><AlertTitle>SQLite ещё не настроена</AlertTitle><AlertDescription>Укажите DATABASE_URL, примените миграции и запустите seed. Инструкция находится в README проекта.</AlertDescription></Alert>}
-          {databaseConfigured && !authConfigured && <Alert className="mb-5"><AlertTitle>Нужен секрет авторизации</AlertTitle><AlertDescription>Добавьте AUTH_SECRET в окружение сервера перед входом.</AlertDescription></Alert>}
+          {databaseConfigured && !databaseReachable && <Alert className="mb-5" variant="destructive"><AlertTitle>Нет соединения с базой данных</AlertTitle><AlertDescription>Сервер не может выполнить запрос к SQLite. Проверьте DATABASE_URL и состояние базы; попытка записана в журнал сервера.</AlertDescription></Alert>}
+          {databaseReachable && !authConfigured && <Alert className="mb-5"><AlertTitle>Нужен секрет авторизации</AlertTitle><AlertDescription>Добавьте AUTH_SECRET длиной не менее 32 символов в окружение сервера перед входом.</AlertDescription></Alert>}
           <LoginForm enabled={enabled} />
-          <p className="mt-6 text-center text-[10px] text-muted-foreground">Сессия администратора действует до 12 часов.</p>
+          <p className="mt-6 text-center text-[10px] leading-5 text-muted-foreground">Сессия администратора действует до 12 часов. Если панель открывается по адресу /admin без нового запроса пароля, в браузере сохранена активная сессия; нажмите «Выйти» в панели, чтобы завершить её.</p>
         </div>
       </section>
     </main>

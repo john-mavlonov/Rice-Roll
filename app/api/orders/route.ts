@@ -3,9 +3,10 @@ import { NextResponse } from "next/server"
 import { Prisma, type Prisma as PrismaTypes } from "@prisma/client"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
 import { orderSchema } from "@/lib/schemas"
-import { distanceInKm, geocodeAddress } from "@/lib/geo"
+import { distanceInKm, geocodeAddress, YandexApiError } from "@/lib/geo"
 import { getYandexGeocoderApiKey } from "@/lib/integrations"
 import { fromCents, toCents } from "@/lib/format"
+import { logAppEvent } from "@/lib/app-logger"
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 import { getRestaurantStatus } from "@/lib/schedule"
 import { sendTelegramOrder } from "@/lib/telegram"
@@ -26,25 +27,36 @@ function errorResponse(message: string, status: number) {
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now()
   const clientAddress = getClientAddress(request.headers)
   const limit = consumeRateLimit(`orders:${clientAddress}`, 8, 15 * 60_000)
-  if (!limit.allowed) return errorResponse("Слишком много попыток. Пожалуйста, попробуйте позже.", 429)
-  if (!isDatabaseConfigured()) return errorResponse("Оформление заказов временно недоступно: проверьте подключение SQLite.", 503)
+  if (!limit.allowed) {
+    await logAppEvent({ level: "WARN", category: "orders", event: "order.rate_limited", message: "Order submission was rate limited.", route: "/api/orders", statusCode: 429 })
+    return errorResponse("Слишком много попыток. Пожалуйста, попробуйте позже.", 429)
+  }
+  if (!isDatabaseConfigured()) {
+    await logAppEvent({ level: "ERROR", category: "database", event: "order.database_unconfigured", message: "Order submission was blocked because the database URL is missing.", route: "/api/orders", statusCode: 503 })
+    return errorResponse("Оформление заказов временно недоступно: проверьте подключение SQLite.", 503)
+  }
 
   let body: unknown
   try {
     body = await request.json()
   } catch {
+    await logAppEvent({ level: "WARN", category: "orders", event: "order.invalid_json", message: "Order request body was not valid JSON.", route: "/api/orders", statusCode: 400 })
     return errorResponse("Некорректные данные заказа.", 400)
   }
   const parsed = orderSchema.safeParse(body)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Проверьте данные заказа." }, { status: 400 })
+  if (!parsed.success) {
+    await logAppEvent({ level: "WARN", category: "orders", event: "order.validation_failed", message: "Order request did not pass input validation.", route: "/api/orders", statusCode: 400, metadata: { issueCount: parsed.error.issues.length } })
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Проверьте данные заказа." }, { status: 400 })
+  }
   const input = parsed.data
   if (input.website) return NextResponse.json({ ok: true }, { status: 202 })
 
   try {
-    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true } })
-    if (existing) return NextResponse.json({ orderNumber: existing.orderNumber, total: existing.total.toString(), outOfZone: existing.outOfZone })
+    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true } })
+    if (existing) return NextResponse.json({ orderNumber: existing.orderNumber, total: existing.total.toString(), outOfZone: existing.outOfZone, addressVerificationStatus: existing.addressVerificationStatus })
 
     const [settings, delivery, workingHours] = await Promise.all([
       prisma.storeSettings.findUnique({ where: { id: "default" } }),
@@ -78,16 +90,31 @@ export async function POST(request: Request) {
     let distanceKm: number | null = null
     let outOfZone = false
     let savedAddress: string | null = null
+    let addressVerificationStatus = "NOT_REQUIRED"
     if (input.fulfillment === "DELIVERY") {
-      const apiKey = await getYandexGeocoderApiKey()
-      if (!apiKey || delivery.latitude === null || delivery.longitude === null) {
-        return errorResponse("Доставка ещё не настроена. Укажите адрес ресторана и ключ Яндекса в админке.", 503)
-      }
-      const destination = await geocodeAddress(input.address, apiKey)
-      if (!destination) return errorResponse("Не удалось проверить адрес. Уточните его и попробуйте снова.", 400)
-      distanceKm = distanceInKm({ latitude: delivery.latitude, longitude: delivery.longitude }, destination)
-      outOfZone = distanceKm > Number(delivery.radiusKm)
       savedAddress = input.address
+      addressVerificationStatus = "MANUAL_REVIEW"
+      const apiKey = await getYandexGeocoderApiKey()
+      const hasRestaurantCoordinates = delivery.latitude !== null && delivery.longitude !== null
+
+      if (!apiKey || !hasRestaurantCoordinates) {
+        const reason = !apiKey ? "missing_api_key" : "restaurant_coordinates_missing"
+        await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Delivery order accepted without automatic address verification.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { reason, hasRestaurantCoordinates } })
+      } else {
+        try {
+          const destination = await geocodeAddress(input.address, apiKey)
+          if (destination) {
+            distanceKm = distanceInKm({ latitude: delivery.latitude!, longitude: delivery.longitude! }, destination)
+            outOfZone = distanceKm > Number(delivery.radiusKm)
+            addressVerificationStatus = "VERIFIED"
+            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Delivery address was verified by the geocoder.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone } })
+          } else {
+            await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder returned no coordinates; delivery order accepted for manual review.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { reason: "address_unresolved" } })
+          }
+        } catch (error) {
+          await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder was unavailable; delivery order accepted for manual review.", route: "/api/orders", statusCode: error instanceof YandexApiError ? error.statusCode : 503, durationMs: Date.now() - startedAt, metadata: { provider: "yandex", reason: error instanceof YandexApiError ? error.code : "unknown_error" } })
+        }
+      }
     }
 
     const feeCents = input.fulfillment === "DELIVERY" ? toCents(delivery.deliveryFee) : 0
@@ -102,6 +129,7 @@ export async function POST(request: Request) {
       address: savedAddress,
       distanceKm: distanceKm === null ? null : new Prisma.Decimal(distanceKm.toFixed(2)),
       outOfZone,
+      addressVerificationStatus,
       subtotal: new Prisma.Decimal(fromCents(subtotalCents)),
       deliveryFee: new Prisma.Decimal(fromCents(feeCents)),
       total: new Prisma.Decimal(fromCents(totalCents)),
@@ -127,23 +155,26 @@ export async function POST(request: Request) {
       order = await prisma.order.create({ data: orderData, include: orderWithItems })
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true } })
-        if (duplicate) return NextResponse.json({ orderNumber: duplicate.orderNumber, total: duplicate.total.toString(), outOfZone: duplicate.outOfZone })
+        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true } })
+        if (duplicate) return NextResponse.json({ orderNumber: duplicate.orderNumber, total: duplicate.total.toString(), outOfZone: duplicate.outOfZone, addressVerificationStatus: duplicate.addressVerificationStatus }, { headers: { "Cache-Control": "no-store" } })
       }
       throw error
     }
 
+    await logAppEvent({ level: "INFO", category: "orders", event: "order.created", message: "Order was saved.", route: "/api/orders", statusCode: 201, durationMs: Date.now() - startedAt, metadata: { fulfillment: order.fulfillment, itemCount: order.items.length, verificationStatus: order.addressVerificationStatus } })
+
     try {
       await sendTelegramOrder(order)
       await prisma.order.update({ where: { id: order.id }, data: { telegramSentAt: new Date(), telegramError: null } })
+      await logAppEvent({ level: "INFO", category: "notifications", event: "telegram.order_sent", message: "Order notification was sent to Telegram.", route: "/api/orders", statusCode: 200 })
     } catch (error) {
-      console.error("[nami] Telegram notification failed", order.orderNumber, error instanceof Error ? error.message : "unknown error")
+      await logAppEvent({ level: "WARN", category: "notifications", event: "telegram.order_failed", message: "Order was saved, but its Telegram notification failed.", route: "/api/orders", statusCode: error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 502, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
       await prisma.order.update({ where: { id: order.id }, data: { telegramError: "Не удалось отправить уведомление в Telegram." } }).catch(() => undefined)
     }
 
-    return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), outOfZone: order.outOfZone }, { status: 201, headers: { "Cache-Control": "no-store" } })
+    return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), outOfZone: order.outOfZone, addressVerificationStatus: order.addressVerificationStatus }, { status: 201, headers: { "Cache-Control": "no-store" } })
   } catch (error) {
-    console.error("[nami] Order creation failed", error instanceof Error ? error.message : "unknown error")
+    await logAppEvent({ level: "ERROR", category: "orders", event: "order.create_failed", message: "Order could not be completed due to a server error.", route: "/api/orders", statusCode: 500, durationMs: Date.now() - startedAt, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return errorResponse("Не удалось сохранить заказ. Проверьте настройки базы данных и попробуйте ещё раз.", 500)
   }
 }

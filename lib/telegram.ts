@@ -70,7 +70,10 @@ export async function sendTelegramOrder(order: OrderForNotification) {
   }
   const rendered = renderTelegramOrderTemplate(config.orderTemplate || DEFAULT_TELEGRAM_ORDER_TEMPLATE, values).trim()
   if (!rendered) throw new Error("Telegram order template produced an empty message")
-  const text = Array.from(rendered).slice(0, 4096).join("")
+  const manualReviewNote = order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW"
+    ? "\n\nАдрес не проверен автоматически — требуется ручная проверка."
+    : ""
+  const text = Array.from(`${rendered}${manualReviewNote}`).slice(0, 4096).join("")
 
   await telegramRequest<TelegramApiResponse>(config, "sendMessage", {
     chat_id: config.chatId,

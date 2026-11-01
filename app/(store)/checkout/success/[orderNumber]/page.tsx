@@ -21,7 +21,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
   let payment
   try {
     ;[order, payment] = await Promise.all([
-      prisma.order.findUnique({ where: { orderNumber }, select: { orderNumber: true, fulfillment: true, paymentMethod: true, total: true, outOfZone: true, createdAt: true } }),
+      prisma.order.findUnique({ where: { orderNumber }, select: { orderNumber: true, fulfillment: true, paymentMethod: true, total: true, outOfZone: true, addressVerificationStatus: true, createdAt: true } }),
       prisma.paymentSettings.findUnique({ where: { id: "default" } }),
     ])
   } catch {
@@ -42,6 +42,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
         <div className="space-y-5 p-6 sm:p-10">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/20 p-4"><div className="flex items-center gap-3">{order.fulfillment === "PICKUP" ? <Store aria-hidden="true" /> : <MapPin aria-hidden="true" />}<span className="text-sm font-medium">{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</span></div><div className="text-right"><p className="text-xs text-foreground">К оплате</p><p className="font-display text-2xl font-semibold tabular-nums">{formatPrice(order.total.toString())}</p></div></div>
           {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес оказался за пределами обычной зоны. Менеджер свяжется с вами и подтвердит возможность доставки.</div>}
+          {order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm leading-6">Не удалось проверить адрес автоматически. Заказ принят; менеджер уточнит детали доставки перед подтверждением.</div>}
           {order.paymentMethod === "TRANSFER" ? (
             <div className="rounded-2xl border border-border p-5">
               <h2 className="font-display text-xl">Оплата переводом</h2>

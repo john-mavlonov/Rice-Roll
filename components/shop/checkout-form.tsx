@@ -50,7 +50,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
   const deliveryFeeCents = fulfillment === "DELIVERY" ? Math.round(Number(delivery.deliveryFee) * 100) : 0
   const totalCents = subtotalCents + deliveryFeeCents
   const minimumCents = Math.round(Number(delivery.minimumOrder) * 100)
-  const canDeliver = delivery.deliveryEnabled && geocoderConfigured && delivery.latitude !== null && delivery.longitude !== null
+  const canDeliver = delivery.deliveryEnabled
   const canPickup = delivery.pickupEnabled
   const minimumNotMet = fulfillment === "DELIVERY" && subtotalCents < minimumCents
   const validCart = useMemo(() => items.length > 0 && items.every((item) => item.productId && Number.isInteger(item.quantity) && item.quantity > 0), [items])
@@ -71,11 +71,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
       return
     }
     if (fulfillment === "DELIVERY" && !canDeliver) {
-      setError("Доставка пока не настроена. Выберите самовывоз или настройте Яндекс API в админке.")
-      return
-    }
-    if (fulfillment === "DELIVERY" && estimate?.configured === false) {
-      setError("Для доставки необходимо настроить Яндекс API в админке.")
+      setError("Доставка временно отключена. Выберите самовывоз или свяжитесь с магазином.")
       return
     }
 
@@ -160,7 +156,13 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
                   <AlertDescription>{estimate.distanceKm.toFixed(1)} км от ресторана{estimate.outOfZone ? ". Мы всё равно примем заказ и уточним возможность доставки." : ` · радиус ${estimate.radiusKm} км`}</AlertDescription>
                 </Alert>
               )}
-              {estimate?.configured === false && estimate.error && <p className="mt-2 text-xs text-destructive">{estimate.error}</p>}
+              {(!geocoderConfigured || estimate?.configured === false) && (
+                <Alert className="mt-3 border-accent/40 bg-accent/10">
+                  <AlertCircle aria-hidden="true" />
+                  <AlertTitle>Адрес проверим вручную</AlertTitle>
+                  <AlertDescription>{estimate?.error ?? "Автоматическая проверка сейчас недоступна. Заказ можно оформить, менеджер уточнит доставку."}</AlertDescription>
+                </Alert>
+              )}
             </div>
           )}
         </section>

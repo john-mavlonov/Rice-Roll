@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
+import { logAppEvent } from "@/lib/app-logger"
 import { DEFAULT_TELEGRAM_ORDER_TEMPLATE } from "@/lib/telegram-template"
 
 type StoredIntegrationSettings = {
@@ -40,7 +41,8 @@ export function decryptIntegrationSecret(value: string | null | undefined) {
       decipher.update(Buffer.from(ciphertextValue, "base64url")),
       decipher.final(),
     ]).toString("utf8")
-  } catch {
+  } catch (error) {
+    void logAppEvent({ level: "ERROR", category: "auth", event: "integration.secret_decryption_failed", message: "A saved integration secret could not be decrypted. Secret values are excluded from logs.", route: "integrations.secrets", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     return null
   }
 }
@@ -58,8 +60,9 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
           yandexGeocoderKeyEncrypted: true,
         },
       })
-    } catch {
+    } catch (error) {
       stored = null
+      await logAppEvent({ level: "ERROR", category: "database", event: "integration.settings_load_failed", message: "Encrypted integration settings could not be read from the database.", route: "integrations.settings", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     }
   }
 

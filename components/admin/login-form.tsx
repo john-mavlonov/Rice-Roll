@@ -26,7 +26,7 @@ export function LoginForm({ enabled }: { enabled: boolean }) {
         redirectTo: "/admin",
       })
       if (result?.error) {
-        setError("Не удалось войти. Проверьте почту и пароль.")
+        setError(result.error === "CredentialsSignin" ? "Не удалось войти. Проверьте почту и пароль." : "Сервер авторизации ответил ошибкой. Попробуйте ещё раз позже.")
         return
       }
       router.replace("/admin")

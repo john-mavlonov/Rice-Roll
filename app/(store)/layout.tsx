@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/shop/site-header"
 import { SiteFooter } from "@/components/shop/site-footer"
 import { StoreFooter } from "@/components/shop/store-footer"
 import { MobileNav } from "@/components/shop/mobile-nav"
+import { Toaster } from "@/components/ui/sonner"
 import { getBrandStyle } from "@/lib/brand-style"
 import { getStoreContext } from "@/lib/storefront"
 import { getRestaurantStatus, getTodayHoursLabel } from "@/lib/schedule"
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic"
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   const context = await getStoreContext()
+  const brandStyle = getBrandStyle(context.settings)
   const status = context.databaseReady
     ? getRestaurantStatus(context.settings, context.workingHours)
     : { isOpen: false, label: "Меню появится после настройки SQLite", nextOpening: null }
@@ -24,8 +26,8 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     || (context.databaseReady ? status.label : "Готовим после заказа · самовывоз")
 
   return (
-    <div style={getBrandStyle(context.settings)} className="min-h-dvh bg-background text-foreground">
-      <ShopProviders>
+    <div style={brandStyle} className="min-h-dvh bg-background text-foreground">
+      <ShopProviders brandStyle={brandStyle}>
         {showStatusBanner && (
           <div className="bg-primary text-primary-foreground">
             <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2 text-[11px] sm:px-6 lg:px-10">
@@ -47,6 +49,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
         </StoreFooter>
         <MobileNav />
       </ShopProviders>
+      <Toaster position="top-right" richColors style={brandStyle} />
     </div>
   )
 }

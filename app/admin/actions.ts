@@ -12,6 +12,7 @@ import { categoryFormSchema, hexColorSchema, productFormSchema } from "@/lib/sch
 import { slugify } from "@/lib/slug"
 import { sendTelegramOrder } from "@/lib/telegram"
 import { encryptIntegrationSecret } from "@/lib/integrations"
+import { logAppEvent } from "@/lib/app-logger"
 import { consumeRateLimit } from "@/lib/rate-limit"
 import { TELEGRAM_TEMPLATE_MAX_LENGTH } from "@/lib/telegram-template"
 import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
@@ -224,6 +225,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
     create: { id: "default", name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
     update: { name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
   })
+  await logAppEvent({ level: "INFO", category: "admin", event: "store.brand_updated", message: "Store brand and public settings were updated.", route: "admin.settings" })
   refreshStorefront()
   redirect("/admin/settings?saved=1")
 }
@@ -263,6 +265,7 @@ export async function updateDeliverySettingsAction(formData: FormData) {
     create: { id: "default", restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), deliveryFee: decimal(feeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
     update: { restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), deliveryFee: decimal(feeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
   })
+  await logAppEvent({ level: "INFO", category: "admin", event: "delivery.settings_updated", message: "Delivery and pickup settings were updated.", route: "admin.settings", metadata: { hasRestaurantCoordinates: latitude !== null && longitude !== null, deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" } })
   refreshStorefront()
   redirect("/admin/settings?saved=1")
 }
@@ -368,6 +371,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       yandexGeocoderKeyEncrypted,
     },
   })
+  await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Integration settings were updated; secret values are not stored in logs.", route: "admin.settings", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || clearTelegramBotToken) } })
   refreshStorefront()
   redirect("/admin/settings?saved=1")
 }

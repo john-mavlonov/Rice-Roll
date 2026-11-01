@@ -11,10 +11,27 @@ export function YandexTestButton({ configured }: { configured: boolean }) {
   const test = async () => {
     setPending(true)
     try {
-      const response = await fetch("/api/admin/yandex/test", { method: "POST" })
-      const result = await response.json() as { ok?: boolean; suggestionCount?: number; error?: string }
-      if (!response.ok || !result.ok) throw new Error(result.error || "Проверка Яндекса не прошла")
-      toast.success("Яндекс API подключён", { description: `Подсказок в тестовом запросе: ${result.suggestionCount ?? 0}` })
+      const response = await fetch("/api/admin/yandex/test", { method: "POST", cache: "no-store" })
+      const result = await response.json() as {
+        ok?: boolean
+        configured?: boolean
+        geosuggest?: { ok: boolean; statusCode: number | null; resultCount: number }
+        geocoder?: { ok: boolean; statusCode: number | null; coordinatesFound: boolean }
+        error?: string
+      }
+      if (!response.ok || !result.configured) throw new Error(result.error || "Проверка Яндекса не прошла")
+
+      if (result.geosuggest?.ok && result.geocoder?.ok) {
+        toast.success("Geosuggest и Geocoder работают", { description: `Подсказок в тесте: ${result.geosuggest.resultCount}` })
+      } else if (result.geosuggest?.ok) {
+        toast.warning("Подсказки работают, Geocoder отклоняет запрос", {
+          description: `Geosuggest: ${result.geosuggest.statusCode}. Geocoder: ${result.geocoder?.statusCode ?? "нет ответа"}. Включите Geocoder API для ключа; пока адреса проверяются вручную.`,
+        })
+      } else {
+        toast.error("Проверка Geosuggest не прошла", {
+          description: `HTTP ${result.geosuggest?.statusCode ?? "нет ответа"}. Подробности сохранены в журнале.`,
+        })
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Не удалось проверить Яндекс API")
     } finally {
