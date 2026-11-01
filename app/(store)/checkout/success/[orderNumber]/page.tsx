@@ -50,7 +50,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
             </div>
           ) : <p className="rounded-2xl bg-secondary/20 p-4 text-sm">Оплата наличными при получении заказа.</p>}
           <p className="text-xs text-muted-foreground">Создан: {formatDateTime(order.createdAt, settings.timeZone)}</p>
-          <div className="flex flex-wrap gap-3 pt-1"><Button nativeButton={false} render={<Link href="/catalog" />} className="rounded-full">Вернуться в меню</Button><Button render={<Link href="/history" />} variant="outline" className="rounded-full">История заказов</Button></div>
+          <div className="flex flex-wrap gap-3 pt-1"><Button nativeButton={false} render={<Link href="/catalog" />} className="rounded-full">Вернуться в меню</Button><Button nativeButton={false} render={<Link href="/history" />} variant="outline" className="rounded-full">История заказов</Button></div>
         </div>
       </section>
     </div>
