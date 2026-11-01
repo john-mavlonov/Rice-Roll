@@ -1,5 +1,10 @@
 import { PrismaClient } from "@prisma/client"
 
+// Dev server can lose DATABASE_URL after the project env file is re-synced; fall back to the local SQLite file.
+if (process.env.NODE_ENV !== "production" && !process.env.DATABASE_URL?.trim()) {
+  process.env.DATABASE_URL = "file:./dev.db"
+}
+
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
 }
