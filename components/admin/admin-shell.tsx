@@ -4,13 +4,14 @@ import Link from "next/link"
 import Image from "next/image"
 import { ThemeToggle } from "@/components/shop/theme-toggle"
 import { usePathname } from "next/navigation"
-import { ArrowUpRight, ClipboardList, LayoutDashboard, LogOut, Package, PanelsTopLeft, ScrollText, Settings2, Tags, UserRound } from "lucide-react"
+import { ArrowUpRight, ClipboardList, FileText, LayoutDashboard, LogOut, Package, PanelsTopLeft, ScrollText, Settings2, Tags, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { logoutAction } from "@/app/admin/actions"
 
 const links = [
   { href: "/admin", label: "Обзор", icon: LayoutDashboard },
   { href: "/admin/orders", label: "Заказы", icon: ClipboardList },
+  { href: "/admin/pages", label: "Страницы", icon: FileText },
   { href: "/admin/logs", label: "Журнал", icon: ScrollText },
   { href: "/admin/products", label: "Товары", icon: Package },
   { href: "/admin/categories", label: "Категории", icon: Tags },
@@ -26,7 +27,7 @@ export function AdminShell({ children, storeName, logoUrl, adminName }: { childr
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-card lg:flex">
         <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-5">
           <Link href="/admin" className="flex min-w-0 items-center gap-3" aria-label={`${storeName}, панель управления`}>
-            {logoUrl ? <Image src={logoUrl} alt="" width={40} height={40} className="size-10 shrink-0 rounded-full object-cover" /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary font-display text-xl text-primary-foreground">N</span>}
+            {logoUrl ? <Image src={logoUrl} alt="" width={40} height={40} className="size-10 shrink-0 rounded-full object-cover" /> : null}
             <span className="min-w-0"><span className="block truncate font-display text-xl leading-none">{storeName}</span><span className="mt-1 block text-[9px] font-semibold tracking-[0.18em] text-muted-foreground">ПАНЕЛЬ УПРАВЛЕНИЯ</span></span>
           </Link>
           <ThemeToggle />

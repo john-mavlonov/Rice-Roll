@@ -3,6 +3,8 @@ import { getStoreContext } from "@/lib/storefront"
 import { distanceInKm, geocodeAddress, YandexApiError } from "@/lib/geo"
 import { getYandexGeocoderApiKey } from "@/lib/integrations"
 import { logAppEvent } from "@/lib/app-logger"
+import { quoteDelivery } from "@/lib/delivery"
+import { fromCents } from "@/lib/format"
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 
 export const dynamic = "force-dynamic"
@@ -41,14 +43,16 @@ export async function GET(request: Request) {
     }
     const distanceKm = distanceInKm({ latitude: context.delivery.latitude!, longitude: context.delivery.longitude! }, destination)
     const radiusKm = Number(context.delivery.radiusKm)
-    await logAppEvent({ level: "INFO", category: "geo", event: "delivery.estimate.completed", message: "Yandex returned a delivery distance estimate.", route: "/api/delivery/estimate", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone: distanceKm > radiusKm } })
+    const quote = quoteDelivery({ distanceKm, radiusKm, extraKmFee: context.delivery.extraKmFee })
+    await logAppEvent({ level: "INFO", category: "geo", event: "delivery.estimate.completed", message: "Yandex returned a delivery distance estimate.", route: "/api/delivery/estimate", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone: !quote.inZone, extraKm: quote.extraKm } })
     return NextResponse.json({
       databaseReady: true,
       configured: true,
       distanceKm: Number(distanceKm.toFixed(2)),
       radiusKm,
-      outOfZone: distanceKm > radiusKm,
-      deliveryFee: context.delivery.deliveryFee,
+      outOfZone: !quote.inZone,
+      extraKm: quote.extraKm,
+      deliveryFee: fromCents(quote.feeCents),
     }, { headers: noStore })
   } catch (error) {
     await logAppEvent({ level: "WARN", category: "geo", event: "delivery.estimate.manual_review", message: "Yandex could not verify the address; checkout remains available for manual review.", route: "/api/delivery/estimate", statusCode: error instanceof YandexApiError ? error.statusCode : 503, durationMs: Date.now() - startedAt, metadata: { provider: "yandex", errorType: error instanceof Error ? error.name : "UnknownError" } })

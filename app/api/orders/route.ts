@@ -6,6 +6,7 @@ import { orderSchema } from "@/lib/schemas"
 import { distanceInKm, geocodeAddress, YandexApiError } from "@/lib/geo"
 import { getYandexGeocoderApiKey } from "@/lib/integrations"
 import { fromCents, toCents } from "@/lib/format"
+import { quoteDelivery } from "@/lib/delivery"
 import { logAppEvent } from "@/lib/app-logger"
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 import { getRestaurantStatus } from "@/lib/schedule"
@@ -89,6 +90,7 @@ export async function POST(request: Request) {
 
     let distanceKm: number | null = null
     let outOfZone = false
+    let feeCents = 0
     let savedAddress: string | null = null
     let addressVerificationStatus = "NOT_REQUIRED"
     if (input.fulfillment === "DELIVERY") {
@@ -105,9 +107,11 @@ export async function POST(request: Request) {
           const destination = await geocodeAddress(input.address, apiKey)
           if (destination) {
             distanceKm = distanceInKm({ latitude: delivery.latitude!, longitude: delivery.longitude! }, destination)
-            outOfZone = distanceKm > Number(delivery.radiusKm)
+            const quote = quoteDelivery({ distanceKm, radiusKm: delivery.radiusKm.toString(), extraKmFee: delivery.extraKmFee.toString() })
+            outOfZone = !quote.inZone
+            feeCents = quote.feeCents
             addressVerificationStatus = "VERIFIED"
-            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Delivery address was verified by the geocoder.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone } })
+            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Delivery address was verified by the geocoder.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone, extraKm: quote.extraKm, deliveryFeeCents: quote.feeCents } })
           } else {
             await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder returned no coordinates; delivery order accepted for manual review.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { reason: "address_unresolved" } })
           }
@@ -117,7 +121,6 @@ export async function POST(request: Request) {
       }
     }
 
-    const feeCents = input.fulfillment === "DELIVERY" ? toCents(delivery.deliveryFee) : 0
     const totalCents = subtotalCents + feeCents
     const orderData = {
       orderNumber: newOrderNumber(),

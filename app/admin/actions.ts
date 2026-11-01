@@ -206,6 +206,11 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const address = field(formData, "address")
   const instagramUrl = field(formData, "instagramUrl")
   const vkUrl = field(formData, "vkUrl")
+  const telegramUrl = field(formData, "telegramUrl")
+  const whatsappUrl = field(formData, "whatsappUrl")
+  const youtubeUrl = field(formData, "youtubeUrl")
+  const email = field(formData, "email")
+  const footerNote = field(formData, "footerNote")
   const logoUrl = field(formData, "logoUrl")
   const primaryColor = field(formData, "primaryColor")
   const secondaryColor = field(formData, "secondaryColor")
@@ -214,16 +219,18 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const statusBannerMode = field(formData, "statusBannerMode")
   const statusBannerText = field(formData, "statusBannerText")
   const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
-  const validUrls = [instagramUrl, vkUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
+  const validUrls = [instagramUrl, vkUrl, telegramUrl, whatsappUrl, youtubeUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
+  const validContacts = email.length <= 254 && (!email || z.string().email().safeParse(email).success) && footerNote.length <= 240
   const validStatusBanner = ["ALWAYS", "OPEN", "CLOSED", "HIDDEN"].includes(statusBannerMode) && statusBannerText.length <= 180
   let validTimeZone = false
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
-  if (!validText || !validUrls || !validTimeZone || !validStatusBanner || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
+  const contactFields = { instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, telegramUrl: telegramUrl || null, whatsappUrl: whatsappUrl || null, youtubeUrl: youtubeUrl || null, email, footerNote }
   await prisma.storeSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
-    update: { name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
+    create: { id: "default", name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, ...contactFields, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
+    update: { name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, ...contactFields, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
   })
   await logAppEvent({ level: "INFO", category: "admin", event: "store.brand_updated", message: "Store brand and public settings were updated.", route: "admin.settings" })
   refreshStorefront()
@@ -252,18 +259,18 @@ export async function updateDeliverySettingsAction(formData: FormData) {
   const latitudeRaw = field(formData, "latitude")
   const longitudeRaw = field(formData, "longitude")
   const radiusRaw = field(formData, "radiusKm")
-  const feeRaw = field(formData, "deliveryFee")
+  const extraKmFeeRaw = field(formData, "extraKmFee")
   const minimumRaw = field(formData, "minimumOrder")
   const decimalPattern = /^\d{1,8}(?:[.,]\d{1,2})?$/
   const latitude = latitudeRaw ? Number(latitudeRaw) : null
   const longitude = longitudeRaw ? Number(longitudeRaw) : null
   const radius = Number(radiusRaw)
-  if (restaurantAddress.length > 300 || Boolean(latitudeRaw) !== Boolean(longitudeRaw) || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) || !decimalPattern.test(radiusRaw) || radius <= 0 || radius > 150 || !decimalPattern.test(feeRaw) || !decimalPattern.test(minimumRaw)) redirect("/admin/settings?error=delivery")
+  if (restaurantAddress.length > 300 || Boolean(latitudeRaw) !== Boolean(longitudeRaw) || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) || !decimalPattern.test(radiusRaw) || radius <= 0 || radius > 150 || !decimalPattern.test(extraKmFeeRaw) || !decimalPattern.test(minimumRaw)) redirect("/admin/settings?error=delivery")
 
   await prisma.deliverySettings.upsert({
     where: { id: "default" },
-    create: { id: "default", restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), deliveryFee: decimal(feeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
-    update: { restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), deliveryFee: decimal(feeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
+    create: { id: "default", restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
+    update: { restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
   })
   await logAppEvent({ level: "INFO", category: "admin", event: "delivery.settings_updated", message: "Delivery and pickup settings were updated.", route: "admin.settings", metadata: { hasRestaurantCoordinates: latitude !== null && longitude !== null, deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" } })
   refreshStorefront()
@@ -505,4 +512,52 @@ export async function updateAdminAccountAction(formData: FormData) {
   }
 
   await signOut({ redirectTo: "/admin/login?accountUpdated=1" })
+}
+
+const infoPageSchema = z.object({
+  id: z.string().uuid().optional().or(z.literal("")),
+  title: z.string().trim().min(2).max(120),
+  slug: z.string().trim().max(80).optional().default(""),
+  content: z.string().max(20000),
+  sortOrder: z.coerce.number().int().min(0).max(10000),
+})
+
+function refreshInfoPages() {
+  updateTag("nami-storefront")
+  revalidatePath("/", "layout")
+  revalidatePath("/admin/pages")
+}
+
+export async function saveInfoPageAction(formData: FormData) {
+  await requireAdmin()
+  const parsed = infoPageSchema.safeParse({
+    id: rawField(formData, "id"),
+    title: rawField(formData, "title"),
+    slug: rawField(formData, "slug"),
+    content: rawField(formData, "content").replace(/\r\n/g, "\n"),
+    sortOrder: rawField(formData, "sortOrder") || "0",
+  })
+  if (!parsed.success) redirect("/admin/pages?error=check-fields")
+  const { id, title, content, sortOrder } = parsed.data
+  const slug = slugify(parsed.data.slug || title) || "page"
+  const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api"]
+  if (reserved.includes(slug)) redirect("/admin/pages?error=slug-reserved")
+  const duplicate = await prisma.infoPage.findFirst({ where: { slug, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })
+  if (duplicate) redirect("/admin/pages?error=slug-in-use")
+  const data = { title, slug, content, sortOrder, isPublished: formData.get("isPublished") === "on", showInFooter: formData.get("showInFooter") === "on" }
+  if (id) await prisma.infoPage.update({ where: { id }, data })
+  else await prisma.infoPage.create({ data })
+  await logAppEvent({ level: "INFO", category: "admin", event: id ? "page.updated" : "page.created", message: "Information page was saved.", route: "admin.pages", metadata: { slug } })
+  refreshInfoPages()
+  redirect("/admin/pages?saved=1")
+}
+
+export async function deleteInfoPageAction(formData: FormData) {
+  await requireAdmin()
+  const id = rawField(formData, "id")
+  if (!z.string().uuid().safeParse(id).success) redirect("/admin/pages?error=invalid-id")
+  await prisma.infoPage.delete({ where: { id } }).catch(() => null)
+  await logAppEvent({ level: "INFO", category: "admin", event: "page.deleted", message: "Information page was deleted.", route: "admin.pages" })
+  refreshInfoPages()
+  redirect("/admin/pages?deleted=1")
 }

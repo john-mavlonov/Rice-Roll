@@ -37,13 +37,13 @@ export type ProductCardData = {
 }
 
 export type PublicStoreSettings = Pick<StoreSettings,
-  "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "logoUrl" |
+  "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "telegramUrl" | "whatsappUrl" | "youtubeUrl" | "email" | "footerNote" | "logoUrl" |
   "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility"
 >
 
 export type PublicDeliverySettings = Pick<DeliverySettings,
   "id" | "restaurantAddress" | "latitude" | "longitude" | "deliveryEnabled" | "pickupEnabled"
-> & { radiusKm: string; deliveryFee: string; minimumOrder: string }
+> & { radiusKm: string; deliveryFee: string; extraKmFee: string; minimumOrder: string }
 
 export type PublicPaymentSettings = Pick<PaymentSettings,
   "id" | "bankName" | "recipientName" | "transferDetails" | "instructions" | "qrCodeImage"
@@ -141,11 +141,11 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
   const [settings, delivery, payment, workingHours, banners, homeSections, integrations] = await Promise.all([
     prisma.storeSettings.findUnique({
       where: { id: "default" },
-      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true },
+      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true },
     }),
     prisma.deliverySettings.findUnique({
       where: { id: "default" },
-      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true },
+      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, extraKmFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true },
     }),
     prisma.paymentSettings.findUnique({
       where: { id: "default" },
@@ -166,6 +166,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       ...delivery,
       radiusKm: delivery?.radiusKm.toString() ?? DEFAULT_DELIVERY_SETTINGS.radiusKm,
       deliveryFee: delivery?.deliveryFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.deliveryFee,
+      extraKmFee: delivery?.extraKmFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.extraKmFee,
       minimumOrder: delivery?.minimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumOrder,
     },
     payment: { ...DEFAULT_PAYMENT_SETTINGS, ...payment },
@@ -175,7 +176,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       ? homeSections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder }))
       : DEFAULT_HOME_SECTIONS,
   }
-}, ["nami-store-context-v4"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v5"], { revalidate: 120, tags: ["nami-storefront"] })
 
 export async function getStoreContext(): Promise<StoreContext> {
   if (!isDatabaseConfigured()) return defaultContext()
@@ -317,6 +318,35 @@ export const getCategoryBySlug = unstable_cache(async (slug: string) => {
     return { databaseReady: false, category: null, products: [] as ProductCardData[] }
   }
 }, ["nami-category-v1"], storefrontCacheOptions)
+
+export type PublicInfoPage = { id: string; slug: string; title: string; content: string; sortOrder: number; showInFooter: boolean }
+
+export const getFooterInfoPages = unstable_cache(async (): Promise<Pick<PublicInfoPage, "slug" | "title">[]> => {
+  if (!isDatabaseConfigured()) return []
+  try {
+    return await prisma.infoPage.findMany({
+      where: { isPublished: true, showInFooter: true },
+      orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
+      select: { slug: true, title: true },
+    })
+  } catch (error) {
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.info_pages_load_failed", message: "Footer pages could not be loaded.", route: "store.footer", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    return []
+  }
+}, ["nami-footer-info-pages-v1"], storefrontCacheOptions)
+
+export const getInfoPageBySlug = unstable_cache(async (slug: string): Promise<PublicInfoPage | null> => {
+  if (!isDatabaseConfigured()) return null
+  try {
+    return await prisma.infoPage.findFirst({
+      where: { slug, isPublished: true },
+      select: { id: true, slug: true, title: true, content: true, sortOrder: true, showInFooter: true },
+    })
+  } catch (error) {
+    await logAppEvent({ level: "ERROR", category: "database", event: "store.info_page_load_failed", message: "Information page could not be loaded.", route: "store.info-page", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    return null
+  }
+}, ["nami-info-page-v1"], storefrontCacheOptions)
 
 export const getPublicProductsByIds = unstable_cache(async (ids: string[]) => {
   if (!isDatabaseConfigured() || ids.length === 0) return { databaseReady: isDatabaseConfigured(), products: [] as ProductCardData[] }

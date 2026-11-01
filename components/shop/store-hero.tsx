@@ -51,7 +51,7 @@ export function StoreHero({
             <h1 className="font-display max-w-[570px] text-[2.6rem] leading-[0.98] font-medium tracking-[-0.045em] sm:text-6xl lg:text-[76px]">{banner.title}</h1>
             <p className="mt-4 max-w-[430px] text-[13px] leading-5 text-white/80 sm:mt-5 sm:text-base sm:leading-7">{banner.description}</p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
-              <Link href={banner.href} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-11 rounded-full px-5 text-xs font-semibold shadow-lg shadow-black/10 hover:bg-secondary/90 active:bg-secondary/80 sm:h-12 sm:px-6 sm:text-sm")}>
+              <Link href={banner.href} className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-full border-transparent bg-store-accent px-5 text-xs font-semibold text-accent-foreground shadow-lg shadow-black/10 hover:bg-store-accent/90 active:bg-store-accent/80 sm:h-12 sm:px-6 sm:text-sm")}>
                 {banner.buttonText}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
               </Link>
               <Link href="/catalog?sort=popular" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 px-4 text-xs font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm">
@@ -64,18 +64,11 @@ export function StoreHero({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] text-white/75 sm:gap-x-5 sm:text-xs">
               <span className="inline-flex items-center gap-1.5"><UtensilsCrossed aria-hidden="true" />Готовим после заказа</span>
               {delivery.pickupEnabled && <span className="inline-flex items-center gap-1.5"><MapPin aria-hidden="true" />Самовывоз</span>}
-              {deliveryAvailable && <span className="inline-flex items-center gap-1.5"><Truck aria-hidden="true" />Доставка от {formatRubles(delivery.deliveryFee)}</span>}
+              {deliveryAvailable && <span className="inline-flex items-center gap-1.5"><Truck aria-hidden="true" />Бесплатная доставка в радиусе {Number(delivery.radiusKm)} км</span>}
             </div>
           </div>
         </div>
       </div>
     </section>
   )
-}
-
-function formatRubles(value: string) {
-  const amount = Number(value)
-  return Number.isFinite(amount)
-    ? new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 0 }).format(amount)
-    : `${value} ₽`
 }

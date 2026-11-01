@@ -18,9 +18,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
         <Link href="/" className="group flex min-w-0 items-center gap-2.5" aria-label={`${settings.name} — на главную`}>
           {settings.logoUrl ? (
             <Image src={settings.logoUrl} alt="" width={42} height={42} className="size-10 rounded-full object-cover" />
-          ) : (
-            <span className="font-display flex size-10 shrink-0 items-center justify-center rounded-full border border-store-primary/20 bg-store-secondary text-xl text-secondary-foreground">N</span>
-          )}
+          ) : null}
           <span className="flex min-w-0 flex-col leading-none">
             <span className="font-display truncate text-[23px] font-semibold tracking-[0.13em]">{settings.name}</span>
             {settings.brandSubtitle && <span className="mt-1.5 truncate text-[8px] font-medium tracking-[0.16em] text-muted-foreground sm:text-[9px] sm:tracking-[0.24em]">{settings.brandSubtitle}</span>}

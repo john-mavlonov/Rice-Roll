@@ -7,13 +7,13 @@ import { StoreFooter } from "@/components/shop/store-footer"
 import { MobileNav } from "@/components/shop/mobile-nav"
 import { Toaster } from "@/components/ui/sonner"
 import { getBrandStyle } from "@/lib/brand-style"
-import { getStoreContext } from "@/lib/storefront"
+import { getFooterInfoPages, getStoreContext } from "@/lib/storefront"
 import { getRestaurantStatus, getTodayHoursLabel } from "@/lib/schedule"
 
 export const dynamic = "force-dynamic"
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const context = await getStoreContext()
+  const [context, footerPages] = await Promise.all([getStoreContext(), getFooterInfoPages()])
   const brandStyle = getBrandStyle(context.settings)
   const status = context.databaseReady
     ? getRestaurantStatus(context.settings, context.workingHours)
@@ -45,7 +45,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
         <SiteHeader settings={context.settings} />
         <main className="min-h-[65vh] pb-24 md:pb-0">{children}</main>
         <StoreFooter visibility={context.settings.footerVisibility}>
-          <SiteFooter settings={context.settings} />
+          <SiteFooter settings={context.settings} pages={footerPages} />
         </StoreFooter>
         <MobileNav />
       </ShopProviders>

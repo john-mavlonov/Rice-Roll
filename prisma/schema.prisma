@@ -127,6 +127,11 @@ model StoreSettings {
   address          String   @default("")
   instagramUrl     String?
   vkUrl            String?
+  telegramUrl      String?
+  whatsappUrl      String?
+  youtubeUrl       String?
+  email            String   @default("")
+  footerNote       String   @default("")
   logoUrl          String?
   primaryColor     String   @default("#183B32")
   secondaryColor   String   @default("#F3EEE5")
@@ -147,10 +152,25 @@ model DeliverySettings {
   longitude         Float?
   radiusKm          Decimal  @default(5.00)
   deliveryFee       Decimal  @default(250.00)
+  extraKmFee        Decimal  @default(50.00)
   minimumOrder      Decimal  @default(1000.00)
   deliveryEnabled   Boolean  @default(true)
   pickupEnabled     Boolean  @default(true)
   updatedAt         DateTime @updatedAt
+}
+
+model InfoPage {
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  title         String
+  content       String   @default("")
+  isPublished   Boolean  @default(true)
+  showInFooter  Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([isPublished, showInFooter, sortOrder])
 }
 
 model WorkingHours {
