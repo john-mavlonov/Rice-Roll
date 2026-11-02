@@ -9,8 +9,10 @@ import Image from "next/image"
 import { ThemeToggle } from "@/components/shop/theme-toggle"
 // Хук с текущим путём страницы
 import { usePathname } from "next/navigation"
+// Обработчик отправки формы для сохранения позиции прокрутки
+import { useEffect } from "react"
 // Иконки пунктов меню
-import { ArrowUpRight, ClipboardList, FileText, LayoutDashboard, LogOut, Package, PanelsTopLeft, ScrollText, Settings2, Tags, UserRound } from "lucide-react"
+import { ArrowUpRight, BarChart3, ClipboardList, FileText, LayoutDashboard, LogOut, Package, PanelsTopLeft, ScrollText, Settings2, Tags, UserRound } from "lucide-react"
 // Кнопка
 import { Button } from "@/components/ui/button"
 // Серверное действие выхода из админки
@@ -20,6 +22,7 @@ import { logoutAction } from "@/app/admin/actions"
 const links = [
   { href: "/admin", label: "Обзор", icon: LayoutDashboard },
   { href: "/admin/orders", label: "Заказы", icon: ClipboardList },
+  { href: "/admin/analytics", label: "Статистика", icon: BarChart3 },
   { href: "/admin/pages", label: "Страницы", icon: FileText },
   { href: "/admin/logs", label: "Журнал", icon: ScrollText },
   { href: "/admin/products", label: "Товары", icon: Package },
@@ -33,6 +36,18 @@ const links = [
 export function AdminShell({ children, storeName, logoUrl, adminName }: { children: React.ReactNode; storeName: string; logoUrl: string | null; adminName: string }) {
   // Текущий путь нужен, чтобы подсветить активный пункт
   const pathname = usePathname()
+
+  useEffect(() => {
+    const rememberScroll = (event: Event) => {
+      const form = event.target
+      if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== "post") return
+      sessionStorage.setItem("nami-admin-pending-scroll", JSON.stringify({ pathname: window.location.pathname, scrollY: window.scrollY, savedAt: Date.now() }))
+    }
+
+    document.addEventListener("submit", rememberScroll, true)
+    return () => document.removeEventListener("submit", rememberScroll, true)
+  }, [])
+
   return (
     <div className="min-h-dvh bg-background text-foreground">
       {/* Боковая панель: видна только на широких экранах (lg и выше) */}

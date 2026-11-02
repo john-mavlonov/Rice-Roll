@@ -8,7 +8,7 @@ import { compare, hash } from "bcryptjs"
 // Сброс кэша страниц после изменений
 import { revalidatePath, updateTag } from "next/cache"
 // Перенаправление пользователя
-import { redirect } from "next/navigation"
+import { redirect as nextRedirect } from "next/navigation"
 // Библиотека проверки данных
 import { z } from "zod"
 // Клиент базы данных
@@ -33,6 +33,86 @@ import { consumeRateLimit } from "@/lib/rate-limit"
 import { TELEGRAM_TEMPLATE_MAX_LENGTH } from "@/lib/telegram-template"
 // Список страниц футера
 import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
+// Замена прежнего бренда в уже сохранённых текстах
+import { replaceBrandName } from "@/lib/brand"
+// Разрешённые иконки плавающей кнопки
+import { isContactWidgetIcon } from "@/lib/contact-widget"
+
+// Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
+function redirect(destination: string): never {
+  if (destination.startsWith("/admin/") && destination.includes("?")) {
+    const separator = destination.includes("?") ? "&" : "?"
+    nextRedirect(`${destination}${separator}_notice=${Date.now().toString(36)}`)
+  }
+  nextRedirect(destination)
+}
+
+// Обновляет только сохранённые тексты, чтобы новое название бренда появилось в меню и контенте.
+async function replaceStoredBrandCopy(tx: Prisma.TransactionClient, previousName: string, nextName: string) {
+  const [products, categories, banners, infoPages, homeSections, productImages, payment, integrations] = await Promise.all([
+    tx.product.findMany({ select: { id: true, name: true, shortDescription: true, description: true, ingredients: true } }),
+    tx.category.findMany({ select: { id: true, name: true, description: true } }),
+    tx.banner.findMany({ select: { id: true, title: true, description: true, imageAlt: true } }),
+    tx.infoPage.findMany({ select: { id: true, title: true, content: true } }),
+    tx.homeSection.findMany({ select: { id: true, label: true } }),
+    tx.productImage.findMany({ select: { id: true, alt: true } }),
+    tx.paymentSettings.findUnique({ where: { id: "default" }, select: { id: true, instructions: true } }),
+    tx.integrationSettings.findUnique({ where: { id: "default" }, select: { id: true, telegramOrderTemplate: true } }),
+  ])
+  const updates: Promise<unknown>[] = []
+
+  for (const product of products) {
+    const data = {
+      name: replaceBrandName(product.name, previousName, nextName),
+      shortDescription: product.shortDescription === null ? null : replaceBrandName(product.shortDescription, previousName, nextName),
+      description: replaceBrandName(product.description, previousName, nextName),
+      ingredients: product.ingredients === null ? null : replaceBrandName(product.ingredients, previousName, nextName),
+    }
+    if (data.name !== product.name || data.shortDescription !== product.shortDescription || data.description !== product.description || data.ingredients !== product.ingredients) {
+      updates.push(tx.product.update({ where: { id: product.id }, data }))
+    }
+  }
+  for (const category of categories) {
+    const data = {
+      name: replaceBrandName(category.name, previousName, nextName),
+      description: category.description === null ? null : replaceBrandName(category.description, previousName, nextName),
+    }
+    if (data.name !== category.name || data.description !== category.description) updates.push(tx.category.update({ where: { id: category.id }, data }))
+  }
+  for (const banner of banners) {
+    const data = {
+      title: replaceBrandName(banner.title, previousName, nextName),
+      description: replaceBrandName(banner.description, previousName, nextName),
+      imageAlt: replaceBrandName(banner.imageAlt, previousName, nextName),
+    }
+    if (data.title !== banner.title || data.description !== banner.description || data.imageAlt !== banner.imageAlt) updates.push(tx.banner.update({ where: { id: banner.id }, data }))
+  }
+  for (const page of infoPages) {
+    const data = {
+      title: replaceBrandName(page.title, previousName, nextName),
+      content: replaceBrandName(page.content, previousName, nextName),
+    }
+    if (data.title !== page.title || data.content !== page.content) updates.push(tx.infoPage.update({ where: { id: page.id }, data }))
+  }
+  for (const section of homeSections) {
+    const label = replaceBrandName(section.label, previousName, nextName)
+    if (label !== section.label) updates.push(tx.homeSection.update({ where: { id: section.id }, data: { label } }))
+  }
+  for (const image of productImages) {
+    const alt = replaceBrandName(image.alt, previousName, nextName)
+    if (alt !== image.alt) updates.push(tx.productImage.update({ where: { id: image.id }, data: { alt } }))
+  }
+  if (payment) {
+    const instructions = replaceBrandName(payment.instructions, previousName, nextName)
+    if (instructions !== payment.instructions) updates.push(tx.paymentSettings.update({ where: { id: payment.id }, data: { instructions } }))
+  }
+  if (integrations) {
+    const telegramOrderTemplate = replaceBrandName(integrations.telegramOrderTemplate, previousName, nextName)
+    if (telegramOrderTemplate !== integrations.telegramOrderTemplate) updates.push(tx.integrationSettings.update({ where: { id: integrations.id }, data: { telegramOrderTemplate } }))
+  }
+
+  await Promise.all(updates)
+}
 
 // Схема списка фотографий товара: от 1 до 8 штук
 const imageListSchema = z.array(z.object({
@@ -347,6 +427,9 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const timeZone = field(formData, "timeZone")
   const statusBannerMode = field(formData, "statusBannerMode")
   const statusBannerText = field(formData, "statusBannerText")
+  const contactWidgetEnabled = formData.get("contactWidgetEnabled") === "on"
+  const contactWidgetUrl = field(formData, "contactWidgetUrl")
+  const contactWidgetIcon = field(formData, "contactWidgetIcon")
   // Проверка длины текстовых полей
   const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
   // Ссылки на соцсети должны быть https или пустыми
@@ -355,20 +438,56 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const validContacts = email.length <= 254 && (!email || z.string().email().safeParse(email).success) && footerNote.length <= 240
   // Проверка режима плашки статуса
   const validStatusBanner = ["ALWAYS", "OPEN", "CLOSED", "HIDDEN"].includes(statusBannerMode) && statusBannerText.length <= 180
+  // Ссылка кнопки связи должна вести на сайт по HTTP(S); для включённой кнопки она обязательна
+  const validContactWidgetUrl = contactWidgetUrl.length <= 2048 && (!contactWidgetUrl || (() => { try { const url = new URL(contactWidgetUrl); return url.protocol === "https:" || url.protocol === "http:" } catch { return false } })()) && (!contactWidgetEnabled || Boolean(contactWidgetUrl))
+  const validContactWidgetIcon = isContactWidgetIcon(contactWidgetIcon)
   // Проверка часового пояса
   let validTimeZone = false
   // Если браузерный API принимает пояс — он существует
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
   // Если хоть одна проверка не пройдена (включая цвета и логотип) — ошибка
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
-  // Контакты и соцсети: пустые значения сохраняем как null
-  const contactFields = { instagramUrl: instagramUrl || null, vkUrl: vkUrl || null, telegramUrl: telegramUrl || null, whatsappUrl: whatsappUrl || null, youtubeUrl: youtubeUrl || null, email, footerNote }
-  // Создаём или обновляем единственную запись настроек
-  await prisma.storeSettings.upsert({
-    where: { id: "default" },
-    create: { id: "default", name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, ...contactFields, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
-    update: { name, brandSubtitle, tagline, aboutTitle, aboutText, phone, address, ...contactFields, logoUrl: logoUrl || null, primaryColor, secondaryColor, accentColor, acceptingOrders: formData.get("acceptingOrders") === "on", timeZone, statusBannerMode, statusBannerText },
+  // Читаем прежнее название, чтобы синхронно заменить его в сохранённом контенте
+  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true } })
+  const previousName = currentSettings?.name || "NAMI"
+  const updateBrandCopy = (value: string) => replaceBrandName(value, previousName, name)
+  // Контакты и брендинг; пустые соцсети сохраняем как null
+  const storeSettingsData = {
+    name,
+    brandSubtitle: updateBrandCopy(brandSubtitle),
+    tagline: updateBrandCopy(tagline),
+    aboutTitle: updateBrandCopy(aboutTitle),
+    aboutText: updateBrandCopy(aboutText),
+    phone,
+    address,
+    instagramUrl: instagramUrl || null,
+    vkUrl: vkUrl || null,
+    telegramUrl: telegramUrl || null,
+    whatsappUrl: whatsappUrl || null,
+    youtubeUrl: youtubeUrl || null,
+    email,
+    footerNote: updateBrandCopy(footerNote),
+    logoUrl: logoUrl || null,
+    primaryColor,
+    secondaryColor,
+    accentColor,
+    acceptingOrders: formData.get("acceptingOrders") === "on",
+    timeZone,
+    statusBannerMode,
+    statusBannerText: updateBrandCopy(statusBannerText),
+    contactWidgetEnabled,
+    contactWidgetUrl,
+    contactWidgetIcon,
+  }
+  // Сохраняем настройки и связанные тексты атомарно
+  await prisma.$transaction(async (tx) => {
+    await tx.storeSettings.upsert({
+      where: { id: "default" },
+      create: { id: "default", ...storeSettingsData },
+      update: storeSettingsData,
+    })
+    if (previousName !== name) await replaceStoredBrandCopy(tx, previousName, name)
   })
   // Записываем событие
   await logAppEvent({ level: "INFO", category: "admin", event: "store.brand_updated", message: "Store brand and public settings were updated.", route: "admin.settings" })

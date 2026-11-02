@@ -1,5 +1,7 @@
 // Криптографически стойкие случайные байты для номера заказа
 import { randomBytes } from "node:crypto"
+// Префикс нового заказа из текущего названия магазина
+import { getOrderNumberPrefix } from "@/lib/brand"
 // Хелпер для JSON-ответов
 import { NextResponse } from "next/server"
 // Prisma (для Decimal и ошибок) и тип Prisma под псевдонимом
@@ -35,12 +37,10 @@ const orderWithItems = { items: { orderBy: { productName: "asc" as const } } }
 // Тип сохранённого заказа с позициями
 type SavedOrder = PrismaTypes.OrderGetPayload<{ include: typeof orderWithItems }>
 
-// Генерирует номер заказа вида NAMI-ГГММДД-XXXXXXXXXX
-function newOrderNumber() {
-  // Дата в формате ГГММДД
+// Генерирует читаемый номер заказа с префиксом текущей компании
+function newOrderNumber(storeName: string) {
   const date = new Date().toISOString().slice(2, 10).replaceAll("-", "")
-  // Дата плюс 10 случайных шестнадцатеричных символов
-  return `NAMI-${date}-${randomBytes(5).toString("hex").toUpperCase()}`
+  return `${getOrderNumberPrefix(storeName)}-${date}-${randomBytes(5).toString("hex").toUpperCase()}`
 }
 
 // Единый формат ответа с ошибкой
@@ -218,7 +218,7 @@ export async function POST(request: Request) {
     // Данные для создания заказа
     const orderData = {
       // Уникальный номер заказа
-      orderNumber: newOrderNumber(),
+      orderNumber: newOrderNumber(settings.name),
       // Ключ идемпотентности от клиента
       idempotencyKey: input.idempotencyKey,
       // Доставка или самовывоз

@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 // Серверное действие: сохранение email и пароля
 import { updateAdminAccountAction } from "@/app/admin/actions"
+// Всплывающие сообщения после ошибок
+import { AdminFeedback } from "@/components/admin/admin-feedback"
 // Проверка, что вошёл администратор
 import { requireAdmin } from "@/lib/admin-auth"
 // Клиент базы данных
@@ -15,7 +17,7 @@ import { prisma } from "@/lib/db"
 
 // Заголовок вкладки; страница закрыта от поисковиков
 export const metadata = {
-  title: "Учётная запись · NAMI",
+  title: "Учётная запись",
   robots: { index: false, follow: false },
 }
 
@@ -56,6 +58,7 @@ export default async function AdminAccountPage({ searchParams }: { searchParams:
         <h1 className="font-display mt-2 text-4xl tracking-tight">Учётная запись</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">Изменение адреса входа и пароля администратора.</p>
       </header>
+      <AdminFeedback searchParams={params} />
 
       {/* Карточка с формой */}
       <section className="max-w-3xl rounded-3xl border border-border/70 bg-card p-5 sm:p-7">

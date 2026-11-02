@@ -12,15 +12,18 @@ import { DatabaseNotice } from "@/components/shop/database-notice"
 import { Input } from "@/components/ui/input"
 // Кнопка
 import { Button } from "@/components/ui/button"
-// Загрузка каталога с фильтрами
-import { getCatalog } from "@/lib/storefront"
+// Загрузка каталога и настроек
+import { getCatalog, getStoreContext } from "@/lib/storefront"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
 // Заголовок и описание для браузера и поисковиков
-export const metadata: Metadata = {
-  title: "Меню",
-  description: "Фирменные роллы, сеты и нигири NAMI. Выберите блюдо для доставки или самовывоза.",
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await getStoreContext()
+  return {
+    title: "Меню",
+    description: `${settings.name}: фирменные роллы, сеты и нигири для доставки или самовывоза.`,
+  }
 }
 
 // Параметры адреса: поиск, категория, страница, сортировка
@@ -39,7 +42,10 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
   // Выбранная сортировка
   const sort = params.sort ?? ""
   // Загружаем 12 товаров на страницу
-  const catalog = await getCatalog({ categorySlug, query, page, pageSize: 12, sort })
+  const [catalog, context] = await Promise.all([
+    getCatalog({ categorySlug, query, page, pageSize: 12, sort }),
+    getStoreContext(),
+  ])
   // Сколько всего страниц
   const pageCount = Math.max(1, Math.ceil(catalog.total / catalog.pageSize))
 
@@ -49,7 +55,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
       {/* Шапка: заголовок и форма поиска */}
       <header className="flex flex-col gap-6 border-b border-border/70 pb-7 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-foreground">МЕНЮ NAMI</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-foreground">МЕНЮ {context.settings.name}</p>
           <h1 className="font-display mt-2 text-4xl leading-tight font-medium tracking-[-0.04em] sm:text-5xl">Выбирайте по настроению</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Фирменные роллы, сеты и суши — каждый заказ собираем перед отправкой.</p>
         </div>

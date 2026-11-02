@@ -48,6 +48,12 @@ export const DEFAULT_STORE_SETTINGS = {
   statusBannerText: "",
   // Настройки видимости футера (JSON)
   footerVisibility: "{}",
+  // Плавающая ссылка на внешний чат выключена до настройки
+  contactWidgetEnabled: false,
+  // Адрес внешнего чата
+  contactWidgetUrl: "",
+  // Иконка кнопки связи
+  contactWidgetIcon: "message-circle",
 }
 
 // Настройки доставки по умолчанию
@@ -105,7 +111,7 @@ export const DEFAULT_BANNER = {
   // Картинка баннера
   imageUrl: "/images/nami-editorial-hero.png",
   // Описание картинки для скринридеров
-  imageAlt: "Роллы и нигири NAMI на тёмном камне, готовые к подаче",
+  imageAlt: "Роллы и нигири на тёмном камне, готовые к подаче",
   // Показывать ли баннер
   isActive: true,
   // Порядок сортировки
@@ -123,7 +129,7 @@ export const DEFAULT_HOME_SECTIONS = [
   // Акции
   { key: "promotions", label: "Специальные предложения", isActive: true, sortOrder: 3 },
   // О компании
-  { key: "about", label: "О NAMI", isActive: true, sortOrder: 4 },
+  { key: "about", label: "О компании", isActive: true, sortOrder: 4 },
 ]
 
 // Адрес сайта без завершающего слэша (берётся из NEXT_PUBLIC_SITE_URL)

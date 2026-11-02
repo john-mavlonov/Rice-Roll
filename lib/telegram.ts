@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client"
 import { formatPrice } from "@/lib/format"
 // Получение настроек интеграций (токен бота, чат, шаблон)
 import { getIntegrationConfig } from "@/lib/integrations"
+import { getStoreContext } from "@/lib/storefront"
 // Шаблон сообщения и функция подстановки значений
 import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
@@ -147,12 +148,14 @@ export async function sendTelegramTestMessage() {
   const config = await telegramConfig()
   // Без настроек отправить нельзя
   if (!config) throw new Error("Telegram notification is not configured")
+  // Название магазина для тестового текста
+  const { settings } = await getStoreContext()
   // Отправляем короткое тестовое сообщение
   await telegramRequest<TelegramApiResponse>(config, "sendMessage", {
     // Куда отправлять
     chat_id: config.chatId,
     // Текст проверки
-    text: "Проверка связи NAMI: уведомления о заказах подключены.",
+    text: `Проверка связи ${settings.name}: уведомления о заказах подключены.`,
     // Отключаем превью ссылок
     disable_web_page_preview: true,
   })

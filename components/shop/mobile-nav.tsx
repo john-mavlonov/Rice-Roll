@@ -24,7 +24,7 @@ const navItems = [
 ]
 
 // Нижняя навигация для телефонов (скрыта на md и выше)
-export function MobileNav() {
+export function MobileNav({ storeName }: { storeName: string }) {
   const pathname = usePathname()
   // Открыта ли панель «Ещё»
   const [moreOpen, setMoreOpen] = useState(false)
@@ -70,7 +70,7 @@ export function MobileNav() {
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side="bottom" className="rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]">
           <SheetHeader>
-            <SheetTitle className="font-display text-2xl">Ещё от NAMI</SheetTitle>
+            <SheetTitle className="font-display text-2xl">Ещё от {storeName}</SheetTitle>
             <SheetDescription>Всё важное — рядом.</SheetDescription>
           </SheetHeader>
           <div className="grid gap-2 px-4 pb-2">

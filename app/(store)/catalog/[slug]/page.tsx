@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: RouteParams }): Pro
     // Название категории или запасной текст
     title: result.category?.name ?? "Раздел меню",
     // Описание категории или запасной текст
-    description: result.category?.description ?? "Блюда из меню NAMI.",
+    description: result.category?.description ?? "Блюда из меню.",
   }
 }
 

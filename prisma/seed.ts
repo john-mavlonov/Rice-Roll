@@ -144,7 +144,7 @@ async function main() {
     { key: "popular", label: "Часто выбирают", sortOrder: 1 },
     { key: "new", label: "Новинки", sortOrder: 2 },
     { key: "promotions", label: "Специальные предложения", sortOrder: 3 },
-    { key: "about", label: "О NAMI", sortOrder: 4 },
+    { key: "about", label: "О компании", sortOrder: 4 }
   ]
   // Создаём отсутствующие секции
   for (const section of homeSections) {
@@ -168,14 +168,14 @@ async function main() {
         // Картинка баннера
         imageUrl: "/images/nami-editorial-hero.png",
         // Описание картинки
-        imageAlt: "Роллы и нигири NAMI на тёмном камне, готовые к подаче",
+        imageAlt: "Роллы и нигири на тёмном камне, готовые к подаче",
         sortOrder: 0,
       },
     })
   }
 
   // Сообщение об успехе
-  console.info("Seeded the initial NAMI menu and store settings.")
+  console.info("Seeded the initial menu and store settings.")
 }
 
 // Запускаем наполнение

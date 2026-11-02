@@ -22,9 +22,12 @@ import { DEFAULT_BANNER } from "@/lib/site-config"
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
 // Заголовок и описание для браузера и поисковиков
-export const metadata: Metadata = {
-  title: "Роллы и сеты NAMI",
-  description: "Выберите любимые роллы или откройте новый вкус. Собираем вручную после вашего заказа.",
+export async function generateMetadata(): Promise<Metadata> {
+  const { settings } = await getStoreContext()
+  return {
+    title: "Роллы и сеты",
+    description: `${settings.name}: ${settings.tagline || "роллы и сеты, собранные после заказа"}`,
+  }
 }
 
 // Главная страница магазина
@@ -133,7 +136,7 @@ export default async function HomePage() {
       {/* Главный баннер */}
       <StoreHero banner={banner} settings={context.settings} delivery={context.delivery} status={status} geocoderConfigured={context.geocoderConfigured} />
       {/* Полоса преимуществ */}
-      {context.databaseReady && <StoreBenefits delivery={context.delivery} geocoderConfigured={context.geocoderConfigured} />}
+      {context.databaseReady && <StoreBenefits storeName={context.settings.name} delivery={context.delivery} geocoderConfigured={context.geocoderConfigured} />}
       {/* Подсказка, если база не настроена */}
       {!context.databaseReady && <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-10"><DatabaseNotice /></div>}
       {/* Секции главной: только активные, в порядке из админки */}
@@ -143,7 +146,7 @@ export default async function HomePage() {
 }
 
 // Полоса из трёх преимуществ под баннером
-function StoreBenefits({ delivery, geocoderConfigured }: { delivery: PublicDeliverySettings; geocoderConfigured: boolean }) {
+function StoreBenefits({ storeName, delivery, geocoderConfigured }: { storeName: string; delivery: PublicDeliverySettings; geocoderConfigured: boolean }) {
   // Доставка доступна, только если включена и подключён геокодер
   const deliveryAvailable = delivery.deliveryEnabled && geocoderConfigured
   // Заголовок третьего преимущества зависит от доступных способов получения
@@ -163,7 +166,7 @@ function StoreBenefits({ delivery, geocoderConfigured }: { delivery: PublicDeliv
   ]
 
   return (
-    <section aria-label="Преимущества NAMI" className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10">
+    <section aria-label={`Преимущества ${storeName}`} className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10">
       {/* Три колонки с разделителями */}
       <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
         {benefits.map(({ icon: Icon, title, description }) => (

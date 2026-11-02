@@ -253,7 +253,13 @@ model StoreSettings {
   // Текст плашки статуса
   statusBannerText String   @default("")
   // Какие блоки показывать в футере (JSON-строка)
-  footerVisibility String   @default("{}")
+  footerVisibility       String   @default("{}")
+  // Показывать ли плавающую ссылку на внешний чат
+  contactWidgetEnabled   Boolean  @default(false)
+  // Внешняя ссылка кнопки связи
+  contactWidgetUrl       String   @default("")
+  // Ключ выбранной иконки кнопки связи
+  contactWidgetIcon      String   @default("message-circle")
   // Дата создания
   createdAt        DateTime @default(now())
   // Дата последнего изменения

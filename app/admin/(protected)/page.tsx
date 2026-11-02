@@ -52,7 +52,7 @@ export default async function AdminDashboardPage() {
     <div>
       {/* Шапка страницы: заголовок и кнопка перехода к заказам */}
       <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ПАНЕЛЬ NAMI</p><h1 className="font-display mt-2 text-4xl tracking-[-0.04em] sm:text-5xl">Добрый день</h1><p className="mt-2 text-sm text-muted-foreground">Коротко о том, что происходит в магазине.</p></div>
+        <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ПАНЕЛЬ {settings.name}</p><h1 className="font-display mt-2 text-4xl tracking-[-0.04em] sm:text-5xl">Добрый день</h1><p className="mt-2 text-sm text-muted-foreground">Коротко о том, что происходит в магазине.</p></div>
         <Button nativeButton={false} render={<Link href="/admin/orders" />} className="w-fit rounded-full">Открыть заказы<ArrowRight data-icon="inline-end" aria-hidden="true" /></Button>
       </header>
 

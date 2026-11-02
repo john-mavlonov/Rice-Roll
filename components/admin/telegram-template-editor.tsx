@@ -21,10 +21,11 @@ import {
   renderTelegramOrderTemplate,
   type TelegramOrderTemplateValues,
 } from "@/lib/telegram-template"
+import { getOrderNumberPrefix } from "@/lib/brand"
 
 // Примерные данные заказа для предпросмотра сообщения
 const previewValues: TelegramOrderTemplateValues = {
-  order_number: "NAMI-2084",
+  order_number: "STORE-261102-AB12CD34EF",
   customer_name: "Анастасия",
   phone: "+7 900 123-45-67",
   products: "• Филадельфия классическая × 2 — 1 280 ₽\n• Мисо-суп × 1 — 290 ₽",
@@ -40,7 +41,7 @@ const previewValues: TelegramOrderTemplateValues = {
 }
 
 // Редактор шаблона уведомления о заказе с подсказками и предпросмотром
-export function TelegramTemplateEditor({ initialTemplate }: { initialTemplate: string }) {
+export function TelegramTemplateEditor({ initialTemplate, storeName }: { initialTemplate: string; storeName: string }) {
   // Текст шаблона; если сохранённого нет — берём стандартный
   const [template, setTemplate] = useState(initialTemplate || DEFAULT_TELEGRAM_ORDER_TEMPLATE)
   // Показан ли предпросмотр
@@ -48,7 +49,7 @@ export function TelegramTemplateEditor({ initialTemplate }: { initialTemplate: s
   // Какая переменная только что скопирована
   const [copiedVariable, setCopiedVariable] = useState("")
   // Предпросмотр пересчитывается только при изменении шаблона
-  const preview = useMemo(() => renderTelegramOrderTemplate(template, previewValues), [template])
+  const preview = useMemo(() => renderTelegramOrderTemplate(template, { ...previewValues, order_number: `${getOrderNumberPrefix(storeName)}-261102-AB12CD34EF` }), [template, storeName])
 
   // Копирует переменную вида {order_number} в буфер обмена
   async function copyVariable(variable: string) {

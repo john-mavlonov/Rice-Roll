@@ -12,6 +12,8 @@ import { SiteFooter } from "@/components/shop/site-footer"
 import { StoreFooter } from "@/components/shop/store-footer"
 // Нижняя навигация для телефонов
 import { MobileNav } from "@/components/shop/mobile-nav"
+// Настраиваемая кнопка перехода во внешний чат
+import { ContactWidget } from "@/components/shop/contact-widget"
 // Всплывающие уведомления
 import { Toaster } from "@/components/ui/sonner"
 // Цвета бренда в виде CSS-переменных
@@ -74,7 +76,9 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           <SiteFooter settings={context.settings} pages={footerPages} />
         </StoreFooter>
         {/* Нижняя навигация для телефонов */}
-        <MobileNav />
+        <MobileNav storeName={context.settings.name} />
+        {/* Настраиваемая ссылка на внешний чат */}
+        <ContactWidget enabled={context.settings.contactWidgetEnabled} url={context.settings.contactWidgetUrl} icon={context.settings.contactWidgetIcon} storeName={context.settings.name} />
       </ShopProviders>
       {/* Всплывающие уведомления в цветах бренда */}
       <Toaster position="top-right" richColors style={brandStyle} />

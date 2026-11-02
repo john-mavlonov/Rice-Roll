@@ -1,4 +1,8 @@
-// Тексты сообщений по кодам из адреса страницы (?error=... или ?saved=1)
+"use client"
+
+import { useEffect } from "react"
+import { toast } from "sonner"
+
 const messages: Record<string, string> = {
   saved: "Изменения сохранены.",
   deleted: "Запись удалена.",
@@ -11,23 +15,61 @@ const messages: Record<string, string> = {
   "category-not-empty": "Сначала перенесите товары из этой категории.",
   delivery: "Проверьте адрес, координаты и параметры доставки.",
   payment: "Проверьте реквизиты и QR-изображение.",
-  hours: "Проверьте интервалы: например, 11:00–15:00, 17:00–23:00. Для закрытого дня включите «Выходной».",
+  hours: "Проверьте интервалы работы и отметьте выходные дни.",
   banner: "Проверьте текст, внутреннюю ссылку и изображение баннера.",
   sections: "Не удалось сохранить порядок блоков.",
   telegram: "Не удалось отправить сообщение в Telegram. Проверьте настройки бота.",
   integration: "Проверьте формат Telegram-токена, chat ID и ключа Яндекса.",
   "telegram-template": "Шаблон Telegram должен содержать текст и быть не длиннее 3500 символов.",
   "auth-secret": "Для шифрования ключей требуется AUTH_SECRET длиной не менее 32 символов.",
+  "invalid-id": "Запись не найдена. Обновите страницу и попробуйте снова.",
+  "invalid-status": "Недопустимый статус товара.",
+  "not-found": "Заказ не найден.",
+  "invalid-email": "Введите корректный адрес email.",
+  "password-mismatch": "Новые пароли не совпадают.",
+  "weak-password": "Пароль должен содержать не менее 12 символов и не более 72 байт.",
+  "current-password": "Текущий пароль указан неверно.",
+  "email-in-use": "Этот адрес уже используется другой учётной записью.",
+  "no-changes": "Укажите новый email или заполните оба поля нового пароля.",
+  "rate-limit": "Слишком много попыток. Повторите позже.",
 }
 
-// Плашка с результатом последнего действия: успех или ошибка
-export function AdminFeedback({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
-  // Берём первый код ошибки, если параметр передан несколько раз
-  const error = Array.isArray(searchParams.error) ? searchParams.error[0] : searchParams.error
-  // Успех: что-то сохранено или удалено
-  const success = searchParams.saved || searchParams.deleted
-  // Нечего показывать — не рисуем ничего
-  if (!error && !success) return null
-  // role="alert" для ошибок (зачитывается сразу), role="status" для успеха (спокойное уведомление)
-  return <p role={error ? "alert" : "status"} className={`mb-6 rounded-2xl border px-4 py-3 text-sm ${error ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-primary/20 bg-primary/5 text-foreground"}`}>{error ? messages[error] ?? "Не удалось выполнить действие." : messages.saved ?? "Изменения сохранены."}</p>
+type FeedbackParams = Record<string, string | string[] | undefined>
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+export function AdminFeedback({ searchParams }: { searchParams: FeedbackParams }) {
+  const error = first(searchParams.error)
+  const saved = first(searchParams.saved)
+  const deleted = first(searchParams.deleted)
+  const notice = first(searchParams._notice)
+
+  useEffect(() => {
+    if (!error && !saved && !deleted) return
+
+    const feedbackCode = error || (deleted ? "deleted" : "saved")
+    const feedbackKey = `nami-admin-feedback:${window.location.pathname}:${notice || feedbackCode}`
+    if (!sessionStorage.getItem(feedbackKey)) {
+      if (error) toast.error(messages[error] ?? "Не удалось выполнить действие.")
+      else toast.success(deleted ? messages.deleted : messages.saved)
+      sessionStorage.setItem(feedbackKey, "1")
+    }
+
+    const pendingScroll = sessionStorage.getItem("nami-admin-pending-scroll")
+    if (pendingScroll) {
+      sessionStorage.removeItem("nami-admin-pending-scroll")
+      try {
+        const savedPosition = JSON.parse(pendingScroll) as { pathname?: string; scrollY?: number; savedAt?: number }
+        if (savedPosition.pathname === window.location.pathname && Date.now() - (savedPosition.savedAt ?? 0) < 120_000) {
+          window.requestAnimationFrame(() => window.scrollTo(0, Math.max(0, savedPosition.scrollY ?? 0)))
+        }
+      } catch {
+        // Повреждённое временное состояние можно безопасно забыть.
+      }
+    }
+  }, [error, saved, deleted, notice])
+
+  return null
 }

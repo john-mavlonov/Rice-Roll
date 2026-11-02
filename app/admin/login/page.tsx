@@ -19,7 +19,7 @@ import { isDatabaseConfigured, isDatabaseReachable } from "@/lib/db"
 
 // Метаданные страницы: заголовок и запрет индексации поисковиками
 export const metadata = {
-  title: "Вход администратора · NAMI",
+  title: "Вход администратора",
   robots: { index: false, follow: false },
 }
 // Страница всегда строится заново
