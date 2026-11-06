@@ -34,8 +34,11 @@ export async function GET(request: Request) {
     // Отвечаем 429
     return NextResponse.json({ configured: false, error: "Слишком много проверок адреса. Повторите позже." }, { status: 429, headers: noStore })
   }
-  // Адрес из параметра запроса
-  const address = new URL(request.url).searchParams.get("address")?.trim() ?? ""
+  // Адрес и сумма корзины нужны для предварительного расчёта
+  const url = new URL(request.url)
+  const address = url.searchParams.get("address")?.trim() ?? ""
+  const requestedSubtotalCents = Number(url.searchParams.get("subtotalCents") ?? 0)
+  const subtotalCents = Number.isSafeInteger(requestedSubtotalCents) && requestedSubtotalCents >= 0 ? Math.min(requestedSubtotalCents, 1_000_000_000) : 0
   // Адрес должен быть от 6 до 400 символов
   if (address.length < 6 || address.length > 400) return NextResponse.json({ configured: false, error: "Укажите адрес доставки." }, { status: 400, headers: noStore })
 
@@ -76,10 +79,10 @@ export async function GET(request: Request) {
     }
     // Расстояние от ресторана до клиента
     const distanceKm = distanceInKm({ latitude: context.delivery.latitude!, longitude: context.delivery.longitude! }, destination)
-    // Радиус зоны доставки
+    // Радиус базовой зоны
     const radiusKm = Number(context.delivery.radiusKm)
-    // Расчёт стоимости доставки
-    const quote = quoteDelivery({ distanceKm, radiusKm, extraKmFee: context.delivery.extraKmFee })
+    // Стоимость предварительно рассчитывается по сумме корзины; итог сервер подтвердит при создании заказа
+    const quote = quoteDelivery({ distanceKm, radiusKm, extraKmFee: context.delivery.extraKmFee, subtotalCents, minimumOrder: context.delivery.minimumOrder, deliveryPerKmEnabled: context.delivery.deliveryPerKmEnabled, freeDeliveryThresholdEnabled: context.delivery.freeDeliveryThresholdEnabled })
     // Записываем успех
     await logAppEvent({ level: "INFO", category: "geo", event: "delivery.estimate.completed", message: "Yandex returned a delivery distance estimate.", route: "/api/delivery/estimate", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone: !quote.inZone, extraKm: quote.extraKm } })
     // Возвращаем расчёт
@@ -94,8 +97,14 @@ export async function GET(request: Request) {
       radiusKm,
       // Вне зоны ли адрес
       outOfZone: !quote.inZone,
-      // Километры сверх радиуса
+      // Километры сверх базового радиуса
       extraKm: quote.extraKm,
+      // Полные километры, по которым начисляется тариф
+      chargedKm: quote.chargedKm,
+      // Признак бесплатной доставки от суммы
+      freeDeliveryByThreshold: quote.freeDeliveryByThreshold,
+      // Сколько осталось добавить до бесплатной доставки
+      remainingToFree: fromCents(quote.remainingToFreeCents),
       // Стоимость доставки в рублях
       deliveryFee: fromCents(quote.feeCents),
     }, { headers: noStore })

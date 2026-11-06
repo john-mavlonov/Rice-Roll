@@ -1,33 +1,47 @@
-// Функция перевода рублей в копейки (деньги хранятся целыми числами)
 import { toCents } from "@/lib/format"
 
-// Результат расчёта доставки
 export type DeliveryQuote = {
-  // Находится ли адрес внутри зоны бесплатной доставки
   inZone: boolean
-  // Сколько полных километров за пределами зоны
   extraKm: number
-  // Стоимость доставки в копейках
+  chargedKm: number
   feeCents: number
+  freeDeliveryByThreshold: boolean
+  remainingToFreeCents: number
 }
 
-/**
- * Inside the delivery radius delivery is free. Outside it, every started
- * kilometre beyond the radius is charged at `extraKmFee`.
- */
-// Считает стоимость доставки: бесплатно внутри радиуса, дальше — за каждый доп. километр
-export function quoteDelivery(input: { distanceKm: number; radiusKm: number | string; extraKmFee: number | string }): DeliveryQuote {
-  // Радиус бесплатной зоны (может прийти строкой из базы)
+export function quoteDelivery(input: {
+  distanceKm: number
+  radiusKm: number | string
+  extraKmFee: number | string
+  subtotalCents: number
+  minimumOrder: number | string
+  deliveryPerKmEnabled: boolean
+  freeDeliveryThresholdEnabled: boolean
+}): DeliveryQuote {
   const radius = Number(input.radiusKm)
-  // Расстояние от ресторана до адреса клиента
   const distance = Number(input.distanceKm)
-  // Если данные некорректны или адрес внутри радиуса — доставка бесплатна
-  if (!Number.isFinite(distance) || !Number.isFinite(radius) || distance <= radius) {
-    // Возвращаем бесплатный результат
-    return { inZone: true, extraKm: 0, feeCents: 0 }
+  const safeDistance = Number.isFinite(distance) && distance > 0 ? distance : 0
+  const inZone = Number.isFinite(radius) && safeDistance <= radius
+  const extraKm = Number.isFinite(radius) && safeDistance > radius
+    ? Math.ceil(Math.round((safeDistance - radius) * 1000) / 1000)
+    : 0
+  const chargedKm = Math.ceil(Math.round(safeDistance * 1000) / 1000)
+  const subtotalCents = Math.max(0, Math.floor(input.subtotalCents))
+  const minimumOrderCents = Math.max(0, toCents(input.minimumOrder))
+  const freeDeliveryByThreshold = input.freeDeliveryThresholdEnabled && subtotalCents >= minimumOrderCents
+  const remainingToFreeCents = input.freeDeliveryThresholdEnabled
+    ? Math.max(0, minimumOrderCents - subtotalCents)
+    : 0
+  const feeCents = input.deliveryPerKmEnabled && !freeDeliveryByThreshold
+    ? chargedKm * Math.max(0, toCents(input.extraKmFee))
+    : 0
+
+  return {
+    inZone,
+    extraKm,
+    chargedKm,
+    feeCents,
+    freeDeliveryByThreshold,
+    remainingToFreeCents,
   }
-  // Округляем вверх каждый начатый километр сверх радиуса (с защитой от ошибок float)
-  const extraKm = Math.ceil(Math.round((distance - radius) * 1000) / 1000)
-  // Возвращаем адрес вне зоны и итоговую плату: километры * цена за километр
-  return { inZone: false, extraKm, feeCents: extraKm * toCents(input.extraKmFee) }
 }

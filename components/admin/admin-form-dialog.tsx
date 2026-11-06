@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Pencil, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,7 +21,12 @@ type AdminFormDialogProps = {
 }
 
 export function AdminFormDialog({ mode, title, description, triggerLabel, children }: AdminFormDialogProps) {
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
   const isCreate = mode === "create"
+
+  useEffect(() => {
+    setPortalContainer(document.getElementById("admin-brand-root"))
+  }, [])
 
   return (
     <Dialog>
@@ -37,15 +42,15 @@ export function AdminFormDialog({ mode, title, description, triggerLabel, childr
         {isCreate ? <Plus data-icon="inline-start" aria-hidden="true" /> : <Pencil data-icon="inline-start" aria-hidden="true" />}
         {triggerLabel}
       </DialogTrigger>
-      <DialogContent className="grid max-h-[92dvh] gap-0 overflow-hidden p-0 sm:max-w-3xl">
-        <DialogHeader className="shrink-0 border-b border-border px-5 py-5 pr-14 sm:px-7">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <DialogContent portalContainer={portalContainer} className="grid max-h-[92dvh] min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden border border-primary/15 bg-card p-0 shadow-2xl sm:max-w-3xl">
+        <DialogHeader className="shrink-0 border-b border-primary/15 bg-secondary/55 px-5 py-5 pr-14 text-secondary-foreground sm:px-7">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary-foreground/75">
             {isCreate ? "НОВАЯ ЗАПИСЬ" : "РЕДАКТИРОВАНИЕ"}
           </p>
           <DialogTitle className="font-serif text-2xl text-balance">{title}</DialogTitle>
-          <DialogDescription className="font-sans leading-relaxed">{description}</DialogDescription>
+          <DialogDescription className="font-sans leading-relaxed text-secondary-foreground/80">{description}</DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">{children}</div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain bg-card px-5 py-5 [scrollbar-color:var(--store-primary)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-primary/40 [&::-webkit-scrollbar-track]:bg-transparent sm:px-7 sm:py-6">{children}</div>
       </DialogContent>
     </Dialog>
   )

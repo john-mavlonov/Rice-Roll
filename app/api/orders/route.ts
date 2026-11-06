@@ -157,12 +157,6 @@ export async function POST(request: Request) {
     let subtotalCents = 0
     // Суммируем цена × количество
     for (const product of products) subtotalCents += toCents(product.price) * (uniqueItems.get(product.id) ?? 0)
-    // Проверяем минимальную сумму заказа для доставки
-    if (input.fulfillment === "DELIVERY" && subtotalCents < toCents(delivery.minimumOrder)) {
-      // Отказываем с указанием минимальной суммы
-      return errorResponse(`Минимальная сумма доставки — ${delivery.minimumOrder.toString()} ₽.`, 400)
-    }
-
     // Расстояние до клиента (если удалось определить)
     let distanceKm: number | null = null
     // Вне зоны доставки ли адрес
@@ -200,7 +194,7 @@ export async function POST(request: Request) {
             // Считаем расстояние от ресторана
             distanceKm = distanceInKm({ latitude: delivery.latitude!, longitude: delivery.longitude! }, destination)
             // Считаем стоимость доставки
-            const quote = quoteDelivery({ distanceKm, radiusKm: delivery.radiusKm.toString(), extraKmFee: delivery.extraKmFee.toString() })
+            const quote = quoteDelivery({ distanceKm, radiusKm: delivery.radiusKm.toString(), extraKmFee: delivery.extraKmFee.toString(), subtotalCents, minimumOrder: delivery.minimumOrder.toString(), deliveryPerKmEnabled: delivery.deliveryPerKmEnabled, freeDeliveryThresholdEnabled: delivery.freeDeliveryThresholdEnabled })
             // Запоминаем, вне ли зоны адрес
             outOfZone = !quote.inZone
             // Стоимость доставки
@@ -208,7 +202,7 @@ export async function POST(request: Request) {
             // Адрес проверен автоматически
             addressVerificationStatus = "VERIFIED"
             // Записываем успех
-            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Delivery address was verified by the geocoder.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone, extraKm: quote.extraKm, deliveryFeeCents: quote.feeCents } })
+            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Delivery address was verified by the geocoder.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone, extraKm: quote.extraKm, chargedKm: quote.chargedKm, freeDeliveryByThreshold: quote.freeDeliveryByThreshold, deliveryFeeCents: quote.feeCents } })
           } else {
             // Координаты не найдены — ручная проверка
             await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder returned no coordinates; delivery order accepted for manual review.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { reason: "address_unresolved" } })

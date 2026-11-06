@@ -599,6 +599,8 @@ export async function updateDeliverySettingsAction(formData: FormData) {
   const radiusRaw = field(formData, "radiusKm")
   const extraKmFeeRaw = field(formData, "extraKmFee")
   const minimumRaw = field(formData, "minimumOrder")
+  const deliveryPerKmEnabled = formData.get("deliveryPerKmEnabled") === "on"
+  const freeDeliveryThresholdEnabled = formData.get("freeDeliveryThresholdEnabled") === "on"
   // Допустимый формат суммы: до 8 цифр и до 2 знаков после запятой
   const decimalPattern = /^\d{1,8}(?:[.,]\d{1,2})?$/
   // Координаты как числа (или null, если не заданы)
@@ -612,8 +614,8 @@ export async function updateDeliverySettingsAction(formData: FormData) {
   // Создаём или обновляем настройки доставки
   await prisma.deliverySettings.upsert({
     where: { id: "default" },
-    create: { id: "default", restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
-    update: { restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw), deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
+    create: { id: "default", restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw), deliveryPerKmEnabled, freeDeliveryThresholdEnabled, deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
+    update: { restaurantAddress, latitude, longitude, radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw), deliveryPerKmEnabled, freeDeliveryThresholdEnabled, deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" },
   })
   // Записываем событие (без самих адресов и координат)
   await logAppEvent({ level: "INFO", category: "admin", event: "delivery.settings_updated", message: "Delivery and pickup settings were updated.", route: "admin.settings", metadata: { hasRestaurantCoordinates: latitude !== null && longitude !== null, deliveryEnabled: formData.get("deliveryEnabled") === "on", pickupEnabled: formData.get("pickupEnabled") === "on" } })

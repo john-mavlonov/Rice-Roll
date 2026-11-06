@@ -48,7 +48,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
 
   return (
     // Корневой блок: применяем цвета бренда и фон
-    <div style={brandStyle} className="min-h-dvh bg-background text-foreground">
+    <div id="store-brand-root" style={brandStyle} className="min-h-dvh bg-background text-foreground">
       <ShopProviders brandStyle={brandStyle}>
         {/* Верхняя плашка со статусом, адресом и часами */}
         {showStatusBanner && (

@@ -58,7 +58,7 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
   }, [])
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="min-h-dvh min-w-0 overflow-x-clip bg-background text-foreground">
       {/* Боковая панель: видна только на широких экранах (lg и выше) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-card lg:flex">
         {/* Логотип, название и переключатель темы */}
@@ -87,7 +87,7 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
       </aside>
 
       {/* Основная область; на широких экранах сдвинута вправо на ширину боковой панели */}
-      <div className="lg:pl-64">
+      <div className="min-w-0 lg:pl-64">
         {/* Верхняя панель для телефонов и планшетов (скрыта на lg и выше) */}
         <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:hidden">
           {/* Название, переключатель темы и кнопка выхода */}
@@ -101,7 +101,7 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
           </nav>
         </header>
         {/* Сюда подставляется содержимое страницы админки */}
-        <main className="mx-auto min-h-dvh w-full max-w-[1600px] px-4 py-7 sm:px-6 sm:py-10 lg:px-10">{children}</main>
+        <main className="mx-auto min-h-dvh w-full min-w-0 max-w-[1600px] overflow-x-clip px-4 py-7 sm:px-6 sm:py-10 lg:px-10">{children}</main>
       </div>
     </div>
   )

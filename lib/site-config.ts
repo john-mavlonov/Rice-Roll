@@ -78,10 +78,14 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   radiusKm: "5.00",
   // Базовая стоимость доставки
   deliveryFee: "250.00",
-  // Цена за каждый километр сверх радиуса
+  // Цена за каждый километр полного расстояния
   extraKmFee: "50.00",
-  // Минимальная сумма заказа
+  // Порог суммы для бесплатной доставки
   minimumOrder: "1000.00",
+  // Включён ли тариф по километражу
+  deliveryPerKmEnabled: true,
+  // Включена ли бесплатная доставка от суммы
+  freeDeliveryThresholdEnabled: true,
   // Включена ли доставка
   deliveryEnabled: true,
   // Включён ли самовывоз

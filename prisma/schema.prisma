@@ -207,119 +207,123 @@ model HomeSection {
 // Основные настройки магазина (всегда одна запись с id = "default")
 model StoreSettings {
   // Идентификатор единственной записи
-  id               String   @id @default("default")
+  id                      String   @id @default("default")
   // Название бренда
-  name             String   @default("NAMI")
+  name                    String   @default("NAMI")
   // Подзаголовок бренда
-  brandSubtitle    String   @default("SUSHI ATELIER")
+  brandSubtitle           String   @default("SUSHI ATELIER")
   // Слоган
-  tagline          String   @default("Роллы, которые собираем с уважением к продукту")
+  tagline                 String   @default("Роллы, которые собираем с уважением к продукту")
   // Заголовок блока «О нас»
-  aboutTitle       String   @default("Маленький повод сделать вечер лучше.")
+  aboutTitle              String   @default("Маленький повод сделать вечер лучше.")
   // Текст блока «О нас»
-  aboutText        String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
+  aboutText               String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
   // Телефон
-  phone            String   @default("")
+  phone                   String   @default("")
   // Адрес ресторана
-  address          String   @default("")
+  address                 String   @default("")
   // Ссылка на Instagram
-  instagramUrl     String?
+  instagramUrl            String?
   // Ссылка на ВКонтакте
-  vkUrl            String?
+  vkUrl                   String?
   // Ссылка на Telegram
-  telegramUrl      String?
+  telegramUrl             String?
   // Ссылка на WhatsApp
-  whatsappUrl      String?
+  whatsappUrl             String?
   // Ссылка на YouTube
-  youtubeUrl       String?
+  youtubeUrl              String?
   // Email для связи
-  email            String   @default("")
+  email                   String   @default("")
   // Текст внизу страницы
-  footerNote       String   @default("")
+  footerNote              String   @default("")
   // Адрес логотипа
-  logoUrl          String?
+  logoUrl                 String?
   // Основной цвет бренда
-  primaryColor     String   @default("#183B32")
+  primaryColor            String   @default("#183B32")
   // Дополнительный цвет (фон)
-  secondaryColor   String   @default("#F3EEE5")
+  secondaryColor          String   @default("#F3EEE5")
   // Акцентный цвет (кнопки)
-  accentColor      String   @default("#D87958")
+  accentColor             String   @default("#D87958")
   // Принимает ли ресторан заказы
-  acceptingOrders  Boolean  @default(true)
+  acceptingOrders         Boolean  @default(true)
   // Часовой пояс ресторана
-  timeZone         String   @default("Europe/Moscow")
+  timeZone                String   @default("Europe/Moscow")
   // Когда показывать плашку статуса
-  statusBannerMode String   @default("ALWAYS")
+  statusBannerMode        String   @default("ALWAYS")
   // Текст плашки статуса
-  statusBannerText String   @default("")
+  statusBannerText        String   @default("")
   // Какие блоки показывать в футере (JSON-строка)
-  footerVisibility       String   @default("{}")
+  footerVisibility        String   @default("{}")
   // Показывать ли плавающую ссылку на внешний чат
-  contactWidgetEnabled   Boolean  @default(false)
+  contactWidgetEnabled    Boolean  @default(false)
   // Внешняя ссылка кнопки связи
-  contactWidgetUrl       String   @default("")
+  contactWidgetUrl        String   @default("")
   // Ключ выбранной иконки кнопки связи
-  contactWidgetIcon      String   @default("message-circle")
+  contactWidgetIcon       String   @default("message-circle")
   // Подпись плавающей кнопки связи
-  contactWidgetLabel     String   @default("")
+  contactWidgetLabel      String   @default("")
   // Разрешены ли клиентам предзаказы к выбранному времени
-  preordersEnabled       Boolean  @default(false)
+  preordersEnabled        Boolean  @default(false)
   // Шаг между слотами предзаказа в минутах
-  preorderIntervalMinutes Int     @default(15)
+  preorderIntervalMinutes Int      @default(15)
   // Настраиваемый путь панели управления
-  adminPath              String   @default("/admin")
+  adminPath               String   @default("/admin")
   // Дата создания
-  createdAt        DateTime @default(now())
+  createdAt               DateTime @default(now())
   // Дата последнего изменения
-  updatedAt        DateTime @updatedAt
+  updatedAt               DateTime @updatedAt
 }
 
 // Настройки доставки (одна запись с id = "default")
 model DeliverySettings {
   // Идентификатор единственной записи
-  id                String   @id @default("default")
+  id                           String   @id @default("default")
   // Адрес ресторана для расчёта расстояния
-  restaurantAddress String   @default("")
+  restaurantAddress            String   @default("")
   // Широта ресторана
-  latitude          Float?
+  latitude                     Float?
   // Долгота ресторана
-  longitude         Float?
+  longitude                    Float?
   // Радиус бесплатной зоны доставки, км
-  radiusKm          Decimal  @default(5.00)
+  radiusKm                     Decimal  @default(5.00)
   // Стоимость доставки в зоне
-  deliveryFee       Decimal  @default(250.00)
+  deliveryFee                  Decimal  @default(250.00)
   // Доплата за каждый километр вне зоны
-  extraKmFee        Decimal  @default(50.00)
-  // Минимальная сумма заказа для доставки
-  minimumOrder      Decimal  @default(1000.00)
+  extraKmFee                   Decimal  @default(50.00)
+  // Порог суммы для бесплатной доставки
+  minimumOrder                 Decimal  @default(1000.00)
+  // Включён ли тариф по полному расстоянию в километрах
+  deliveryPerKmEnabled         Boolean  @default(true)
+  // Включена ли бесплатная доставка от заданной суммы
+  freeDeliveryThresholdEnabled Boolean  @default(true)
   // Включена ли доставка
-  deliveryEnabled   Boolean  @default(true)
+  deliveryEnabled              Boolean  @default(true)
   // Включён ли самовывоз
-  pickupEnabled     Boolean  @default(true)
+  pickupEnabled                Boolean  @default(true)
   // Дата последнего изменения
-  updatedAt         DateTime @updatedAt
+  updatedAt                    DateTime @updatedAt
 }
 
 // Информационная страница (о компании, доставка, оплата и т. д.)
 model InfoPage {
   // Уникальный идентификатор
-  id            String   @id @default(uuid())
+  id           String   @id @default(uuid())
   // Адрес в URL (уникальный)
-  slug          String   @unique
+  slug         String   @unique
   // Заголовок
-  title         String
+  title        String
   // Содержимое страницы
-  content       String   @default("")
+  content      String   @default("")
   // Опубликована ли страница
-  isPublished   Boolean  @default(true)
+  isPublished  Boolean  @default(true)
   // Показывать ли ссылку в футере
-  showInFooter  Boolean  @default(true)
+  showInFooter Boolean  @default(true)
   // Порядок показа
-  sortOrder     Int      @default(0)
+  sortOrder    Int      @default(0)
   // Дата создания
-  createdAt     DateTime @default(now())
+  createdAt    DateTime @default(now())
   // Дата последнего изменения
-  updatedAt     DateTime @updatedAt
+  updatedAt    DateTime @updatedAt
 
   // Индекс для быстрого списка страниц футера
   @@index([isPublished, showInFooter, sortOrder])
@@ -342,39 +346,39 @@ model WorkingHours {
 // Настройки оплаты переводом (одна запись с id = "default")
 model PaymentSettings {
   // Идентификатор единственной записи
-  id              String   @id @default("default")
+  id               String   @id @default("default")
   // Название банка
-  bankName        String   @default("")
+  bankName         String   @default("")
   // Получатель перевода
-  recipientName   String   @default("")
+  recipientName    String   @default("")
   // Реквизиты для перевода
-  transferDetails String   @default("")
+  transferDetails  String   @default("")
   // Инструкция для клиента
-  instructions    String   @default("Оплата переводом после подтверждения заказа.")
+  instructions     String   @default("Оплата переводом после подтверждения заказа.")
   // Показывать ли инструкцию клиенту после оформления
-  showInstructions Boolean @default(true)
+  showInstructions Boolean  @default(true)
   // Картинка QR-кода
-  qrCodeImage     String?
+  qrCodeImage      String?
   // Дата последнего изменения
-  updatedAt       DateTime @updatedAt
+  updatedAt        DateTime @updatedAt
 }
 
 // Настройки интеграций (одна запись с id = "default")
 model IntegrationSettings {
   // Идентификатор единственной записи
-  id                         String   @id @default("default")
+  id                                String   @id @default("default")
   // Токен Telegram-бота в зашифрованном виде
-  telegramBotTokenEncrypted  String?
+  telegramBotTokenEncrypted         String?
   // Идентификатор чата Telegram для уведомлений
-  telegramChatId             String?
+  telegramChatId                    String?
   // Шаблон сообщения о заказе
-  telegramOrderTemplate      String   @default("")
+  telegramOrderTemplate             String   @default("")
   // Включена ли отправка подробных уведомлений о новых заказах
-  telegramOrderNotificationsEnabled Boolean @default(true)
+  telegramOrderNotificationsEnabled Boolean  @default(true)
   // Ключ Яндекс Геокодера в зашифрованном виде
-  yandexGeocoderKeyEncrypted String?
+  yandexGeocoderKeyEncrypted        String?
   // Дата последнего изменения
-  updatedAt                  DateTime @updatedAt
+  updatedAt                         DateTime @updatedAt
 }
 
 // Заказ клиента

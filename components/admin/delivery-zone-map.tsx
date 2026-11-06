@@ -62,7 +62,7 @@ export function DeliveryZoneMap({ initialLatitude, initialLongitude, initialRadi
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 id="delivery-zone-title" className="font-serif text-xl">Бесплатная зона доставки</h3>
+            <h3 id="delivery-zone-title" className="font-serif text-xl">Базовый радиус доставки</h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Нажмите на карту, чтобы поставить центр и увидеть радиус.</p>
           </div>
           {hasPosition ? (
@@ -78,7 +78,7 @@ export function DeliveryZoneMap({ initialLatitude, initialLongitude, initialRadi
           <DeliveryZoneMapCanvas center={center} position={position} radiusKm={radiusKm} onPick={selectPoint} />
         </div>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Зелёный круг показывает бесплатную зону. За её пределами стоимость рассчитывается по тарифу за километр ниже.
+          Радиус показывает стандартную зону. Заказ за её пределами можно оформить; итог зависит от километража и порога бесплатной доставки.
         </p>
       </div>
       <FieldGroup className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-4 sm:p-5">
@@ -101,7 +101,7 @@ export function DeliveryZoneMap({ initialLatitude, initialLongitude, initialRadi
             min={0.1}
             max={150}
             step={0.1}
-            thumbAriaLabel="Радиус бесплатной доставки в километрах"
+            thumbAriaLabel="Базовый радиус доставки в километрах"
             onValueChange={(value) => {
               const nextValue = Array.isArray(value) ? value[0] : value
               if (Number.isFinite(nextValue)) setRadiusInput((Math.round(nextValue * 10) / 10).toFixed(1))
