@@ -13,6 +13,8 @@ import { redirect as nextRedirect } from "next/navigation"
 import { z } from "zod"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
+// Нормализация и чтение пользовательского пути админки
+import { getAdminPath, normalizeAdminPath } from "@/lib/admin-path"
 // Выход из аккаунта
 import { signOut } from "@/auth"
 // Проверка, что действие выполняет администратор
@@ -399,6 +401,34 @@ export async function deleteCategoryAction(formData: FormData) {
   refreshStorefront()
   // Возвращаем в список
   redirect("/admin/categories?deleted=1")
+}
+
+// Сохранение URL-пути панели управления
+export async function updateAdminPathAction(formData: FormData) {
+  // Только для администратора
+  await requireAdmin()
+  // Нормализуем и проверяем путь из формы
+  const adminPath = normalizeAdminPath(field(formData, "adminPath"))
+  if (!adminPath) redirect("/admin/settings?error=admin-path")
+
+  // Не занимаем адрес уже созданной информационной страницы
+  if (adminPath !== "/admin") {
+    const conflictingPage = await prisma.infoPage.findUnique({
+      where: { slug: adminPath.slice(1) },
+      select: { id: true },
+    })
+    if (conflictingPage) redirect("/admin/settings?error=admin-path-conflict")
+  }
+
+  // Настройка хранится отдельно от пользовательских данных и не меняет каталог
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", adminPath },
+    update: { adminPath },
+  })
+  await logAppEvent({ level: "INFO", category: "admin", event: "admin.path_updated", message: "Administrator URL path was updated.", route: "admin.settings" })
+  revalidatePath("/admin", "layout")
+  nextRedirect(`${adminPath}/settings?saved=1&_notice=${Date.now().toString(36)}`)
 }
 
 // Сохранение основных настроек магазина и оформления
@@ -966,8 +996,8 @@ export async function saveInfoPageAction(formData: FormData) {
   const { id, title, content, sortOrder } = parsed.data
   // Адрес: из поля slug или из заголовка
   const slug = slugify(parsed.data.slug || title) || "page"
-  // Адреса, которые заняты системными страницами
-  const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api"]
+  // Адреса, которые заняты системными страницами или панелью управления
+  const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api", "uploads", (await getAdminPath()).slice(1)]
   // Зарезервированный адрес использовать нельзя
   if (reserved.includes(slug)) redirect("/admin/pages?error=slug-reserved")
   // Проверяем, что адрес не занят другой страницей

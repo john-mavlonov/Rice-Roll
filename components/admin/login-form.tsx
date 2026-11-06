@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 // Форма входа в админку; enabled=false отключает поля (например, если база недоступна)
-export function LoginForm({ enabled }: { enabled: boolean }) {
+export function LoginForm({ enabled, adminPath }: { enabled: boolean; adminPath: string }) {
   // Для перехода в панель после входа
   const router = useRouter()
   // Идёт ли проверка данных
@@ -39,7 +39,7 @@ export function LoginForm({ enabled }: { enabled: boolean }) {
         email: String(form.get("email") ?? ""),
         password: String(form.get("password") ?? ""),
         redirect: false,
-        redirectTo: "/admin",
+        redirectTo: adminPath,
       })
       // Ошибка входа: неверные данные или сбой сервера
       if (result?.error) {
@@ -47,7 +47,7 @@ export function LoginForm({ enabled }: { enabled: boolean }) {
         return
       }
       // Успех: открываем панель и обновляем данные сессии
-      router.replace("/admin")
+      router.replace(adminPath)
       router.refresh()
     } catch {
       // Сеть недоступна или сервер не ответил

@@ -260,6 +260,8 @@ model StoreSettings {
   contactWidgetUrl       String   @default("")
   // Ключ выбранной иконки кнопки связи
   contactWidgetIcon      String   @default("message-circle")
+  // Настраиваемый путь панели управления
+  adminPath              String   @default("/admin")
   // Дата создания
   createdAt        DateTime @default(now())
   // Дата последнего изменения

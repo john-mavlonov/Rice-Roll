@@ -10,6 +10,8 @@ import { TelegramTemplateEditor } from "@/components/admin/telegram-template-edi
 import { YandexTestButton } from "@/components/admin/yandex-test-button"
 // Кнопка
 import { Button } from "@/components/ui/button"
+// Доступное поле формы и его подпись
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 // Поле ввода
 import { Input } from "@/components/ui/input"
 // Подпись к полю
@@ -20,6 +22,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { prisma } from "@/lib/db"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+// Настраиваемый адрес панели
+import { getAdminPath } from "@/lib/admin-path"
 // Чтение сохранённых ключей интеграций
 import { getIntegrationConfig } from "@/lib/integrations"
 // Список часовых поясов для выпадающего списка
@@ -29,7 +33,7 @@ import { CONTACT_WIDGET_ICON_OPTIONS } from "@/lib/contact-widget"
 // Страницы, на которых можно скрыть футер, и разбор настройки
 import { parseStoreFooterVisibility, STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 // Серверные действия: сохранение каждого раздела настроек
-import { updateDeliverySettingsAction, updateFooterVisibilityAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
+import { updateAdminPathAction, updateDeliverySettingsAction, updateFooterVisibilityAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -56,10 +60,11 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   // Читаем параметры адреса
   const params = await searchParams
   // Параллельно загружаем настройки, часы работы и интеграции
-  const [context, hours, integrations] = await Promise.all([
+  const [context, hours, integrations, adminPath] = await Promise.all([
     getStoreContext(),
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
     getIntegrationConfig(),
+    getAdminPath(),
   ])
   // Часы работы по номеру дня недели для быстрого доступа
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
@@ -80,6 +85,20 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, доставка, график и оплата.</p></header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
+
+      <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ДОСТУП</p><h2 className="font-display mt-2 text-2xl">Адрес панели управления</h2><p className="mt-2 text-xs leading-5 text-muted-foreground">Изменится путь после домена, например на /my-panel. Старый /admin будет перенаправлять на новый адрес; вход по паролю и проверка роли администратора останутся обязательными.</p></div>
+        <form action={updateAdminPathAction} className="flex flex-col gap-5 sm:flex-row sm:items-end">
+          <FieldGroup className="flex-1">
+            <Field>
+              <FieldLabel htmlFor="admin-path">Путь админки</FieldLabel>
+              <Input id="admin-path" name="adminPath" required maxLength={41} defaultValue={adminPath} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="/my-panel" />
+              <FieldDescription>Один сегмент из латинских букв, цифр и дефисов. Домен и протокол менять не нужно.</FieldDescription>
+            </Field>
+          </FieldGroup>
+          <Button type="submit" className="rounded-full">Сохранить адрес</Button>
+        </form>
+      </section>
 
       {/* Раздел 1: магазин и оформление */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">

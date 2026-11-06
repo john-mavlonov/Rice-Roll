@@ -2,6 +2,8 @@
 export const DEFAULT_STORE_SETTINGS = {
   // Идентификатор единственной записи настроек
   id: "default",
+  // Путь панели управления
+  adminPath: "/admin",
   // Название магазина
   name: "NAMI",
   // Подзаголовок бренда

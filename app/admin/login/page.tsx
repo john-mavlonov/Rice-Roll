@@ -16,6 +16,8 @@ import { getBrandStyle } from "@/lib/brand-style"
 import { getStoreContext } from "@/lib/storefront"
 // Проверки базы данных
 import { isDatabaseConfigured, isDatabaseReachable } from "@/lib/db"
+// Настраиваемый путь панели
+import { getAdminPath } from "@/lib/admin-path"
 
 // Метаданные страницы: заголовок и запрет индексации поисковиками
 export const metadata = {
@@ -43,8 +45,8 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
   }
   // Форма активна только если база и секрет в порядке
   const enabled = databaseReachable && authConfigured
-  // Настройки магазина для оформления страницы
-  const { settings } = await getStoreContext()
+  // Настройки магазина и настраиваемый адрес админки
+  const [{ settings }, adminPath] = await Promise.all([getStoreContext(), getAdminPath()])
   return (
     // Две колонки на больших экранах: фирменная панель слева, форма справа
     <main style={getBrandStyle(settings)} className="grid min-h-dvh bg-background lg:grid-cols-[1fr_0.9fr]">
@@ -77,9 +79,9 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
           {/* Подсказка: не задан секрет */}
           {databaseReachable && !authConfigured && <Alert className="mb-5"><AlertTitle>Нужен секрет авторизации</AlertTitle><AlertDescription>Добавьте AUTH_SECRET длиной не менее 32 символов в окружение сервера перед входом.</AlertDescription></Alert>}
           {/* Сама форма входа */}
-          <LoginForm enabled={enabled} />
+          <LoginForm enabled={enabled} adminPath={adminPath} />
           {/* Пояснение про срок сессии */}
-          <p className="mt-6 text-center text-[10px] leading-5 text-muted-foreground">Сессия администратора действует до 12 часов. Если панель открывается по адресу /admin без нового запроса пароля, в браузере сохранена активная сессия; нажмите «Выйти» в панели, чтобы завершить её.</p>
+          <p className="mt-6 text-center text-[10px] leading-5 text-muted-foreground">Сессия администратора действует до 12 часов. Если сайт не запрашивает пароль повторно, в браузере ещё активна сессия; нажмите «Выйти» в панели, чтобы завершить её.</p>
         </div>
       </section>
     </main>

@@ -19,23 +19,32 @@ import { Button } from "@/components/ui/button"
 import { logoutAction } from "@/app/admin/actions"
 
 // Пункты меню админки: адрес, название и иконка
-const links = [
-  { href: "/admin", label: "Обзор", icon: LayoutDashboard },
-  { href: "/admin/orders", label: "Заказы", icon: ClipboardList },
-  { href: "/admin/analytics", label: "Статистика", icon: BarChart3 },
-  { href: "/admin/pages", label: "Страницы", icon: FileText },
-  { href: "/admin/logs", label: "Журнал", icon: ScrollText },
-  { href: "/admin/products", label: "Товары", icon: Package },
-  { href: "/admin/categories", label: "Категории", icon: Tags },
-  { href: "/admin/homepage", label: "Главная", icon: PanelsTopLeft },
-  { href: "/admin/settings", label: "Настройки", icon: Settings2 },
-  { href: "/admin/account", label: "Учётная запись", icon: UserRound },
-]
+function getAdminLinks(adminPath: string) {
+  return [
+    { href: adminPath, label: "Обзор", icon: LayoutDashboard },
+    { href: `${adminPath}/orders`, label: "Заказы", icon: ClipboardList },
+    { href: `${adminPath}/analytics`, label: "Статистика", icon: BarChart3 },
+    { href: `${adminPath}/pages`, label: "Страницы", icon: FileText },
+    { href: `${adminPath}/logs`, label: "Журнал", icon: ScrollText },
+    { href: `${adminPath}/products`, label: "Товары", icon: Package },
+    { href: `${adminPath}/categories`, label: "Категории", icon: Tags },
+    { href: `${adminPath}/homepage`, label: "Главная", icon: PanelsTopLeft },
+    { href: `${adminPath}/settings`, label: "Настройки", icon: Settings2 },
+    { href: `${adminPath}/account`, label: "Учётная запись", icon: UserRound },
+  ]
+}
 
 // Каркас админки: боковое меню на компьютере, верхняя панель на телефоне
-export function AdminShell({ children, storeName, logoUrl, adminName }: { children: React.ReactNode; storeName: string; logoUrl: string | null; adminName: string }) {
+export function AdminShell({ children, adminPath, storeName, logoUrl, adminName }: { children: React.ReactNode; adminPath: string; storeName: string; logoUrl: string | null; adminName: string }) {
   // Текущий путь нужен, чтобы подсветить активный пункт
   const pathname = usePathname()
+  const links = getAdminLinks(adminPath)
+  const currentPathname = pathname === "/admin" || pathname.startsWith("/admin/")
+    ? `${adminPath}${pathname.slice("/admin".length)}`
+    : pathname
+  const isActive = (href: string) => href === adminPath
+    ? currentPathname === adminPath
+    : currentPathname === href || currentPathname.startsWith(`${href}/`)
 
   useEffect(() => {
     const rememberScroll = (event: Event) => {
@@ -54,7 +63,7 @@ export function AdminShell({ children, storeName, logoUrl, adminName }: { childr
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-card lg:flex">
         {/* Логотип, название и переключатель темы */}
         <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-5">
-          <Link href="/admin" className="flex min-w-0 items-center gap-3" aria-label={`${storeName}, панель управления`}>
+          <Link href={adminPath} className="flex min-w-0 items-center gap-3" aria-label={`${storeName}, панель управления`}>
             {/* Логотип показываем, только если он задан */}
             {logoUrl ? <Image src={logoUrl} alt="" width={40} height={40} className="size-10 shrink-0 rounded-full object-cover" /> : null}
             <span className="min-w-0"><span className="block truncate font-display text-xl leading-none">{storeName}</span><span className="mt-1 block text-[9px] font-semibold tracking-[0.18em] text-muted-foreground">ПАНЕЛЬ УПРАВЛЕНИЯ</span></span>
@@ -65,7 +74,7 @@ export function AdminShell({ children, storeName, logoUrl, adminName }: { childr
         <nav aria-label="Разделы панели" className="flex flex-1 flex-col gap-1 p-4 pt-6">
           {links.map(({ href, label, icon: Icon }) => {
             // «Обзор» активен только на точном совпадении, остальные — по началу пути
-            const active = href === "/admin" ? pathname === href : pathname.startsWith(href)
+            const active = isActive(href)
             return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"}`}><Icon aria-hidden="true" />{label}</Link>
           })}
         </nav>
@@ -82,11 +91,11 @@ export function AdminShell({ children, storeName, logoUrl, adminName }: { childr
         {/* Верхняя панель для телефонов и планшетов (скрыта на lg и выше) */}
         <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 px-4 py-3 backdrop-blur-xl sm:px-6 lg:hidden">
           {/* Название, переключатель темы и кнопка выхода */}
-          <div className="flex items-center justify-between gap-3"><Link href="/admin" className="flex min-w-0 items-center gap-2 font-display text-xl">{logoUrl ? <Image src={logoUrl} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full object-cover" /> : null}<span className="truncate">{storeName}<span className="ml-2 font-sans text-[9px] font-semibold tracking-[0.16em] text-muted-foreground">ADMIN</span></span></Link><div className="flex items-center gap-1"><ThemeToggle /><form action={logoutAction}><Button type="submit" variant="ghost" size="sm" className="rounded-full text-xs"><LogOut data-icon="inline-start" aria-hidden="true" />Выйти</Button></form></div></div>
+          <div className="flex items-center justify-between gap-3"><Link href={adminPath} className="flex min-w-0 items-center gap-2 font-display text-xl">{logoUrl ? <Image src={logoUrl} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full object-cover" /> : null}<span className="truncate">{storeName}<span className="ml-2 font-sans text-[9px] font-semibold tracking-[0.16em] text-muted-foreground">ADMIN</span></span></Link><div className="flex items-center gap-1"><ThemeToggle /><form action={logoutAction}><Button type="submit" variant="ghost" size="sm" className="rounded-full text-xs"><LogOut data-icon="inline-start" aria-hidden="true" />Выйти</Button></form></div></div>
           {/* Прокручиваемое меню в виде «таблеток»; полоса прокрутки скрыта */}
           <nav aria-label="Разделы панели" className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {links.map(({ href, label }) => {
-              const active = href === "/admin" ? pathname === href : pathname.startsWith(href)
+              const active = isActive(href)
               return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-medium ${active ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>{label}</Link>
             })}
           </nav>

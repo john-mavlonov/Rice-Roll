@@ -14,12 +14,15 @@ import { logAppEvent } from "@/lib/app-logger"
 import { getBrandStyle } from "@/lib/brand-style"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+// Настраиваемый путь панели
+import { getAdminPath } from "@/lib/admin-path"
 
 // Страницы админки всегда строятся заново
 export const dynamic = "force-dynamic"
 
 // Общий макет всех защищённых страниц админки
 export default async function ProtectedAdminLayout({ children }: { children: React.ReactNode }) {
+  const adminPath = await getAdminPath()
   // Получаем сессию
   const session = await auth()
   // Без входа администратора пускать нельзя
@@ -27,14 +30,15 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
     // Записываем попытку доступа
     await logAppEvent({ level: "WARN", category: "auth", event: "admin.page_access_denied", message: "Protected admin page redirected to the sign-in screen.", route: "/admin/*", statusCode: 401 })
     // Отправляем на страницу входа
-    redirect("/admin/login")
+    redirect(`${adminPath}/login`)
   }
   // Загружаем настройки магазина
   const context = await getStoreContext()
   // Если база недоступна — показываем заглушку вместо панели
-  if (!context.databaseReady) return <AdminDatabaseGate />
+  if (!context.databaseReady) return <AdminDatabaseGate adminPath={adminPath} />
   // Цвета бренда для админки
   const brandStyle = getBrandStyle(context.settings)
-  // Оборачиваем страницу в оболочку админки и подключаем уведомления
-  return <div style={brandStyle}><AdminShell storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell><Toaster position="top-right" richColors style={brandStyle} /></div>
+  // Оборачиваем страницу в оболочку и подключаем уведомления
+  return <div style={brandStyle}><AdminShell adminPath={adminPath} storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell><Toaster position="top-right" richColors style={brandStyle} /></div>
+
 }

@@ -1,0 +1,51 @@
+import { isDatabaseConfigured, prisma } from "@/lib/db"
+
+export const DEFAULT_ADMIN_PATH = "/admin"
+
+const reservedAdminSegments = new Set([
+  "api",
+  "_next",
+  "catalog",
+  "checkout",
+  "favorites",
+  "history",
+  "product",
+  "uploads",
+  "robots.txt",
+  "sitemap.xml",
+  "favicon.ico",
+  "manifest.webmanifest",
+])
+
+export function normalizeAdminPath(value: unknown): string | null {
+  if (typeof value !== "string") return null
+
+  const trimmed = value.trim().toLowerCase()
+  if (trimmed === DEFAULT_ADMIN_PATH || trimmed === "admin") return DEFAULT_ADMIN_PATH
+
+  const segment = trimmed.startsWith("/") ? trimmed.slice(1) : trimmed
+  if (
+    segment.length < 3 ||
+    segment.length > 40 ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(segment) ||
+    reservedAdminSegments.has(segment)
+  ) {
+    return null
+  }
+
+  return `/${segment}`
+}
+
+export async function getAdminPath(): Promise<string> {
+  if (!isDatabaseConfigured()) return DEFAULT_ADMIN_PATH
+
+  try {
+    const settings = await prisma.storeSettings.findUnique({
+      where: { id: "default" },
+      select: { adminPath: true },
+    })
+    return normalizeAdminPath(settings?.adminPath) ?? DEFAULT_ADMIN_PATH
+  } catch {
+    return DEFAULT_ADMIN_PATH
+  }
+}
