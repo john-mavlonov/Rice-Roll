@@ -14,7 +14,7 @@ import { z } from "zod"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
 // Нормализация и чтение пользовательского пути админки
-import { getAdminPath, normalizeAdminPath } from "@/lib/admin-path"
+import { ADMIN_NOT_FOUND_SLUG, getAdminPath, normalizeAdminPath } from "@/lib/admin-path"
 // Выход из аккаунта
 import { signOut } from "@/auth"
 // Проверка, что действие выполняет администратор
@@ -997,7 +997,7 @@ export async function saveInfoPageAction(formData: FormData) {
   // Адрес: из поля slug или из заголовка
   const slug = slugify(parsed.data.slug || title) || "page"
   // Адреса, которые заняты системными страницами или панелью управления
-  const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api", "uploads", (await getAdminPath()).slice(1)]
+  const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api", "uploads", ADMIN_NOT_FOUND_SLUG, (await getAdminPath()).slice(1)]
   // Зарезервированный адрес использовать нельзя
   if (reserved.includes(slug)) redirect("/admin/pages?error=slug-reserved")
   // Проверяем, что адрес не занят другой страницей

@@ -1,8 +1,10 @@
 import { isDatabaseConfigured, prisma } from "@/lib/db"
 
 export const DEFAULT_ADMIN_PATH = "/admin"
+export const ADMIN_NOT_FOUND_SLUG = "admin-not-found"
 
 const reservedAdminSegments = new Set([
+  ADMIN_NOT_FOUND_SLUG,
   "api",
   "_next",
   "catalog",

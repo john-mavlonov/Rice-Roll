@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 // Показ страницы 404
 import { notFound } from "next/navigation"
 // Получение информационной страницы из базы по адресу
+import { ADMIN_NOT_FOUND_SLUG } from "@/lib/admin-path"
 import { getInfoPageBySlug } from "@/lib/storefront"
 
 // Параметры адреса: в Next.js 16 это промис, его нужно ждать через await
@@ -12,6 +13,7 @@ type Params = Promise<{ slug: string }>
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   // Берём адрес страницы
   const { slug } = await params
+  if (slug === ADMIN_NOT_FOUND_SLUG) return { title: "Страница не найдена" }
   // Загружаем страницу
   const page = await getInfoPageBySlug(slug)
   // Заголовок страницы или запасной текст
@@ -42,6 +44,7 @@ function renderContent(content: string) {
 export default async function InfoPage({ params }: { params: Params }) {
   // Берём адрес страницы
   const { slug } = await params
+  if (slug === ADMIN_NOT_FOUND_SLUG) notFound()
   // Загружаем страницу из базы
   const page = await getInfoPageBySlug(slug)
   // Если страницы нет — показываем 404
