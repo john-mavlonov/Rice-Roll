@@ -3,6 +3,8 @@ import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { BrandPaletteControls } from "@/components/admin/brand-palette-controls"
 // Поле загрузки изображения по ссылке или файлом
 import { ImageUrlField } from "@/components/admin/image-fields"
+// Карта с редактируемой зоной доставки
+import { DeliveryZoneMap } from "@/components/admin/delivery-zone-map"
 // Кнопка проверки Telegram
 import { TelegramTestButton } from "@/components/admin/telegram-test-button"
 // Редактор шаблона сообщения о заказе
@@ -152,6 +154,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время.</span></span></label>
             <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="preordersEnabled" defaultChecked={settings.preordersEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Разрешить предзаказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Клиенты смогут выбрать свободное время в графике — в том числе когда ресторан закрыт.</span></span></label>
           </div>
+          <div className="max-w-sm"><Label htmlFor="preorder-interval-minutes">Шаг времени предзаказа</Label><select id="preorder-interval-minutes" name="preorderIntervalMinutes" defaultValue={settings.preorderIntervalMinutes} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value={10}>Каждые 10 минут</option><option value={15}>Каждые 15 минут</option><option value={30}>Каждые 30 минут</option></select><p className="mt-2 text-xs leading-relaxed text-muted-foreground">С этим шагом покупатель сможет выбрать время в прокручиваемом колесе.</p></div>
           {/* Настройка верхней плашки со статусом */}
           <fieldset className="grid gap-4 rounded-2xl border border-border/70 p-4 md:grid-cols-2"><legend className="px-1 text-xs font-semibold">Плашка режима работы</legend>
             <div><Label htmlFor="status-banner-mode">Когда показывать</Label><select id="status-banner-mode" name="statusBannerMode" required defaultValue={settings.statusBannerMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="ALWAYS">Показывать всегда</option><option value="OPEN">Только во время работы</option><option value="CLOSED">Только в нерабочее время</option><option value="HIDDEN">Не показывать</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">Режим учитывает расписание и состояние приёма заказов.</p></div>
@@ -189,12 +192,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         <form action={updateDeliverySettingsAction} className="space-y-5">
           <div className="grid gap-4 md:grid-cols-2">
             {/* Адрес ресторана */}
-            <div className="md:col-span-2"><Label htmlFor="restaurant-address">Адрес ресторана для расчёта расстояния</Label><Input id="restaurant-address" name="restaurantAddress" defaultValue={delivery.restaurantAddress} className="mt-2" placeholder="Город, улица, дом" /><p className="mt-2 text-[10px] text-muted-foreground">Координаты ресторана укажите ниже. Геокодирование выполняется на сервере.</p></div>
-            {/* Координаты ресторана */}
-            <div><Label htmlFor="latitude">Широта</Label><Input id="latitude" name="latitude" type="number" step="any" min={-90} max={90} defaultValue={delivery.latitude ?? ""} className="mt-2" /></div>
-            <div><Label htmlFor="longitude">Долгота</Label><Input id="longitude" name="longitude" type="number" step="any" min={-180} max={180} defaultValue={delivery.longitude ?? ""} className="mt-2" /></div>
-            {/* Радиус бесплатной доставки */}
-            <div><Label htmlFor="radius-km">Радиус бесплатной доставки, км</Label><Input id="radius-km" name="radiusKm" type="number" min={0.1} max={150} step="0.1" required defaultValue={delivery.radiusKm} className="mt-2" /><p className="mt-2 text-xs text-muted-foreground">Адреса внутри радиуса получают бесплатную доставку.</p></div>
+            <div className="md:col-span-2"><Label htmlFor="restaurant-address">Адрес ресторана для расчёта расстояния</Label><Input id="restaurant-address" name="restaurantAddress" defaultValue={delivery.restaurantAddress} className="mt-2" placeholder="Город, улица, дом" /><p className="mt-2 text-[10px] text-muted-foreground">Укажите адрес и поставьте центр зоны на карте ниже. Геокодирование адресов заказчиков выполняется на сервере.</p></div>
+            <div className="md:col-span-2"><DeliveryZoneMap initialLatitude={delivery.latitude} initialLongitude={delivery.longitude} initialRadiusKm={Number(delivery.radiusKm)} /></div>
             {/* Цена за каждый километр сверх радиуса */}
             <div><Label htmlFor="extra-km-fee">Цена за каждый км сверх радиуса, ₽</Label><Input id="extra-km-fee" name="extraKmFee" type="number" min={0} step="0.01" required defaultValue={delivery.extraKmFee} className="mt-2" /><p className="mt-2 text-xs text-muted-foreground">Каждый начатый километр за пределами радиуса. 0 — вне зоны доставка тоже бесплатная.</p></div>
             {/* Минимальная сумма заказа */}

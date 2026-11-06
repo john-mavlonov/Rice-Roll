@@ -1,9 +1,12 @@
 // Ссылки между страницами
+import Image from "next/image"
 import Link from "next/link"
-// Иконки плюса и лупы
-import { Plus, Search } from "lucide-react"
+// Иконки поиска и удаления
+import { FolderPlus, Search, Trash2 } from "lucide-react"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+// Диалог добавления и редактирования
+import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
 // Форма создания и правки товара
 import { ProductForm } from "@/components/admin/product-form"
 // Бейдж
@@ -73,32 +76,62 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
 
   return (
     <div>
-      {/* Заголовок страницы и кнопка «Новый товар» */}
-      <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КАТАЛОГ</p><h1 className="font-display mt-2 text-4xl tracking-tight">Товары</h1><p className="mt-2 text-sm text-muted-foreground">Описание, состав, цены, изображения и метки меню.</p></div><a href="#new-product" className="inline-flex w-fit items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-xs font-medium text-primary-foreground"><Plus aria-hidden="true" />Новый товар</a></header>
+      <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">КАТАЛОГ</p>
+          <h1 className="font-serif mt-2 text-4xl tracking-tight">Товары</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Карточки меню, фотографии, цены и доступность.</p>
+        </div>
+        {categories.length ? (
+          <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар">
+            <ProductForm categories={categories} />
+          </AdminFormDialog>
+        ) : (
+          <Button nativeButton={false} render={<Link href="/admin/categories" />} className="rounded-full"><FolderPlus data-icon="inline-start" aria-hidden="true" />Создать категорию</Button>
+        )}
+      </header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
-      {/* Форма добавления товара; без категорий — подсказка создать категорию */}
-      <section className="mb-7 rounded-3xl border border-border/70 bg-card p-5 sm:p-7" id="new-product"><details open><summary className="cursor-pointer list-none font-semibold">Добавить товар</summary>{categories.length ? <div className="mt-5"><ProductForm categories={categories} /></div> : <p className="mt-4 text-sm text-muted-foreground">Сначала создайте категорию в <Link href="/admin/categories" className="underline">разделе категорий</Link>.</p>}</details></section>
       {/* Форма поиска товаров */}
       <form action="/admin/products" className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
-      {/* Сколько товаров показано */}
-      <div className="mb-4 text-xs text-muted-foreground">Показано {products.length} товаров</div>
-      <div className="space-y-3">
-        {products.map((product) => (
-          <article key={product.id} className="rounded-3xl border border-border/70 bg-card p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              {/* Название, статус, категория и цена */}
-              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{product.name}</h2><Badge variant={product.status === "ACTIVE" ? "secondary" : "outline"}>{product.status === "ACTIVE" ? "В меню" : product.status === "OUT_OF_STOCK" ? "Нет в наличии" : "Скрыт"}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{product.categoryName} · {product.price} ₽{product.oldPrice ? ` · старая цена ${product.oldPrice} ₽` : ""}</p></div>
-              {/* Открыть на витрине в новой вкладке и удалить */}
-              <div className="flex flex-wrap gap-2"><Link href={`/product/${product.slug}`} target="_blank" className="rounded-full border border-border px-3 py-2 text-xs hover:bg-secondary hover:text-secondary-foreground">Открыть витрину</Link><form action={deleteProductAction}><input type="hidden" name="id" value={product.id} /><Button type="submit" variant="ghost" className="rounded-full text-xs text-destructive hover:text-destructive">Удалить</Button></form></div>
-            </div>
-            {/* Раскрывающаяся форма редактирования */}
-            <details className="mt-3 border-t border-border/70 pt-3"><summary className="cursor-pointer text-xs font-medium text-muted-foreground">Редактировать товар</summary><div className="mt-5"><ProductForm product={product} categories={categories} /></div></details>
-          </article>
-        ))}
-        {/* Пустое состояние */}
-        {!products.length && <p className="rounded-3xl border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">Товары не найдены. Создайте первый товар выше.</p>}
-      </div>
+      <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
+          <p className="text-sm font-medium">Каталог</p>
+          <p className="text-xs text-muted-foreground">Позиций меню: {products.length}</p>
+        </div>
+        <div className="divide-y divide-border/70">
+          {products.map((product) => (
+            <article key={product.id} className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:px-5">
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="relative size-16 shrink-0 overflow-hidden rounded-2xl bg-muted">
+                  <Image src={product.imageUrl} alt={product.imageAlt} fill sizes="64px" className="object-cover" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="truncate font-medium">{product.name}</h2>
+                    <Badge variant={product.status === "ACTIVE" ? "secondary" : "outline"}>{product.status === "ACTIVE" ? "В меню" : product.status === "OUT_OF_STOCK" ? "Нет в наличии" : "Скрыт"}</Badge>
+                  </div>
+                  <p className="mt-1 truncate text-xs text-muted-foreground">{product.categoryName} · {product.price} ₽{product.oldPrice ? ` · было ${product.oldPrice} ₽` : ""}</p>
+                  {product.shortDescription ? <p className="mt-1 line-clamp-1 text-xs leading-relaxed text-muted-foreground">{product.shortDescription}</p> : null}
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                <Link href={`/product/${product.slug}`} target="_blank" className="rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-secondary-foreground">Открыть</Link>
+                <AdminFormDialog mode="edit" title={product.name} description="Обновите карточку блюда, состав, изображения или статус." triggerLabel="Редактировать">
+                  <ProductForm product={product} categories={categories} />
+                </AdminFormDialog>
+                <form action={deleteProductAction}>
+                  <input type="hidden" name="id" value={product.id} />
+                  <Button type="submit" variant="ghost" size="icon-sm" aria-label={`Удалить товар ${product.name}`} className="text-destructive hover:text-destructive">
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </form>
+              </div>
+            </article>
+          ))}
+          {!products.length ? <p className="px-6 py-14 text-center text-sm text-muted-foreground">Товары не найдены. Используйте кнопку «Добавить товар».</p> : null}
+        </div>
+      </section>
     </div>
   )
 }

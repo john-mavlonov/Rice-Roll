@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 // SWR: запрос данных с кэшем
 import useSWR from "swr"
-// Иконки: ошибка, успех, загрузка, метка, магазин
-import { AlertCircle, CalendarDays, CheckCircle2, Clock3, LoaderCircle, MapPin, Store } from "lucide-react"
+// Иконки: ошибка, успех, загрузка, календарь, метка, магазин
+import { AlertCircle, CalendarDays, CheckCircle2, LoaderCircle, MapPin, Store } from "lucide-react"
 // Всплывающие уведомления
 import { toast } from "sonner"
 // Блок-сообщение
@@ -27,6 +27,10 @@ import { AddressAutocomplete } from "@/components/shop/address-autocomplete"
 import { useCart } from "@/components/shop/cart-context"
 // Форматирование цен и перевод рублей в копейки и обратно
 import { formatPrice, fromCents } from "@/lib/format"
+// Проверка доступных интервалов предзаказа
+import { getPreorderTimesForDate } from "@/lib/schedule"
+// Колесо выбора даты и времени
+import { PreorderWheelPicker } from "@/components/shop/preorder-wheel-picker"
 // Тип статуса «открыто/закрыто»
 import type { RestaurantStatus } from "@/lib/schedule"
 // Тип настроек доставки
@@ -43,40 +47,53 @@ const fetcher = async (url: string): Promise<DeliveryEstimate> => {
 }
 
 // Показывает рабочие интервалы выбранного дня по расписанию ресторана
-function hoursForDate(date: string, schedule: PublicWorkingHours[]) {
-  if (!date) return "Выберите дату, чтобы увидеть часы работы."
-  const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay()
-  const day = schedule.find((entry) => entry.weekday === weekday)
-  if (!day || day.isClosed) return "В этот день ресторан закрыт."
-  if (!Array.isArray(day.intervals)) return "График на эту дату не указан."
-  const intervals = day.intervals.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return []
-    const interval = entry as Record<string, unknown>
-    return typeof interval.open === "string" && typeof interval.close === "string" ? [`${interval.open}–${interval.close}`] : []
-  })
-  return intervals.length ? `Можно выбрать время в интервале: ${intervals.join(", ")}.` : "График на эту дату не указан."
+function minutesFromClock(value: string) {
+  const [hours, minutes] = value.split(":").map(Number)
+  return hours * 60 + minutes
+}
+
+function findFirstPreorderSlot(minDate: string, maxDate: string, todayTime: string, schedule: PublicWorkingHours[], intervalMinutes: number) {
+  const cursor = new Date(`${minDate}T12:00:00.000Z`)
+  const end = new Date(`${maxDate}T12:00:00.000Z`)
+  const todayMinutes = minutesFromClock(todayTime)
+
+  while (cursor <= end) {
+    const date = cursor.toISOString().slice(0, 10)
+    const time = getPreorderTimesForDate(date, schedule, intervalMinutes)
+      .find((slot) => date !== minDate || minutesFromClock(slot) > todayMinutes)
+    if (time) return { date, time }
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
+  }
+
+  return { date: "", time: "" }
 }
 
 // Форма оформления заказа: способ получения, контакты, оплата и сводка
-export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEnabled, workingHours, minPreorderDate, maxPreorderDate }: {
+export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEnabled, preorderIntervalMinutes, workingHours, minPreorderDate, maxPreorderDate, todayTime }: {
   status: RestaurantStatus
   delivery: PublicDeliverySettings
   geocoderConfigured: boolean
   preordersEnabled: boolean
+  preorderIntervalMinutes: number
   workingHours: PublicWorkingHours[]
   minPreorderDate: string
   maxPreorderDate: string
+  todayTime: string
 }) {
   const router = useRouter()
   const { items, subtotalCents, clearCart, isHydrated } = useCart()
+  const initialPreorderSelection = useMemo(
+    () => findFirstPreorderSlot(minPreorderDate, maxPreorderDate, todayTime, workingHours, preorderIntervalMinutes),
+    [minPreorderDate, maxPreorderDate, todayTime, workingHours, preorderIntervalMinutes],
+  )
   // Способ получения: по умолчанию доставка, если доступны оба варианта; иначе тот, что включён
   const [fulfillment, setFulfillment] = useState<"DELIVERY" | "PICKUP">(delivery.deliveryEnabled && delivery.pickupEnabled ? "DELIVERY" : delivery.pickupEnabled ? "PICKUP" : "DELIVERY")
   // Способ оплаты: перевод или наличные
   const [paymentMethod, setPaymentMethod] = useState<"TRANSFER" | "CASH">("TRANSFER")
   // Предзаказ обязателен, когда магазин закрыт по расписанию
   const [isPreorder, setIsPreorder] = useState(preordersEnabled && !status.isOpen)
-  const [scheduledDate, setScheduledDate] = useState("")
-  const [scheduledTime, setScheduledTime] = useState("")
+  const [scheduledDate, setScheduledDate] = useState(initialPreorderSelection.date)
+  const [scheduledTime, setScheduledTime] = useState(initialPreorderSelection.time)
   const preorderRequired = preordersEnabled && !status.isOpen
   const preorderSelected = preorderRequired || isPreorder
   // Поля формы
@@ -274,10 +291,22 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
                 </label>
               )}
               {preorderSelected && (
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div><Label htmlFor="preorder-date">Дата получения</Label><Input id="preorder-date" type="date" min={minPreorderDate} max={maxPreorderDate} required value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} aria-describedby="preorder-date-help" className="mt-2" /><p id="preorder-date-help" className="mt-2 text-[11px] leading-5 text-muted-foreground">Выберите дату в пределах ближайших 30 дней.</p></div>
-                  <div><Label htmlFor="preorder-time">Время получения</Label><Input id="preorder-time" type="time" required value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} aria-describedby="preorder-time-help" className="mt-2" /><p id="preorder-time-help" className="mt-2 text-[11px] leading-5 text-muted-foreground">{hoursForDate(scheduledDate, workingHours)}</p></div>
-                </div>
+                <PreorderWheelPicker
+                  minDate={minPreorderDate}
+                  maxDate={maxPreorderDate}
+                  todayTime={todayTime}
+                  intervalMinutes={preorderIntervalMinutes}
+                  workingHours={workingHours}
+                  selectedDate={scheduledDate}
+                  selectedTime={scheduledTime}
+                  onDateChange={(date) => {
+                    setScheduledDate(date)
+                    const nextTime = getPreorderTimesForDate(date, workingHours, preorderIntervalMinutes)
+                      .find((time) => date !== minPreorderDate || minutesFromClock(time) > minutesFromClock(todayTime))
+                    setScheduledTime(nextTime ?? "")
+                  }}
+                  onTimeChange={setScheduledTime}
+                />
               )}
             </fieldset>
           )}

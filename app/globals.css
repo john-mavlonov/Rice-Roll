@@ -2,6 +2,7 @@
 @import 'tailwindcss';
 /* Готовые анимации для компонентов (появление панелей, диалогов) */
 @import 'tw-animate-css';
+@import 'leaflet/dist/leaflet.css';
 
 
 /* Вариант dark: стили применяются внутри элемента с классом .dark (тёмная тема) */

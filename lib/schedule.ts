@@ -60,6 +60,30 @@ function minutes(value: string) {
   return hours * 60 + mins
 }
 
+// Формирует допустимые слоты выбранной даты с шагом 10, 15 или 30 минут.
+export function getPreorderTimesForDate(date: string, schedule: PublicWorkingHours[], intervalMinutes = 15) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return []
+  const selectedDate = new Date(`${date}T00:00:00.000Z`)
+  if (!Number.isFinite(selectedDate.getTime()) || selectedDate.toISOString().slice(0, 10) !== date) return []
+
+  const day = schedule.find((entry) => entry.weekday === selectedDate.getUTCDay())
+  if (!day || day.isClosed) return []
+  const step = [10, 15, 30].includes(intervalMinutes) ? intervalMinutes : 15
+  const slots = new Set<string>()
+
+  for (const interval of parseIntervals(day.intervals)) {
+    const start = minutes(interval.open)
+    const end = minutes(interval.close)
+    const duration = start < end ? end - start : start > end ? 1440 - start + end : 0
+    for (let offset = 0; offset < duration; offset += step) {
+      const time = (start + offset) % 1440
+      slots.add(`${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`)
+    }
+  }
+
+  return [...slots].sort((first, second) => minutes(first) - minutes(second))
+}
+
 // Формирует подпись вида «сегодня в 12:00» или «в пятницу в 12:00»
 function openingLabel(date: Date, time: string, timeZone: string, offsetDays: number) {
   // Выбираем слово для дня
@@ -207,6 +231,22 @@ export function getLocalDateString(value: Date, timeZone: string) {
   }
 }
 
+// Время ресторана в формате HH:mm для начального состояния выбора слота.
+export function getLocalTimeString(value: Date, timeZone: string) {
+  const format = (zone: string) => new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(value)
+
+  try {
+    return format(timeZone)
+  } catch {
+    return format("UTC")
+  }
+}
+
 // Нижняя и верхняя даты, допустимые в форме предзаказа
 export function getPreorderDateBounds(now: Date, timeZone: string) {
   const minDate = getLocalDateString(now, timeZone)
@@ -260,6 +300,7 @@ export function resolvePreorderDateTime(
   time: string,
   timeZone: string,
   schedule: PublicWorkingHours[],
+  intervalMinutes = 15,
   now = new Date(),
 ) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
@@ -272,12 +313,7 @@ export function resolvePreorderDateTime(
   const weekdaySchedule = schedule.find((day) => day.weekday === localDate.getUTCDay())
   if (!weekdaySchedule || weekdaySchedule.isClosed) return null
 
-  const selectedMinute = minutes(time)
-  const insideHours = parseIntervals(weekdaySchedule.intervals).some((interval) => {
-    const start = minutes(interval.open)
-    const end = minutes(interval.close)
-    return start <= end ? selectedMinute >= start && selectedMinute < end : selectedMinute >= start || selectedMinute < end
-  })
+  const insideHours = getPreorderTimesForDate(date, schedule, intervalMinutes).includes(time)
   if (!insideHours) return null
 
   const scheduledFor = localDateTimeToInstant(date, time, timeZone)

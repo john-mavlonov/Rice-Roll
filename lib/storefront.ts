@@ -71,7 +71,7 @@ export type ProductCardData = {
 // Публичные настройки магазина (без секретов)
 export type PublicStoreSettings = Pick<StoreSettings,
   "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "telegramUrl" | "whatsappUrl" | "youtubeUrl" | "email" | "footerNote" | "logoUrl" |
-  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "preordersEnabled" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility" | "contactWidgetEnabled" | "contactWidgetUrl" | "contactWidgetIcon" | "contactWidgetLabel"
+  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "preordersEnabled" | "preorderIntervalMinutes" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility" | "contactWidgetEnabled" | "contactWidgetUrl" | "contactWidgetIcon" | "contactWidgetLabel"
 >
 
 // Публичные настройки доставки; денежные поля превращены в строки

@@ -60,6 +60,8 @@ export const DEFAULT_STORE_SETTINGS = {
   contactWidgetLabel: "",
   // Предзаказы выключены, пока владелец их не включит
   preordersEnabled: false,
+  // Интервал слотов предзаказа по умолчанию
+  preorderIntervalMinutes: 15,
 }
 
 // Настройки доставки по умолчанию
