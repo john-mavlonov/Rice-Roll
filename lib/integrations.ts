@@ -15,6 +15,8 @@ type StoredIntegrationSettings = {
   telegramChatId: string | null
   // Шаблон сообщения о заказе
   telegramOrderTemplate: string | null
+  // Включена ли отправка уведомлений о новых заказах
+  telegramOrderNotificationsEnabled: boolean
   // Зашифрованный ключ Яндекс Геокодера
   yandexGeocoderKeyEncrypted: string | null
 }
@@ -27,6 +29,8 @@ export type IntegrationConfig = {
   telegramChatId: string | null
   // Шаблон сообщения
   telegramOrderTemplate: string
+  // Отправлять ли уведомления о новых заказах
+  telegramOrderNotificationsEnabled: boolean
   // Ключ Яндекса
   yandexGeocoderApiKey: string | null
 }
@@ -102,6 +106,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
           telegramChatId: true,
           // Шаблон сообщения
           telegramOrderTemplate: true,
+          telegramOrderNotificationsEnabled: true,
           // Зашифрованный ключ Яндекса
           yandexGeocoderKeyEncrypted: true,
         },
@@ -126,6 +131,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
     telegramChatId: stored?.telegramChatId?.trim() || process.env.TELEGRAM_CHAT_ID?.trim() || null,
     // Свой шаблон или шаблон по умолчанию
     telegramOrderTemplate: stored?.telegramOrderTemplate?.trim() ? stored.telegramOrderTemplate : DEFAULT_TELEGRAM_ORDER_TEMPLATE,
+    telegramOrderNotificationsEnabled: stored?.telegramOrderNotificationsEnabled ?? true,
     // Ключ Яндекса из базы, иначе из окружения
     yandexGeocoderApiKey: yandexKey || process.env.YANDEX_GEOCODER_API_KEY?.trim() || null,
   }

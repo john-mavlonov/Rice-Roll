@@ -16,8 +16,9 @@ function parseIntervals(value: unknown): Interval[] {
     const candidate = item as Record<string, unknown>
     // Время открытия и закрытия должно быть строкой
     if (typeof candidate.open !== "string" || typeof candidate.close !== "string") return []
-    // Проверяем формат ЧЧ:ММ
-    if (!/^\d{2}:\d{2}$/.test(candidate.open) || !/^\d{2}:\d{2}$/.test(candidate.close)) return []
+    // Проверяем существующее время в 24-часовом формате
+    const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+    if (!timePattern.test(candidate.open) || !timePattern.test(candidate.close)) return []
     // Возвращаем корректный интервал
     return [{ open: candidate.open, close: candidate.close }]
   })
@@ -186,4 +187,99 @@ export function getRestaurantStatus(
     // Текст следующего открытия
     nextOpening,
   }
+}
+
+// Предзаказ можно оформить не дальше чем на месяц вперёд
+export const PREORDER_MAX_DAYS_AHEAD = 30
+
+// Возвращает дату YYYY-MM-DD в часовом поясе магазина
+export function getLocalDateString(value: Date, timeZone: string) {
+  const format = (zone: string) => {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value)
+    const fields = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+    return `${fields.year}-${fields.month}-${fields.day}`
+  }
+
+  try {
+    return format(timeZone)
+  } catch {
+    return format("UTC")
+  }
+}
+
+// Нижняя и верхняя даты, допустимые в форме предзаказа
+export function getPreorderDateBounds(now: Date, timeZone: string) {
+  const minDate = getLocalDateString(now, timeZone)
+  const maxDateValue = new Date(`${minDate}T00:00:00.000Z`)
+  maxDateValue.setUTCDate(maxDateValue.getUTCDate() + PREORDER_MAX_DAYS_AHEAD)
+  return { minDate, maxDate: maxDateValue.toISOString().slice(0, 10) }
+}
+
+// Представляет момент времени как компоненты местных часов в заданной зоне
+function zonedClockParts(value: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(value)
+  const fields = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return { year: Number(fields.year), month: Number(fields.month), day: Number(fields.day), hour: Number(fields.hour), minute: Number(fields.minute) }
+}
+
+// Преобразует выбранные местные дату и время в абсолютный момент с учётом летнего времени
+function localDateTimeToInstant(date: string, time: string, timeZone: string) {
+  const [year, month, day] = date.split("-").map(Number)
+  const [hour, minute] = time.split(":").map(Number)
+  const targetClock = Date.UTC(year, month - 1, day, hour, minute)
+  let timestamp = targetClock
+
+  try {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const local = zonedClockParts(new Date(timestamp), timeZone)
+      const representedClock = Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute)
+      const correction = targetClock - representedClock
+      if (correction === 0) break
+      timestamp += correction
+    }
+
+    const verified = zonedClockParts(new Date(timestamp), timeZone)
+    if (verified.year !== year || verified.month !== month || verified.day !== day || verified.hour !== hour || verified.minute !== minute) return null
+    return new Date(timestamp)
+  } catch {
+    return null
+  }
+}
+
+// Проверяет будущий слот по часовому поясу, рабочему дню и интервалам магазина
+export function resolvePreorderDateTime(
+  date: string,
+  time: string,
+  timeZone: string,
+  schedule: PublicWorkingHours[],
+  now = new Date(),
+) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
+
+  const localDate = new Date(`${date}T00:00:00.000Z`)
+  if (!Number.isFinite(localDate.getTime()) || localDate.toISOString().slice(0, 10) !== date) return null
+  const { minDate, maxDate } = getPreorderDateBounds(now, timeZone)
+  if (date < minDate || date > maxDate) return null
+
+  const weekdaySchedule = schedule.find((day) => day.weekday === localDate.getUTCDay())
+  if (!weekdaySchedule || weekdaySchedule.isClosed) return null
+
+  const selectedMinute = minutes(time)
+  const insideHours = parseIntervals(weekdaySchedule.intervals).some((interval) => {
+    const start = minutes(interval.open)
+    const end = minutes(interval.close)
+    return start <= end ? selectedMinute >= start && selectedMinute < end : selectedMinute >= start || selectedMinute < end
+  })
+  if (!insideHours) return null
+
+  const scheduledFor = localDateTimeToInstant(date, time, timeZone)
+  return scheduledFor && scheduledFor > now ? scheduledFor : null
 }

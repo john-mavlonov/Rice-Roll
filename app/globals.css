@@ -154,6 +154,15 @@
   html {
     scroll-behavior: smooth;
   }
+  svg.lucide {
+    flex-shrink: 0;
+    stroke-width: 1.75;
+    transition: color 160ms ease;
+  }
+  svg.lucide:not([data-icon]):not([class*="size-"]):not([class*="w-"]):not([class*="h-"]) {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+  }
   body {
     /* Цвет фона и текста из темы */
     @apply bg-background text-foreground;

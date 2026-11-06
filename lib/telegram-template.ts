@@ -16,6 +16,8 @@ export const DEFAULT_TELEGRAM_ORDER_TEMPLATE = `🍣 Новый заказ №{o
 
 📍 Адрес: {address}
 💳 Оплата: {payment_method}
+📦 Получение: {fulfillment}
+🗓 Предзаказ: {preorder}
 
 💬 Комментарий: {comment}`
 
@@ -47,6 +49,8 @@ export const TELEGRAM_TEMPLATE_VARIABLES = [
   { key: "distance", description: "Расстояние доставки; если не рассчитано, будет показано «—»." },
   // Признак адреса вне зоны
   { key: "out_of_zone", description: "Отмечен ли адрес как находящийся вне обычной зоны доставки." },
+  // Предзаказ и запрошенное время получения
+  { key: "preorder", description: "«Нет» для обычного заказа или «Да, дата и время» для предзаказа." },
 ] as const
 
 // Тип: допустимые имена переменных шаблона

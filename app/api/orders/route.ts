@@ -23,7 +23,7 @@ import { logAppEvent } from "@/lib/app-logger"
 // Ограничение частоты запросов
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 // Определение, открыт ли ресторан сейчас
-import { getRestaurantStatus } from "@/lib/schedule"
+import { getRestaurantStatus, resolvePreorderDateTime } from "@/lib/schedule"
 // Отправка заказа в Telegram
 import { sendTelegramOrder } from "@/lib/telegram"
 
@@ -101,9 +101,9 @@ export async function POST(request: Request) {
   // Основная логика создания заказа
   try {
     // Защита от дублей: если заказ с таким ключом уже есть — возвращаем его
-    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true } })
+    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
     // Возвращаем ранее созданный заказ
-    if (existing) return NextResponse.json({ orderNumber: existing.orderNumber, total: existing.total.toString(), outOfZone: existing.outOfZone, addressVerificationStatus: existing.addressVerificationStatus })
+    if (existing) return NextResponse.json({ orderNumber: existing.orderNumber, total: existing.total.toString(), outOfZone: existing.outOfZone, addressVerificationStatus: existing.addressVerificationStatus, scheduledFor: existing.scheduledFor?.toISOString() ?? null })
 
     // Параллельно загружаем настройки магазина, доставки и график работы
     const [settings, delivery, workingHours] = await Promise.all([
@@ -118,8 +118,15 @@ export async function POST(request: Request) {
     if (!settings || !delivery) return errorResponse("Настройки ресторана ещё не заполнены.", 503)
     // Определяем, открыт ли ресторан сейчас
     const status = getRestaurantStatus({ acceptingOrders: settings.acceptingOrders, timeZone: settings.timeZone }, workingHours)
-    // Если закрыт — отказываем с понятным текстом
-    if (!status.isOpen) return errorResponse(status.label, 409)
+    const hasPreorderSelection = Boolean(input.scheduledDate && input.scheduledTime)
+    let scheduledFor: Date | null = null
+    if (hasPreorderSelection) {
+      if (!settings.preordersEnabled || !settings.acceptingOrders) return errorResponse("Предзаказы сейчас недоступны.", 409)
+      scheduledFor = resolvePreorderDateTime(input.scheduledDate, input.scheduledTime, settings.timeZone, workingHours)
+      if (!scheduledFor) return errorResponse(`Выберите будущие дату и время в пределах ${30} дней и графика работы ресторана.`, 400)
+    }
+    // Когда ресторан закрыт по графику, разрешаем заказ только как предзаказ
+    if (!status.isOpen && !scheduledFor) return errorResponse(status.label, 409)
     // Самовывоз должен быть включён
     if (input.fulfillment === "PICKUP" && !delivery.pickupEnabled) return errorResponse("Самовывоз сейчас недоступен.", 409)
     // Доставка должна быть включена
@@ -245,6 +252,8 @@ export async function POST(request: Request) {
       total: new Prisma.Decimal(fromCents(totalCents)),
       // Комментарий клиента
       comment: input.comment || null,
+      // Запрошенное время получения (в UTC) или null для обычного заказа
+      scheduledFor,
       // Позиции заказа создаются вместе с ним
       items: {
         create: products.map((product) => {
@@ -281,9 +290,9 @@ export async function POST(request: Request) {
       // P2002 — нарушение уникальности: параллельный дубль того же заказа
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         // Находим уже созданный заказ
-        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true } })
+        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
         // Возвращаем его вместо ошибки
-        if (duplicate) return NextResponse.json({ orderNumber: duplicate.orderNumber, total: duplicate.total.toString(), outOfZone: duplicate.outOfZone, addressVerificationStatus: duplicate.addressVerificationStatus }, { headers: { "Cache-Control": "no-store" } })
+        if (duplicate) return NextResponse.json({ orderNumber: duplicate.orderNumber, total: duplicate.total.toString(), outOfZone: duplicate.outOfZone, addressVerificationStatus: duplicate.addressVerificationStatus, scheduledFor: duplicate.scheduledFor?.toISOString() ?? null }, { headers: { "Cache-Control": "no-store" } })
       }
       // Остальные ошибки обрабатываются внешним catch
       throw error
@@ -294,12 +303,14 @@ export async function POST(request: Request) {
 
     // Уведомляем владельца в Telegram
     try {
-      // Отправляем сообщение
-      await sendTelegramOrder(order)
-      // Отмечаем в заказе время отправки
-      await prisma.order.update({ where: { id: order.id }, data: { telegramSentAt: new Date(), telegramError: null } })
-      // Записываем успех
-      await logAppEvent({ level: "INFO", category: "notifications", event: "telegram.order_sent", message: "Order notification was sent to Telegram.", route: "/api/orders", statusCode: 200 })
+      // Отправляем сообщение, если Telegram настроен и уведомления включены
+      const notificationSent = await sendTelegramOrder(order)
+      if (notificationSent) {
+        // Отмечаем в заказе время отправки
+        await prisma.order.update({ where: { id: order.id }, data: { telegramSentAt: new Date(), telegramError: null } })
+        // Записываем успех
+        await logAppEvent({ level: "INFO", category: "notifications", event: "telegram.order_sent", message: "Order notification was sent to Telegram.", route: "/api/orders", statusCode: 200 })
+      }
     } catch (error) {
       // Заказ уже сохранён, поэтому сбой Telegram не ломает оформление
       await logAppEvent({ level: "WARN", category: "notifications", event: "telegram.order_failed", message: "Order was saved, but its Telegram notification failed.", route: "/api/orders", statusCode: error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 502, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
@@ -308,7 +319,7 @@ export async function POST(request: Request) {
     }
 
     // Возвращаем клиенту номер и сумму заказа
-    return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), outOfZone: order.outOfZone, addressVerificationStatus: order.addressVerificationStatus }, { status: 201, headers: { "Cache-Control": "no-store" } })
+    return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), outOfZone: order.outOfZone, addressVerificationStatus: order.addressVerificationStatus, scheduledFor: order.scheduledFor?.toISOString() ?? null }, { status: 201, headers: { "Cache-Control": "no-store" } })
   } catch (error) {
     // Непредвиденная ошибка сервера
     await logAppEvent({ level: "ERROR", category: "orders", event: "order.create_failed", message: "Order could not be completed due to a server error.", route: "/api/orders", statusCode: 500, durationMs: Date.now() - startedAt, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })

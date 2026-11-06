@@ -460,6 +460,8 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const contactWidgetEnabled = formData.get("contactWidgetEnabled") === "on"
   const contactWidgetUrl = field(formData, "contactWidgetUrl")
   const contactWidgetIcon = field(formData, "contactWidgetIcon")
+  const contactWidgetLabel = field(formData, "contactWidgetLabel")
+  const preordersEnabled = formData.get("preordersEnabled") === "on"
   // Проверка длины текстовых полей
   const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
   // Ссылки на соцсети должны быть https или пустыми
@@ -471,12 +473,13 @@ export async function updateStoreSettingsAction(formData: FormData) {
   // Ссылка кнопки связи должна вести на сайт по HTTP(S); для включённой кнопки она обязательна
   const validContactWidgetUrl = contactWidgetUrl.length <= 2048 && (!contactWidgetUrl || (() => { try { const url = new URL(contactWidgetUrl); return url.protocol === "https:" || url.protocol === "http:" } catch { return false } })()) && (!contactWidgetEnabled || Boolean(contactWidgetUrl))
   const validContactWidgetIcon = isContactWidgetIcon(contactWidgetIcon)
+  const validContactWidgetLabel = contactWidgetLabel.length <= 60
   // Проверка часового пояса
   let validTimeZone = false
   // Если браузерный API принимает пояс — он существует
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
   // Если хоть одна проверка не пройдена (включая цвета и логотип) — ошибка
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
   // Читаем прежнее название, чтобы синхронно заменить его в сохранённом контенте
   const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true } })
@@ -509,6 +512,8 @@ export async function updateStoreSettingsAction(formData: FormData) {
     contactWidgetEnabled,
     contactWidgetUrl,
     contactWidgetIcon,
+    contactWidgetLabel,
+    preordersEnabled,
   }
   // Сохраняем настройки и связанные тексты атомарно
   await prisma.$transaction(async (tx) => {
@@ -525,6 +530,36 @@ export async function updateStoreSettingsAction(formData: FormData) {
   refreshStorefront()
   // Возвращаем на страницу настроек
   redirect("/admin/settings?saved=1")
+}
+
+// Сохраняет выбранные цвета для повторного применения в настройках бренда.
+export async function saveBrandPaletteAction(
+  _previousState: { status: "idle" | "success" | "error"; message: string },
+  formData: FormData,
+): Promise<{ status: "idle" | "success" | "error"; message: string }> {
+  await requireAdmin()
+  const name = field(formData, "brandPaletteName")
+  const primaryColor = field(formData, "primaryColor")
+  const secondaryColor = field(formData, "secondaryColor")
+  const accentColor = field(formData, "accentColor")
+  const validColors = [primaryColor, secondaryColor, accentColor].every((color) => hexColorSchema.safeParse(color).success)
+
+  if (name.length < 2 || name.length > 40 || !validColors) {
+    return { status: "error", message: "Укажите название до 40 символов и проверьте все три цвета." }
+  }
+
+  try {
+    const existing = await prisma.brandPalette.findFirst({ where: { name }, select: { id: true } })
+    const data = { name, primaryColor, secondaryColor, accentColor }
+    if (existing) await prisma.brandPalette.update({ where: { id: existing.id }, data })
+    else await prisma.brandPalette.create({ data })
+  } catch (error) {
+    await logAppEvent({ level: "ERROR", category: "admin", event: "brand.palette_save_failed", message: "Brand palette could not be saved.", route: "admin.settings", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    return { status: "error", message: "Не удалось сохранить палитру. Попробуйте ещё раз." }
+  }
+
+  revalidatePath("/admin/settings")
+  return { status: "success", message: "Палитра сохранена. Вы можете продолжить экспериментировать." }
 }
 
 // Какие страницы показывать в футере
@@ -594,14 +629,16 @@ export async function updatePaymentSettingsAction(formData: FormData) {
   const recipientName = field(formData, "recipientName")
   const transferDetails = field(formData, "transferDetails")
   const instructions = field(formData, "instructions")
+  const showInstructions = formData.get("showInstructions") === "on"
   const qrCodeImage = field(formData, "qrCodeImage")
   // Проверяем длины и безопасность картинки QR
   if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) redirect("/admin/settings?error=payment")
   // Создаём или обновляем настройки оплаты
   await prisma.paymentSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", bankName, recipientName, transferDetails, instructions, qrCodeImage: qrCodeImage || null },
-    update: { bankName, recipientName, transferDetails, instructions, qrCodeImage: qrCodeImage || null },
+  create: { id: "default", bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
+  update: { bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
+
   })
   // Обновляем витрину
   refreshStorefront()
@@ -678,6 +715,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const telegramChatId = field(formData, "telegramChatId")
   // Шаблон сообщения (пробелы и переносы сохраняем)
   const telegramOrderTemplate = rawField(formData, "telegramOrderTemplate")
+  const telegramOrderNotificationsEnabled = formData.get("telegramOrderNotificationsEnabled") === "on"
   // Ключ Яндекса
   const yandexGeocoderApiKey = field(formData, "yandexGeocoderApiKey")
   // Флажки «очистить сохранённое значение»
@@ -729,6 +767,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       // Chat ID: очищаем или берём новый
       telegramChatId: clearTelegramChatId ? null : telegramChatId || null,
       telegramOrderTemplate,
+      telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
     },
     update: {
@@ -736,6 +775,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       // Chat ID: очищаем, берём новый или оставляем прежний
       telegramChatId: clearTelegramChatId ? null : telegramChatId || current?.telegramChatId || null,
       telegramOrderTemplate,
+      telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
     },
   })
@@ -861,10 +901,12 @@ export async function retryTelegramAction(formData: FormData) {
   if (!order) redirect("/admin/orders?error=not-found")
   // Пробуем отправить
   try {
-    // Отправляем сообщение
-    await sendTelegramOrder(order)
-    // Отмечаем успешную отправку
-    await prisma.order.update({ where: { id }, data: { telegramSentAt: new Date(), telegramError: null } })
+  // Явный ручной повтор не зависит от автоматического переключателя
+  const notificationSent = await sendTelegramOrder(order, { force: true })
+  if (!notificationSent) throw new Error("Telegram is not configured")
+  // Отмечаем успешную отправку
+  await prisma.order.update({ where: { id }, data: { telegramSentAt: new Date(), telegramError: null } })
+
   } catch {
     // Сохраняем пометку об ошибке
     await prisma.order.update({ where: { id }, data: { telegramError: "Не удалось отправить уведомление в Telegram." } })

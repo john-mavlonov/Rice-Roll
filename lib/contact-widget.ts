@@ -5,6 +5,7 @@ export const CONTACT_WIDGET_ICON_OPTIONS = [
   { value: "send", label: "Отправить" },
   { value: "headset", label: "Поддержка" },
   { value: "phone", label: "Телефон" },
+  { value: "telegram", label: "Telegram" },
 ] as const
 
 export type ContactWidgetIcon = (typeof CONTACT_WIDGET_ICON_OPTIONS)[number]["value"]

@@ -1,5 +1,6 @@
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { BrandPaletteControls } from "@/components/admin/brand-palette-controls"
 // Поле загрузки изображения по ссылке или файлом
 import { ImageUrlField } from "@/components/admin/image-fields"
 // Кнопка проверки Telegram
@@ -60,11 +61,12 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   // Читаем параметры адреса
   const params = await searchParams
   // Параллельно загружаем настройки, часы работы и интеграции
-  const [context, hours, integrations, adminPath] = await Promise.all([
+  const [context, hours, integrations, adminPath, palettes] = await Promise.all([
     getStoreContext(),
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
     getIntegrationConfig(),
     getAdminPath(),
+    prisma.brandPalette.findMany({ orderBy: { updatedAt: "desc" }, take: 24, select: { id: true, name: true, primaryColor: true, secondaryColor: true, accentColor: true } }),
   ])
   // Часы работы по номеру дня недели для быстрого доступа
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
@@ -128,7 +130,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
                 </label>
               </div>
               <div><Label htmlFor="contact-widget-url">Ссылка на чат или контакт</Label><Input id="contact-widget-url" name="contactWidgetUrl" type="url" maxLength={2048} defaultValue={settings.contactWidgetUrl} className="mt-2" placeholder="https://t.me/…" /><p className="mt-2 text-xs text-muted-foreground">При включённой кнопке нужна ссылка с http:// или https://.</p></div>
-              <div><Label htmlFor="contact-widget-icon">Иконка кнопки</Label><select id="contact-widget-icon" name="contactWidgetIcon" defaultValue={settings.contactWidgetIcon} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{CONTACT_WIDGET_ICON_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><p className="mt-2 text-xs text-muted-foreground">Можно выбрать один из шести встроенных значков.</p></div>
+              <div><Label htmlFor="contact-widget-icon">Иконка кнопки</Label><select id="contact-widget-icon" name="contactWidgetIcon" defaultValue={settings.contactWidgetIcon} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{CONTACT_WIDGET_ICON_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><p className="mt-2 text-xs text-muted-foreground">В том числе фирменный значок Telegram.</p></div>
+              <div className="sm:col-span-2"><Label htmlFor="contact-widget-label">Подпись кнопки</Label><Input id="contact-widget-label" name="contactWidgetLabel" maxLength={60} defaultValue={settings.contactWidgetLabel} className="mt-2" placeholder="Заказать через бота" /><p className="mt-2 text-xs leading-5 text-muted-foreground">На телефоне показывается компактная иконка; на широком экране — значок и эта подпись.</p></div>
             </fieldset>
             {/* Email для связи */}
             <div><Label htmlFor="store-email">Email для связи</Label><Input id="store-email" name="email" type="email" maxLength={254} defaultValue={settings.email} className="mt-2" placeholder="hello@example.com" /></div>
@@ -142,14 +145,13 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           </div>
           {/* Логотип */}
           <div><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
-          {/* Палитра бренда: три цвета */}
-          <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-3"><legend className="px-1 text-xs font-semibold">Палитра бренда</legend>
-            <div><Label htmlFor="primary-color">Основной цвет</Label><Input id="primary-color" type="color" name="primaryColor" defaultValue={settings.primaryColor} className="mt-2 h-12 p-1" /></div>
-            <div><Label htmlFor="secondary-color">Дополнительный цвет</Label><Input id="secondary-color" type="color" name="secondaryColor" defaultValue={settings.secondaryColor} className="mt-2 h-12 p-1" /></div>
-            <div><Label htmlFor="accent-color">Акцентный цвет</Label><Input id="accent-color" type="color" name="accentColor" defaultValue={settings.accentColor} className="mt-2 h-12 p-1" /></div>
-          </fieldset>
-          {/* Ручное включение и отключение приёма заказов */}
-          <label className="flex items-center gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="size-4 accent-[var(--store-primary)]" /><span><strong>Принимать заказы</strong><span className="mt-1 block text-xs text-muted-foreground">Ручное включение или приостановка оформления.</span></span></label>
+          {/* Цвета бренда и сохранённые комбинации */}
+          <BrandPaletteControls initialColors={{ primaryColor: settings.primaryColor, secondaryColor: settings.secondaryColor, accentColor: settings.accentColor }} palettes={palettes} />
+          {/* Раздельное управление обычными заказами и предзаказами */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время.</span></span></label>
+            <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="preordersEnabled" defaultChecked={settings.preordersEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Разрешить предзаказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Клиенты смогут выбрать свободное время в графике — в том числе когда ресторан закрыт.</span></span></label>
+          </div>
           {/* Настройка верхней плашки со статусом */}
           <fieldset className="grid gap-4 rounded-2xl border border-border/70 p-4 md:grid-cols-2"><legend className="px-1 text-xs font-semibold">Плашка режима работы</legend>
             <div><Label htmlFor="status-banner-mode">Когда показывать</Label><select id="status-banner-mode" name="statusBannerMode" required defaultValue={settings.statusBannerMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="ALWAYS">Показывать всегда</option><option value="OPEN">Только во время работы</option><option value="CLOSED">Только в нерабочее время</option><option value="HIDDEN">Не показывать</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">Режим учитывает расписание и состояние приёма заказов.</p></div>
@@ -221,7 +223,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПЕРЕВОД</p><h2 className="font-display mt-2 text-2xl">Реквизиты оплаты</h2><p className="mt-2 text-xs text-muted-foreground">Ссылки и QR появятся после подтверждения заказа. Не сохраняйте секреты платёжных сервисов в этих полях.</p></div>
         <form action={updatePaymentSettingsAction} className="space-y-5">
           {/* Банк, получатель, номер для перевода и инструкция */}
-          <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="bank-name">Банк</Label><Input id="bank-name" name="bankName" maxLength={100} defaultValue={payment.bankName} className="mt-2" /></div><div><Label htmlFor="recipient-name">Получатель</Label><Input id="recipient-name" name="recipientName" maxLength={140} defaultValue={payment.recipientName} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="transfer-details">Номер карты или телефона для перевода</Label><Input id="transfer-details" name="transferDetails" maxLength={180} defaultValue={payment.transferDetails} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="payment-instructions">Инструкция</Label><Textarea id="payment-instructions" name="instructions" maxLength={500} defaultValue={payment.instructions} className="mt-2 min-h-20" /></div></div>
+          <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="bank-name">Банк</Label><Input id="bank-name" name="bankName" maxLength={100} defaultValue={payment.bankName} className="mt-2" /></div><div><Label htmlFor="recipient-name">Получатель</Label><Input id="recipient-name" name="recipientName" maxLength={140} defaultValue={payment.recipientName} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="transfer-details">Номер карты или телефона для перевода</Label><Input id="transfer-details" name="transferDetails" maxLength={180} defaultValue={payment.transferDetails} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="payment-instructions">Инструкция</Label><Textarea id="payment-instructions" name="instructions" maxLength={500} defaultValue={payment.instructions} className="mt-2 min-h-20" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Текст можно изменить или оставить скрытым для покупателя.</p></div><label className="md:col-span-2 flex items-start gap-3 rounded-xl bg-secondary/40 p-4"><input id="show-payment-instructions" type="checkbox" name="showInstructions" defaultChecked={payment.showInstructions} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong className="text-sm">Показывать инструкцию после оформления</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Если снять отметку, реквизиты и QR-код останутся доступны, а текст инструкции не появится.</span></span></label></div>
           {/* QR-код оплаты */}
           <div><Label>QR-код оплаты</Label><div className="mt-2"><ImageUrlField name="qrCodeImage" initialUrl={payment.qrCodeImage ?? ""} label="QR-код для оплаты" /></div></div>
           <Button type="submit" className="rounded-full">Сохранить реквизиты</Button>
@@ -242,6 +244,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               {/* Chat ID или имя канала */}
               <div className="flex flex-col gap-2"><Label htmlFor="telegram-chat-id">Chat ID или @канал</Label><Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @restaurant_orders" /></div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramChatId" className="size-4" />Очистить chat ID</label>
+              <label className="flex items-start gap-3 rounded-xl bg-secondary/40 p-4"><input type="checkbox" name="telegramOrderNotificationsEnabled" defaultChecked={integrations.telegramOrderNotificationsEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong className="text-sm">Отправлять уведомления о новых заказах</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Владелец получит подробное сообщение по сохранённому шаблону. Тестовое сообщение можно отправить отдельно.</span></span></label>
               {/* Статус подключения и кнопка тестового сообщения */}
               <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${telegramConfigured ? "text-foreground" : "text-muted-foreground"}`}>{telegramConfigured ? "Бот настроен." : "Бот пока не подключён."}</p><TelegramTestButton configured={telegramConfigured} /></div>
             </section>

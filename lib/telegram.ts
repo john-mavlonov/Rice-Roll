@@ -17,7 +17,7 @@ const orderWithItems = {
 // Тип заказа вместе с его позициями
 type OrderForNotification = Prisma.OrderGetPayload<{ include: typeof orderWithItems }>
 // Тип рабочих настроек Telegram
-type TelegramConfig = { token: string; chatId: string; orderTemplate: string }
+type TelegramConfig = { token: string; chatId: string; orderTemplate: string; orderNotificationsEnabled: boolean }
 
 // Тип ответа Telegram API
 type TelegramApiResponse = {
@@ -38,7 +38,7 @@ async function telegramConfig(): Promise<TelegramConfig | null> {
   // Идентификатор чата без пробелов
   const chatId = integrations.telegramChatId?.trim()
   // Если есть и токен, и чат — возвращаем настройки, иначе null
-  return token && chatId ? { token, chatId, orderTemplate: integrations.telegramOrderTemplate } : null
+  return token && chatId ? { token, chatId, orderTemplate: integrations.telegramOrderTemplate, orderNotificationsEnabled: integrations.telegramOrderNotificationsEnabled } : null
 }
 
 // Универсальный запрос к Telegram Bot API
@@ -81,11 +81,10 @@ export async function testTelegramConnection() {
 }
 
 // Отправляет уведомление о новом заказе в Telegram
-export async function sendTelegramOrder(order: OrderForNotification) {
-  // Загружаем настройки
+export async function sendTelegramOrder(order: OrderForNotification, options: { force?: boolean } = {}) {
   const config = await telegramConfig()
-  // Без настроек отправлять нечего
-  if (!config) throw new Error("Telegram notification is not configured")
+  if (!config || (!options.force && !config.orderNotificationsEnabled)) return false
+  const { settings } = await getStoreContext()
 
   // Готовим значения для переменных шаблона
   const values: TelegramOrderTemplateValues = {
@@ -111,6 +110,8 @@ export async function sendTelegramOrder(order: OrderForNotification) {
     payment_method: order.paymentMethod === "TRANSFER" ? "Перевод" : "Наличные при самовывозе",
     // Понятное название способа получения
     fulfillment: order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз",
+    // Предзаказ с датой и временем в часовом поясе магазина
+    preorder: order.scheduledFor ? `Да, ${new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: settings.timeZone }).format(order.scheduledFor)}` : "Нет",
     // Комментарий или прочерк
     comment: order.comment?.trim() || "—",
     // Расстояние в километрах, если оно рассчитано
@@ -140,6 +141,7 @@ export async function sendTelegramOrder(order: OrderForNotification) {
     // Отключаем превью ссылок
     disable_web_page_preview: true,
   })
+  return true
 }
 
 // Отправляет тестовое сообщение

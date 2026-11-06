@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation"
 // SWR: запрос данных с кэшем
 import useSWR from "swr"
 // Иконки: ошибка, успех, загрузка, метка, магазин
-import { AlertCircle, CheckCircle2, LoaderCircle, MapPin, Store } from "lucide-react"
+import { AlertCircle, CalendarDays, CheckCircle2, Clock3, LoaderCircle, MapPin, Store } from "lucide-react"
 // Всплывающие уведомления
 import { toast } from "sonner"
 // Блок-сообщение
@@ -30,26 +30,55 @@ import { formatPrice, fromCents } from "@/lib/format"
 // Тип статуса «открыто/закрыто»
 import type { RestaurantStatus } from "@/lib/schedule"
 // Тип настроек доставки
-import type { PublicDeliverySettings } from "@/lib/storefront"
+import type { PublicDeliverySettings, PublicWorkingHours } from "@/lib/storefront"
 
 // Ответ сервера с расчётом доставки
 type DeliveryEstimate = { databaseReady: boolean; configured: boolean; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; extraKm?: number; deliveryFee?: string; error?: string }
 // Ответ сервера на создание заказа
-type OrderResult = { orderNumber?: string; total?: string; error?: string; outOfZone?: boolean }
+type OrderResult = { orderNumber?: string; total?: string; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
 // Загрузчик расчёта доставки для SWR
 const fetcher = async (url: string): Promise<DeliveryEstimate> => {
   const response = await fetch(url, { cache: "no-store" })
   return response.json() as Promise<DeliveryEstimate>
 }
 
+// Показывает рабочие интервалы выбранного дня по расписанию ресторана
+function hoursForDate(date: string, schedule: PublicWorkingHours[]) {
+  if (!date) return "Выберите дату, чтобы увидеть часы работы."
+  const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay()
+  const day = schedule.find((entry) => entry.weekday === weekday)
+  if (!day || day.isClosed) return "В этот день ресторан закрыт."
+  if (!Array.isArray(day.intervals)) return "График на эту дату не указан."
+  const intervals = day.intervals.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return []
+    const interval = entry as Record<string, unknown>
+    return typeof interval.open === "string" && typeof interval.close === "string" ? [`${interval.open}–${interval.close}`] : []
+  })
+  return intervals.length ? `Можно выбрать время в интервале: ${intervals.join(", ")}.` : "График на эту дату не указан."
+}
+
 // Форма оформления заказа: способ получения, контакты, оплата и сводка
-export function CheckoutForm({ status, delivery, geocoderConfigured }: { status: RestaurantStatus; delivery: PublicDeliverySettings; geocoderConfigured: boolean }) {
+export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEnabled, workingHours, minPreorderDate, maxPreorderDate }: {
+  status: RestaurantStatus
+  delivery: PublicDeliverySettings
+  geocoderConfigured: boolean
+  preordersEnabled: boolean
+  workingHours: PublicWorkingHours[]
+  minPreorderDate: string
+  maxPreorderDate: string
+}) {
   const router = useRouter()
   const { items, subtotalCents, clearCart, isHydrated } = useCart()
   // Способ получения: по умолчанию доставка, если доступны оба варианта; иначе тот, что включён
   const [fulfillment, setFulfillment] = useState<"DELIVERY" | "PICKUP">(delivery.deliveryEnabled && delivery.pickupEnabled ? "DELIVERY" : delivery.pickupEnabled ? "PICKUP" : "DELIVERY")
   // Способ оплаты: перевод или наличные
   const [paymentMethod, setPaymentMethod] = useState<"TRANSFER" | "CASH">("TRANSFER")
+  // Предзаказ обязателен, когда магазин закрыт по расписанию
+  const [isPreorder, setIsPreorder] = useState(preordersEnabled && !status.isOpen)
+  const [scheduledDate, setScheduledDate] = useState("")
+  const [scheduledTime, setScheduledTime] = useState("")
+  const preorderRequired = preordersEnabled && !status.isOpen
+  const preorderSelected = preorderRequired || isPreorder
   // Поля формы
   const [customerName, setCustomerName] = useState("")
   const [phone, setPhone] = useState("")
@@ -102,8 +131,12 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
       setError("Добавьте блюда в корзину перед оформлением")
       return
     }
-    if (!status.isOpen) {
+    if (!status.isOpen && !preordersEnabled) {
       setError(status.label)
+      return
+    }
+    if (preorderSelected && (!scheduledDate || !scheduledTime)) {
+      setError("Выберите дату и время предзаказа")
       return
     }
     if (minimumNotMet) {
@@ -136,6 +169,8 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
           address: fulfillment === "DELIVERY" ? address : "",
           comment,
           website,
+          scheduledDate: preorderSelected ? scheduledDate : "",
+          scheduledTime: preorderSelected ? scheduledTime : "",
           // Цены не отправляем: сервер возьмёт их из базы
           items: items.map(({ productId, quantity }) => ({ productId, quantity })),
         }),
@@ -155,6 +190,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
           orderNumber: result.orderNumber,
           createdAt: new Date().toISOString(),
           fulfillment,
+          scheduledFor: result.scheduledFor ?? null,
           total: result.total ?? fromCents(totalCents),
           items: items.map((item) => ({ productId: item.productId, name: item.name, imageUrl: item.imageUrl, imageAlt: item.imageAlt, quantity: item.quantity, price: item.price })),
         }
@@ -184,7 +220,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
     <form onSubmit={submitOrder} className="grid gap-8 lg:grid-cols-[1fr_390px] lg:items-start">
       <div className="space-y-6">
         {/* Предупреждение, если ресторан сейчас закрыт */}
-        {!status.isOpen && <Alert><AlertCircle aria-hidden="true" /><AlertTitle>Сейчас заказы не принимаются</AlertTitle><AlertDescription>{status.label}{status.nextOpening ? ` · ${status.nextOpening}` : ""}</AlertDescription></Alert>}
+        {!status.isOpen && <Alert><AlertCircle aria-hidden="true" /><AlertTitle>{preordersEnabled ? "Ресторан сейчас закрыт" : "Сейчас заказы не принимаются"}</AlertTitle><AlertDescription>{preordersEnabled ? "Можно оформить предзаказ на дату и время в рабочем графике." : status.label}{!preordersEnabled && status.nextOpening ? ` · ${status.nextOpening}` : ""}</AlertDescription></Alert>}
         {/* Шаг 1: способ получения */}
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
           <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">01</span><div><h2 className="font-display text-2xl">Как получить заказ</h2><p className="mt-1 text-xs text-muted-foreground">Выберите удобный вариант</p></div></div>
@@ -225,6 +261,25 @@ export function CheckoutForm({ status, delivery, geocoderConfigured }: { status:
                 </Alert>
               )}
             </div>
+          )}
+          {preordersEnabled && (
+            <fieldset className="mt-5 rounded-2xl border border-border/70 p-4 sm:p-5">
+              <legend className="px-1 text-sm font-semibold">Время получения заказа</legend>
+              {preorderRequired ? (
+                <p className="text-xs leading-5 text-muted-foreground">Сейчас ресторан закрыт, поэтому выберите дату и время предзаказа. Заказ можно назначить только на рабочие часы.</p>
+              ) : (
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-secondary/35 p-3 text-sm">
+                  <input type="checkbox" checked={isPreorder} onChange={(event) => setIsPreorder(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--store-primary)]" />
+                  <span><span className="flex items-center gap-2 font-medium"><CalendarDays className="size-4" aria-hidden="true" />Заказать к определённому времени</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Выберите дату и время. Без отметки заказ оформится на ближайшее время.</span></span>
+                </label>
+              )}
+              {preorderSelected && (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div><Label htmlFor="preorder-date">Дата получения</Label><Input id="preorder-date" type="date" min={minPreorderDate} max={maxPreorderDate} required value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} aria-describedby="preorder-date-help" className="mt-2" /><p id="preorder-date-help" className="mt-2 text-[11px] leading-5 text-muted-foreground">Выберите дату в пределах ближайших 30 дней.</p></div>
+                  <div><Label htmlFor="preorder-time">Время получения</Label><Input id="preorder-time" type="time" required value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} aria-describedby="preorder-time-help" className="mt-2" /><p id="preorder-time-help" className="mt-2 text-[11px] leading-5 text-muted-foreground">{hoursForDate(scheduledDate, workingHours)}</p></div>
+                </div>
+              )}
+            </fieldset>
           )}
         </section>
 

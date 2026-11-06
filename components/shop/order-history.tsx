@@ -23,7 +23,7 @@ import type { ProductCardData } from "@/lib/storefront"
 // Позиция в истории заказа
 type HistoryItem = { productId: string; name: string; imageUrl: string; imageAlt: string; quantity: number; price: string }
 // Запись истории: заказ целиком
-type HistoryOrder = { orderNumber: string; createdAt: string; fulfillment: "DELIVERY" | "PICKUP"; total: string; items: HistoryItem[] }
+type HistoryOrder = { orderNumber: string; createdAt: string; fulfillment: "DELIVERY" | "PICKUP"; scheduledFor?: string | null; total: string; items: HistoryItem[] }
 // Ответ сервера со списком актуальных товаров
 type ProductResponse = { databaseReady: boolean; products: ProductCardData[] }
 // Ключ истории в localStorage (тот же, что использует форма оформления)
@@ -117,7 +117,7 @@ export function OrderHistory({ timeZone }: { timeZone: string }) {
         <article key={order.orderNumber} className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-4">
             {/* Номер, дата и способ получения */}
-            <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЗАКАЗ</p><h2 className="font-display mt-1 text-2xl">{order.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">{formatDateTime(order.createdAt, timeZone)} · {order.fulfillment === "PICKUP" ? "самовывоз" : "доставка"}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЗАКАЗ</p><h2 className="font-display mt-1 text-2xl">{order.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">{formatDateTime(order.createdAt, timeZone)} · {order.fulfillment === "PICKUP" ? "самовывоз" : "доставка"}</p>{order.scheduledFor && <p className="mt-2 text-xs font-medium text-foreground">Предзаказ на {formatDateTime(order.scheduledFor, timeZone)}</p>}</div>
             {/* Сумма и кнопка повтора */}
             <div className="text-right"><p className="font-semibold tabular-nums">{formatPrice(order.total)}</p><Button type="button" size="sm" className="mt-3 rounded-full" disabled={!data?.databaseReady} onClick={() => repeatOrder(order)}><RotateCcw data-icon="inline-start" aria-hidden="true" />Повторить</Button></div>
           </div>

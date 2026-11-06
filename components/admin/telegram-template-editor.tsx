@@ -38,6 +38,7 @@ const previewValues: TelegramOrderTemplateValues = {
   comment: "Позвонить за 10 минут",
   distance: "3,4 км",
   out_of_zone: "Нет",
+  preorder: "Да, 8 нояб. 2026 г., 18:00",
 }
 
 // Редактор шаблона уведомления о заказе с подсказками и предпросмотром

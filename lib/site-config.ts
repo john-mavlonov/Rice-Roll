@@ -56,6 +56,10 @@ export const DEFAULT_STORE_SETTINGS = {
   contactWidgetUrl: "",
   // Иконка кнопки связи
   contactWidgetIcon: "message-circle",
+  // Подпись плавающей кнопки связи
+  contactWidgetLabel: "",
+  // Предзаказы выключены, пока владелец их не включит
+  preordersEnabled: false,
 }
 
 // Настройки доставки по умолчанию
@@ -94,6 +98,8 @@ export const DEFAULT_PAYMENT_SETTINGS = {
   transferDetails: "",
   // Инструкция клиенту
   instructions: "Оплата переводом после подтверждения заказа.",
+  // Показывать инструкцию клиенту после заказа
+  showInstructions: true,
   // QR-код оплаты (пока не загружен)
   qrCodeImage: null,
 }

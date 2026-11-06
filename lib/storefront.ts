@@ -71,7 +71,7 @@ export type ProductCardData = {
 // Публичные настройки магазина (без секретов)
 export type PublicStoreSettings = Pick<StoreSettings,
   "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "telegramUrl" | "whatsappUrl" | "youtubeUrl" | "email" | "footerNote" | "logoUrl" |
-  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility" | "contactWidgetEnabled" | "contactWidgetUrl" | "contactWidgetIcon"
+  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "preordersEnabled" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility" | "contactWidgetEnabled" | "contactWidgetUrl" | "contactWidgetIcon" | "contactWidgetLabel"
 >
 
 // Публичные настройки доставки; денежные поля превращены в строки
@@ -81,7 +81,7 @@ export type PublicDeliverySettings = Pick<DeliverySettings,
 
 // Публичные настройки оплаты
 export type PublicPaymentSettings = Pick<PaymentSettings,
-  "id" | "bankName" | "recipientName" | "transferDetails" | "instructions" | "qrCodeImage"
+  "id" | "bankName" | "recipientName" | "transferDetails" | "instructions" | "showInstructions" | "qrCodeImage"
 >
 
 // Публичные данные баннера
@@ -218,7 +218,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Основные настройки магазина
     prisma.storeSettings.findUnique({
       where: { id: "default" },
-      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true, contactWidgetEnabled: true, contactWidgetUrl: true, contactWidgetIcon: true },
+      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true, contactWidgetEnabled: true, contactWidgetUrl: true, contactWidgetIcon: true, contactWidgetLabel: true, preordersEnabled: true },
     }),
     // Настройки доставки
     prisma.deliverySettings.findUnique({
@@ -228,7 +228,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Настройки оплаты
     prisma.paymentSettings.findUnique({
       where: { id: "default" },
-      select: { id: true, bankName: true, recipientName: true, transferDetails: true, instructions: true, qrCodeImage: true },
+      select: { id: true, bankName: true, recipientName: true, transferDetails: true, instructions: true, showInstructions: true, qrCodeImage: true },
     }),
     // График работы по дням недели
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" }, select: { weekday: true, isClosed: true, intervals: true } }),
@@ -270,7 +270,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       : DEFAULT_HOME_SECTIONS,
   }
   // Ключ кэша и параметры обновления
-}, ["nami-store-context-v6"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v7"], { revalidate: 120, tags: ["nami-storefront"] })
 
 // Публичная функция получения контекста магазина
 export async function getStoreContext(): Promise<StoreContext> {

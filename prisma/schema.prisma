@@ -260,6 +260,10 @@ model StoreSettings {
   contactWidgetUrl       String   @default("")
   // Ключ выбранной иконки кнопки связи
   contactWidgetIcon      String   @default("message-circle")
+  // Подпись плавающей кнопки связи
+  contactWidgetLabel     String   @default("")
+  // Разрешены ли клиентам предзаказы к выбранному времени
+  preordersEnabled       Boolean  @default(false)
   // Настраиваемый путь панели управления
   adminPath              String   @default("/admin")
   // Дата создания
@@ -345,6 +349,8 @@ model PaymentSettings {
   transferDetails String   @default("")
   // Инструкция для клиента
   instructions    String   @default("Оплата переводом после подтверждения заказа.")
+  // Показывать ли инструкцию клиенту после оформления
+  showInstructions Boolean @default(true)
   // Картинка QR-кода
   qrCodeImage     String?
   // Дата последнего изменения
@@ -361,6 +367,8 @@ model IntegrationSettings {
   telegramChatId             String?
   // Шаблон сообщения о заказе
   telegramOrderTemplate      String   @default("")
+  // Включена ли отправка подробных уведомлений о новых заказах
+  telegramOrderNotificationsEnabled Boolean @default(true)
   // Ключ Яндекс Геокодера в зашифрованном виде
   yandexGeocoderKeyEncrypted String?
   // Дата последнего изменения
@@ -399,6 +407,8 @@ model Order {
   total                     Decimal
   // Комментарий клиента
   comment                   String?
+  // Запрошенное клиентом время получения; null означает обычный заказ
+  scheduledFor              DateTime?
   // Когда уведомление ушло в Telegram
   telegramSentAt            DateTime?
   // Ошибка отправки в Telegram
@@ -445,6 +455,23 @@ model OrderItem {
 }
 
 // Журнал событий приложения (ошибки, входы, заказы)
+// Сохранённая палитра бренда для экспериментов с оформлением
+model BrandPalette {
+  // Уникальный идентификатор
+  id             String   @id @default(uuid())
+  // Название набора цветов
+  name           String
+  // Цвета палитры
+  primaryColor   String
+  secondaryColor String
+  accentColor    String
+  // Даты создания и последнего изменения
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
 model AppLog {
   // Уникальный идентификатор
   id         String   @id @default(cuid())

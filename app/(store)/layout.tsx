@@ -78,7 +78,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
         {/* Нижняя навигация для телефонов */}
         <MobileNav storeName={context.settings.name} />
         {/* Настраиваемая ссылка на внешний чат */}
-        <ContactWidget enabled={context.settings.contactWidgetEnabled} url={context.settings.contactWidgetUrl} icon={context.settings.contactWidgetIcon} storeName={context.settings.name} />
+        <ContactWidget enabled={context.settings.contactWidgetEnabled} url={context.settings.contactWidgetUrl} icon={context.settings.contactWidgetIcon} label={context.settings.contactWidgetLabel} />
       </ShopProviders>
       {/* Всплывающие уведомления в цветах бренда */}
       <Toaster position="top-right" richColors style={brandStyle} />

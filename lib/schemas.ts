@@ -18,6 +18,9 @@ export const orderSchema = z.object({
   paymentMethod: z.enum(["TRANSFER", "CASH"]),
   // Адрес доставки (необязателен при самовывозе)
   address: z.string().trim().max(400).optional().default(""),
+  // Локальная дата и время предзаказа в часовом поясе ресторана
+  scheduledDate: z.string().regex(/^(?:\d{4}-\d{2}-\d{2})?$/, "Проверьте дату предзаказа").optional().default(""),
+  scheduledTime: z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/, "Проверьте время предзаказа").optional().default(""),
   // Комментарий клиента
   comment: z.string().trim().max(600).optional().default(""),
   // Скрытое поле-ловушка для ботов: у человека всегда пустое
@@ -32,6 +35,10 @@ export const orderSchema = z.object({
   }).strict()).min(1, "Корзина пуста").max(30),
   // Дополнительные проверки, зависящие от нескольких полей
 }).superRefine((order, context) => {
+  // Дата и время предзаказа должны передаваться вместе
+  if (Boolean(order.scheduledDate) !== Boolean(order.scheduledTime)) {
+    context.addIssue({ code: "custom", path: [order.scheduledDate ? "scheduledTime" : "scheduledDate"], message: "Укажите дату и время предзаказа" })
+  }
   // Для доставки адрес обязателен
   if (order.fulfillment === "DELIVERY" && order.address.length < 6) {
     // Добавляем ошибку к полю адреса
