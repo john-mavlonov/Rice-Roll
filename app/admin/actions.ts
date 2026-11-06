@@ -39,6 +39,7 @@ import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 import { replaceBrandName } from "@/lib/brand"
 // Разрешённые иконки плавающей кнопки
 import { isContactWidgetIcon } from "@/lib/contact-widget"
+import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 
 // Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
 function redirect(destination: string): never {
@@ -463,7 +464,10 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const contactWidgetLabel = field(formData, "contactWidgetLabel")
   const preordersEnabled = formData.get("preordersEnabled") === "on"
   const preorderIntervalMinutes = Number(field(formData, "preorderIntervalMinutes"))
+  const deliveryPreorderLeadMinutes = Number(field(formData, "deliveryPreorderLeadMinutes"))
+  const pickupPreorderLeadMinutes = Number(field(formData, "pickupPreorderLeadMinutes"))
   const validPreorderInterval = [10, 15, 30].includes(preorderIntervalMinutes)
+  const validPreorderLeadTimes = [deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes].every((minutes) => PREORDER_LEAD_TIME_OPTIONS.some((option) => option === minutes))
   // Проверка длины текстовых полей
   const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
   // Ссылки на соцсети должны быть https или пустыми
@@ -481,7 +485,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   // Если браузерный API принимает пояс — он существует
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
   // Если хоть одна проверка не пройдена (включая цвета и логотип) — ошибка
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !validPreorderInterval || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !validPreorderInterval || !validPreorderLeadTimes || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
   // Читаем прежнее название, чтобы синхронно заменить его в сохранённом контенте
   const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true } })
@@ -517,6 +521,8 @@ export async function updateStoreSettingsAction(formData: FormData) {
     contactWidgetLabel,
     preordersEnabled,
     preorderIntervalMinutes,
+    deliveryPreorderLeadMinutes,
+    pickupPreorderLeadMinutes,
   }
   // Сохраняем настройки и связанные тексты атомарно
   await prisma.$transaction(async (tx) => {

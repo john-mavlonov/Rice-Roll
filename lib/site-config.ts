@@ -62,6 +62,10 @@ export const DEFAULT_STORE_SETTINGS = {
   preordersEnabled: false,
   // Интервал слотов предзаказа по умолчанию
   preorderIntervalMinutes: 15,
+  // Минимум времени на приготовление и доставку
+  deliveryPreorderLeadMinutes: 60,
+  // Минимум времени на приготовление самовывоза
+  pickupPreorderLeadMinutes: 30,
 }
 
 // Настройки доставки по умолчанию

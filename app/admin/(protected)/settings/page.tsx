@@ -31,6 +31,7 @@ import { getAdminPath } from "@/lib/admin-path"
 import { getIntegrationConfig } from "@/lib/integrations"
 // Список часовых поясов для выпадающего списка
 import { getTimeZoneOptions } from "@/lib/time-zones"
+import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 // Допустимые варианты иконки кнопки внешнего чата
 import { CONTACT_WIDGET_ICON_OPTIONS } from "@/lib/contact-widget"
 // Страницы, на которых можно скрыть футер, и разбор настройки
@@ -155,6 +156,10 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="preordersEnabled" defaultChecked={settings.preordersEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Разрешить предзаказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Клиенты смогут выбрать свободное время в графике — в том числе когда ресторан закрыт.</span></span></label>
           </div>
           <div className="max-w-sm"><Label htmlFor="preorder-interval-minutes">Шаг времени предзаказа</Label><select id="preorder-interval-minutes" name="preorderIntervalMinutes" defaultValue={settings.preorderIntervalMinutes} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value={10}>Каждые 10 минут</option><option value={15}>Каждые 15 минут</option><option value={30}>Каждые 30 минут</option></select><p className="mt-2 text-xs leading-relaxed text-muted-foreground">С этим шагом покупатель сможет выбрать время в прокручиваемом колесе.</p></div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><Label htmlFor="delivery-preorder-lead">Минимум до доставки</Label><select id="delivery-preorder-lead" name="deliveryPreorderLeadMinutes" required defaultValue={settings.deliveryPreorderLeadMinutes} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{PREORDER_LEAD_TIME_OPTIONS.map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Без дополнительного ожидания" : `${minutes} минут`}</option>)}</select><p className="mt-2 text-xs leading-5 text-muted-foreground">Ближайший слот будет с учётом приготовления и доставки.</p></div>
+            <div><Label htmlFor="pickup-preorder-lead">Минимум до самовывоза</Label><select id="pickup-preorder-lead" name="pickupPreorderLeadMinutes" required defaultValue={settings.pickupPreorderLeadMinutes} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{PREORDER_LEAD_TIME_OPTIONS.map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Без дополнительного ожидания" : `${minutes} минут`}</option>)}</select><p className="mt-2 text-xs leading-5 text-muted-foreground">Для самовывоза можно задать отдельный минимальный срок.</p></div>
+          </div>
           {/* Настройка верхней плашки со статусом */}
           <fieldset className="grid gap-4 rounded-2xl border border-border/70 p-4 md:grid-cols-2"><legend className="px-1 text-xs font-semibold">Плашка режима работы</legend>
             <div><Label htmlFor="status-banner-mode">Когда показывать</Label><select id="status-banner-mode" name="statusBannerMode" required defaultValue={settings.statusBannerMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="ALWAYS">Показывать всегда</option><option value="OPEN">Только во время работы</option><option value="CLOSED">Только в нерабочее время</option><option value="HIDDEN">Не показывать</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">Режим учитывает расписание и состояние приёма заказов.</p></div>

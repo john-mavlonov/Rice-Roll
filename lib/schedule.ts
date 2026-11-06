@@ -213,6 +213,9 @@ export function getRestaurantStatus(
   }
 }
 
+// Варианты минимального срока предзаказа, доступные владельцу в админке
+export const PREORDER_LEAD_TIME_OPTIONS = [0, 15, 30, 45, 60, 90, 120, 180, 240, 360] as const
+
 // Предзаказ можно оформить не дальше чем на месяц вперёд
 export const PREORDER_MAX_DAYS_AHEAD = 30
 
@@ -294,28 +297,38 @@ function localDateTimeToInstant(date: string, time: string, timeZone: string) {
   }
 }
 
-// Проверяет будущий слот по часовому поясу, рабочему дню и интервалам магазина
+// Возвращает только слоты, до которых остаётся настроенный минимум времени.
+export function getPreorderTimesAfterLeadTime(
+  date: string,
+  schedule: PublicWorkingHours[],
+  intervalMinutes: number,
+  timeZone: string,
+  now: Date,
+  minimumLeadTimeMinutes: number,
+) {
+  const { minDate, maxDate } = getPreorderDateBounds(now, timeZone)
+  if (date < minDate || date > maxDate) return []
+
+  const leadTime = Number.isInteger(minimumLeadTimeMinutes) ? Math.max(0, Math.min(360, minimumLeadTimeMinutes)) : 0
+  const earliestAllowedTime = now.getTime() + leadTime * 60_000
+
+  return getPreorderTimesForDate(date, schedule, intervalMinutes).filter((time) => {
+    const scheduledFor = localDateTimeToInstant(date, time, timeZone)
+    return scheduledFor !== null && scheduledFor > now && scheduledFor.getTime() >= earliestAllowedTime
+  })
+}
+
+// Проверяет будущий слот по часовому поясу, рабочему дню, интервалам и минимальному сроку.
 export function resolvePreorderDateTime(
   date: string,
   time: string,
   timeZone: string,
   schedule: PublicWorkingHours[],
   intervalMinutes = 15,
+  minimumLeadTimeMinutes = 0,
   now = new Date(),
 ) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
-
-  const localDate = new Date(`${date}T00:00:00.000Z`)
-  if (!Number.isFinite(localDate.getTime()) || localDate.toISOString().slice(0, 10) !== date) return null
-  const { minDate, maxDate } = getPreorderDateBounds(now, timeZone)
-  if (date < minDate || date > maxDate) return null
-
-  const weekdaySchedule = schedule.find((day) => day.weekday === localDate.getUTCDay())
-  if (!weekdaySchedule || weekdaySchedule.isClosed) return null
-
-  const insideHours = getPreorderTimesForDate(date, schedule, intervalMinutes).includes(time)
-  if (!insideHours) return null
-
-  const scheduledFor = localDateTimeToInstant(date, time, timeZone)
-  return scheduledFor && scheduledFor > now ? scheduledFor : null
+  if (!getPreorderTimesAfterLeadTime(date, schedule, intervalMinutes, timeZone, now, minimumLeadTimeMinutes).includes(time)) return null
+  return localDateTimeToInstant(date, time, timeZone)
 }

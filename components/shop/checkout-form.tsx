@@ -28,7 +28,7 @@ import { useCart } from "@/components/shop/cart-context"
 // Форматирование цен и перевод рублей в копейки и обратно
 import { formatPrice, fromCents } from "@/lib/format"
 // Проверка доступных интервалов предзаказа
-import { getPreorderTimesForDate } from "@/lib/schedule"
+import { getPreorderTimesAfterLeadTime } from "@/lib/schedule"
 // Колесо выбора даты и времени
 import { PreorderWheelPicker } from "@/components/shop/preorder-wheel-picker"
 // Тип статуса «открыто/закрыто»
@@ -46,21 +46,22 @@ const fetcher = async (url: string): Promise<DeliveryEstimate> => {
   return response.json() as Promise<DeliveryEstimate>
 }
 
-// Показывает рабочие интервалы выбранного дня по расписанию ресторана
-function minutesFromClock(value: string) {
-  const [hours, minutes] = value.split(":").map(Number)
-  return hours * 60 + minutes
-}
-
-function findFirstPreorderSlot(minDate: string, maxDate: string, todayTime: string, schedule: PublicWorkingHours[], intervalMinutes: number) {
+// Находит ближайший доступный слот с учётом минимального времени подготовки.
+function findFirstPreorderSlot(
+  minDate: string,
+  maxDate: string,
+  schedule: PublicWorkingHours[],
+  intervalMinutes: number,
+  timeZone: string,
+  now: Date,
+  minimumLeadTimeMinutes: number,
+) {
   const cursor = new Date(`${minDate}T12:00:00.000Z`)
   const end = new Date(`${maxDate}T12:00:00.000Z`)
-  const todayMinutes = minutesFromClock(todayTime)
 
   while (cursor <= end) {
     const date = cursor.toISOString().slice(0, 10)
-    const time = getPreorderTimesForDate(date, schedule, intervalMinutes)
-      .find((slot) => date !== minDate || minutesFromClock(slot) > todayMinutes)
+    const time = getPreorderTimesAfterLeadTime(date, schedule, intervalMinutes, timeZone, now, minimumLeadTimeMinutes)[0]
     if (time) return { date, time }
     cursor.setUTCDate(cursor.getUTCDate() + 1)
   }
@@ -69,31 +70,43 @@ function findFirstPreorderSlot(minDate: string, maxDate: string, todayTime: stri
 }
 
 // Форма оформления заказа: способ получения, контакты, оплата и сводка
-export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEnabled, preorderIntervalMinutes, workingHours, minPreorderDate, maxPreorderDate, todayTime }: {
+export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEnabled, preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes, timeZone, nowIso, workingHours, minPreorderDate, maxPreorderDate }: {
   status: RestaurantStatus
   delivery: PublicDeliverySettings
   geocoderConfigured: boolean
   preordersEnabled: boolean
   preorderIntervalMinutes: number
+  deliveryPreorderLeadMinutes: number
+  pickupPreorderLeadMinutes: number
+  timeZone: string
+  nowIso: string
   workingHours: PublicWorkingHours[]
   minPreorderDate: string
   maxPreorderDate: string
-  todayTime: string
 }) {
   const router = useRouter()
   const { items, subtotalCents, clearCart, isHydrated } = useCart()
-  const initialPreorderSelection = useMemo(
-    () => findFirstPreorderSlot(minPreorderDate, maxPreorderDate, todayTime, workingHours, preorderIntervalMinutes),
-    [minPreorderDate, maxPreorderDate, todayTime, workingHours, preorderIntervalMinutes],
-  )
-  // Способ получения: по умолчанию доставка, если доступны оба варианта; иначе тот, что включён
+  // За основу берём время сервера, чтобы локальные слоты совпадали с проверкой заказа.
+  const preorderNow = useMemo(() => new Date(nowIso), [nowIso])
+  // Способ получения: по умолчанию доставка, если доступны оба варианта; иначе тот, что включён.
   const [fulfillment, setFulfillment] = useState<"DELIVERY" | "PICKUP">(delivery.deliveryEnabled && delivery.pickupEnabled ? "DELIVERY" : delivery.pickupEnabled ? "PICKUP" : "DELIVERY")
+  const preorderLeadTimeMinutes = fulfillment === "DELIVERY" ? deliveryPreorderLeadMinutes : pickupPreorderLeadMinutes
+  const initialPreorderSelection = useMemo(
+    () => findFirstPreorderSlot(minPreorderDate, maxPreorderDate, workingHours, preorderIntervalMinutes, timeZone, preorderNow, preorderLeadTimeMinutes),
+    [minPreorderDate, maxPreorderDate, workingHours, preorderIntervalMinutes, timeZone, preorderNow, preorderLeadTimeMinutes],
+  )
   // Способ оплаты: перевод или наличные
   const [paymentMethod, setPaymentMethod] = useState<"TRANSFER" | "CASH">("TRANSFER")
   // Предзаказ обязателен, когда магазин закрыт по расписанию
   const [isPreorder, setIsPreorder] = useState(preordersEnabled && !status.isOpen)
   const [scheduledDate, setScheduledDate] = useState(initialPreorderSelection.date)
   const [scheduledTime, setScheduledTime] = useState(initialPreorderSelection.time)
+  const updatePreorderSelection = (nextFulfillment: "DELIVERY" | "PICKUP") => {
+    const leadTime = nextFulfillment === "DELIVERY" ? deliveryPreorderLeadMinutes : pickupPreorderLeadMinutes
+    const nextSelection = findFirstPreorderSlot(minPreorderDate, maxPreorderDate, workingHours, preorderIntervalMinutes, timeZone, preorderNow, leadTime)
+    setScheduledDate(nextSelection.date)
+    setScheduledTime(nextSelection.time)
+  }
   const preorderRequired = preordersEnabled && !status.isOpen
   const preorderSelected = preorderRequired || isPreorder
   // Поля формы
@@ -243,12 +256,12 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
             {/* Вариант «Доставка» */}
             <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "DELIVERY" ? "border-primary bg-primary/5" : "border-border"} ${!canDeliver ? "cursor-not-allowed opacity-55" : ""}`}>
               {/* При выборе доставки оплата принудительно переводом */}
-              <input type="radio" name="fulfillment" value="DELIVERY" checked={fulfillment === "DELIVERY"} disabled={!canDeliver} onChange={() => { setFulfillment("DELIVERY"); setPaymentMethod("TRANSFER") }} className="mt-1 accent-[var(--store-primary)]" />
+              <input type="radio" name="fulfillment" value="DELIVERY" checked={fulfillment === "DELIVERY"} disabled={!canDeliver} onChange={() => { setFulfillment("DELIVERY"); setPaymentMethod("TRANSFER"); updatePreorderSelection("DELIVERY") }} className="mt-1 accent-[var(--store-primary)]" />
               <span><span className="flex items-center gap-2 text-sm font-semibold"><MapPin aria-hidden="true" />Доставка</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{canDeliver ? delivery.deliveryPerKmEnabled ? `Тариф ${formatPrice(delivery.extraKmFee)} за км${delivery.freeDeliveryThresholdEnabled ? ` · бесплатно от ${formatPrice(delivery.minimumOrder)}` : ""}` : "Доставка бесплатная" : "Сервис доставки настраивается"}</span></span>
             </label>
             {/* Вариант «Самовывоз» */}
             <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "PICKUP" ? "border-primary bg-primary/5" : "border-border"} ${!canPickup ? "cursor-not-allowed opacity-55" : ""}`}>
-              <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} disabled={!canPickup} onChange={() => setFulfillment("PICKUP")} className="mt-1 accent-[var(--store-primary)]" />
+              <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} disabled={!canPickup} onChange={() => { setFulfillment("PICKUP"); updatePreorderSelection("PICKUP") }} className="mt-1 accent-[var(--store-primary)]" />
               <span><span className="flex items-center gap-2 text-sm font-semibold"><Store aria-hidden="true" />Самовывоз</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Без платы за доставку</span></span>
             </label>
           </fieldset>
@@ -281,10 +294,10 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
             <fieldset className="mt-5 rounded-2xl border border-border/70 p-4 sm:p-5">
               <legend className="px-1 text-sm font-semibold">Время получения заказа</legend>
               {preorderRequired ? (
-                <p className="text-xs leading-5 text-muted-foreground">Сейчас ресторан закрыт, поэтому выберите дату и время предзаказа. Заказ можно назначить только на рабочие часы.</p>
+                <p className="text-xs leading-5 text-muted-foreground">Ресторан закрыт. Выбран ближайший доступный слот с учётом времени приготовления; нажмите кнопку, если хотите изменить дату или время.</p>
               ) : (
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-secondary/35 p-3 text-sm">
-                  <input type="checkbox" checked={isPreorder} onChange={(event) => setIsPreorder(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--store-primary)]" />
+                  <input type="checkbox" checked={isPreorder} onChange={(event) => { const checked = event.target.checked; setIsPreorder(checked); if (checked) updatePreorderSelection(fulfillment) }} className="mt-0.5 size-4 shrink-0 accent-[var(--store-primary)]" />
                   <span><span className="flex items-center gap-2 font-medium"><CalendarDays className="size-4" aria-hidden="true" />Заказать к определённому времени</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Выберите дату и время. Без отметки заказ оформится на ближайшее время.</span></span>
                 </label>
               )}
@@ -292,16 +305,16 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
                 <PreorderWheelPicker
                   minDate={minPreorderDate}
                   maxDate={maxPreorderDate}
-                  todayTime={todayTime}
                   intervalMinutes={preorderIntervalMinutes}
+                  minimumLeadTimeMinutes={preorderLeadTimeMinutes}
+                  timeZone={timeZone}
+                  nowIso={nowIso}
                   workingHours={workingHours}
                   selectedDate={scheduledDate}
                   selectedTime={scheduledTime}
-                  autoOpen={preorderRequired || isPreorder}
                   onDateChange={(date) => {
                     setScheduledDate(date)
-                    const nextTime = getPreorderTimesForDate(date, workingHours, preorderIntervalMinutes)
-                      .find((time) => date !== minPreorderDate || minutesFromClock(time) > minutesFromClock(todayTime))
+                    const nextTime = getPreorderTimesAfterLeadTime(date, workingHours, preorderIntervalMinutes, timeZone, preorderNow, preorderLeadTimeMinutes)[0]
                     setScheduledTime(nextTime ?? "")
                   }}
                   onTimeChange={setScheduledTime}
@@ -360,7 +373,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
         {/* Итоговая сумма */}
         <div className="mt-5 flex items-end justify-between border-t border-border/70 pt-4"><span className="text-sm font-medium">Итого</span><span className="font-display text-3xl font-semibold tabular-nums">{formatPrice(fromCents(totalCents))}</span></div>
         {/* Маленький заказ не блокируется: сервер добавит стоимость доставки по километражу */}
-        <Button type="submit" disabled={pending || !status.isOpen || !validCart || (fulfillment === "DELIVERY" && !canDeliver)} className="mt-5 h-12 w-full rounded-full">
+        <Button type="submit" disabled={pending || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver)} className="mt-5 h-12 w-full rounded-full">
           {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : null}{pending ? "Оформляем…" : "Подтвердить заказ"}
         </Button>
         <p className="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Нажимая кнопку, вы соглашаетесь на обработку данных для выполнения заказа.</p>

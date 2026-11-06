@@ -122,8 +122,9 @@ export async function POST(request: Request) {
     let scheduledFor: Date | null = null
     if (hasPreorderSelection) {
       if (!settings.preordersEnabled || !settings.acceptingOrders) return errorResponse("Предзаказы сейчас недоступны.", 409)
-      scheduledFor = resolvePreorderDateTime(input.scheduledDate, input.scheduledTime, settings.timeZone, workingHours, settings.preorderIntervalMinutes)
-      if (!scheduledFor) return errorResponse(`Выберите будущие дату и время в пределах ${30} дней и графика работы ресторана.`, 400)
+      const minimumLeadTimeMinutes = input.fulfillment === "DELIVERY" ? settings.deliveryPreorderLeadMinutes : settings.pickupPreorderLeadMinutes
+      scheduledFor = resolvePreorderDateTime(input.scheduledDate, input.scheduledTime, settings.timeZone, workingHours, settings.preorderIntervalMinutes, minimumLeadTimeMinutes)
+      if (!scheduledFor) return errorResponse(`Выберите дату и время в графике работы ресторана и не раньше чем через ${minimumLeadTimeMinutes} мин.`, 400)
     }
     // Когда ресторан закрыт по графику, разрешаем заказ только как предзаказ
     if (!status.isOpen && !scheduledFor) return errorResponse(status.label, 409)

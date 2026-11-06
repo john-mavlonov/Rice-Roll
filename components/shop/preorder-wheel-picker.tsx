@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { CalendarDays, Check, Clock3 } from "lucide-react"
 import type { PublicWorkingHours } from "@/lib/storefront"
-import { getPreorderTimesForDate } from "@/lib/schedule"
+import { getPreorderTimesAfterLeadTime } from "@/lib/schedule"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -132,14 +132,16 @@ function WheelColumn({ id, label, options, value, onChange }: WheelColumnProps) 
   )
 }
 
-function parseMinutes(value: string) {
-  const [hours, minutes] = value.split(":").map(Number)
-  return hours * 60 + minutes
-}
-
-function formatDateOptions(minDate: string, maxDate: string, workingHours: PublicWorkingHours[], intervalMinutes: number, todayTime: string): WheelOption[] {
+function formatDateOptions(
+  minDate: string,
+  maxDate: string,
+  workingHours: PublicWorkingHours[],
+  intervalMinutes: number,
+  timeZone: string,
+  now: Date,
+  minimumLeadTimeMinutes: number,
+): WheelOption[] {
   const options: WheelOption[] = []
-  const todayMinutes = parseMinutes(todayTime)
   const cursor = new Date(`${minDate}T12:00:00.000Z`)
   const end = new Date(`${maxDate}T12:00:00.000Z`)
   const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" })
@@ -150,7 +152,7 @@ function formatDateOptions(minDate: string, maxDate: string, workingHours: Publi
 
   while (cursor <= end) {
     const dateValue = cursor.toISOString().slice(0, 10)
-    const times = getPreorderTimesForDate(dateValue, workingHours, intervalMinutes).filter((time) => dateValue !== minDate || parseMinutes(time) > todayMinutes)
+    const times = getPreorderTimesAfterLeadTime(dateValue, workingHours, intervalMinutes, timeZone, now, minimumLeadTimeMinutes)
 
     if (times.length) {
       const dayLabel = dateValue === minDate ? "Сегодня" : dateValue === tomorrowValue ? "Завтра" : weekdayFormatter.format(cursor)
@@ -166,40 +168,42 @@ function formatDateOptions(minDate: string, maxDate: string, workingHours: Publi
 export function PreorderWheelPicker({
   minDate,
   maxDate,
-  todayTime,
   intervalMinutes,
+  minimumLeadTimeMinutes,
+  timeZone,
+  nowIso,
   workingHours,
   selectedDate,
   selectedTime,
-  autoOpen,
   onDateChange,
   onTimeChange,
 }: {
   minDate: string
   maxDate: string
-  todayTime: string
   intervalMinutes: number
+  minimumLeadTimeMinutes: number
+  timeZone: string
+  nowIso: string
   workingHours: PublicWorkingHours[]
   selectedDate: string
   selectedTime: string
-  autoOpen: boolean
   onDateChange: (date: string) => void
   onTimeChange: (time: string) => void
 }) {
-  const [open, setOpen] = useState(autoOpen)
+  const [open, setOpen] = useState(false)
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
   const [draftDate, setDraftDate] = useState(selectedDate)
   const [draftTime, setDraftTime] = useState(selectedTime)
+  const preorderNow = useMemo(() => new Date(nowIso), [nowIso])
   const dateOptions = useMemo(
-    () => formatDateOptions(minDate, maxDate, workingHours, intervalMinutes, todayTime),
-    [minDate, maxDate, workingHours, intervalMinutes, todayTime],
+    () => formatDateOptions(minDate, maxDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes),
+    [minDate, maxDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes],
   )
   const timeOptions = useMemo(() => {
     if (!draftDate) return []
-    return getPreorderTimesForDate(draftDate, workingHours, intervalMinutes)
-      .filter((time) => draftDate !== minDate || parseMinutes(time) > parseMinutes(todayTime))
+    return getPreorderTimesAfterLeadTime(draftDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes)
       .map((time) => ({ value: time, label: time }))
-  }, [draftDate, workingHours, intervalMinutes, minDate, todayTime])
+  }, [draftDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes])
   const selectedDateOption = dateOptions.find((option) => option.value === selectedDate)
   const selectedLabel = selectedDate && selectedTime
     ? `${selectedDateOption?.label ?? selectedDateOption?.detail ?? selectedDate} · ${selectedTime}`
@@ -218,8 +222,7 @@ export function PreorderWheelPicker({
   }
 
   const handleDateChange = (date: string) => {
-    const nextTimes = getPreorderTimesForDate(date, workingHours, intervalMinutes)
-      .filter((time) => date !== minDate || parseMinutes(time) > parseMinutes(todayTime))
+    const nextTimes = getPreorderTimesAfterLeadTime(date, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes)
     setDraftDate(date)
     setDraftTime((current) => nextTimes.includes(current) ? current : nextTimes[0] ?? "")
   }

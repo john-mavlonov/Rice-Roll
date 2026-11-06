@@ -266,6 +266,10 @@ model StoreSettings {
   preordersEnabled        Boolean  @default(false)
   // Шаг между слотами предзаказа в минутах
   preorderIntervalMinutes Int      @default(15)
+  // Минимальное время до доставки по предзаказу
+  deliveryPreorderLeadMinutes Int  @default(60)
+  // Минимальное время до самовывоза по предзаказу
+  pickupPreorderLeadMinutes Int    @default(30)
   // Настраиваемый путь панели управления
   adminPath               String   @default("/admin")
   // Дата создания
