@@ -47,8 +47,8 @@ export default async function HomePage() {
   const status = context.databaseReady
     ? getRestaurantStatus(context.settings, context.workingHours)
     : { isOpen: false, label: "Приём заказов после настройки магазина", nextOpening: null }
-  // Первый активный баннер или баннер по умолчанию
-  const banner = context.banners[0] ?? DEFAULT_BANNER
+  // Активные баннеры в порядке из админки или баннер по умолчанию
+  const banners = context.banners.length ? context.banners : [DEFAULT_BANNER]
   // Адрес сайта без завершающего "/"
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "")
   // Структурированные данные о ресторане для поисковиков (schema.org)
@@ -57,7 +57,7 @@ export default async function HomePage() {
     "@type": "SushiRestaurant",
     name: context.settings.name,
     description: context.settings.tagline,
-    image: `${siteUrl}${banner.imageUrl}`,
+    image: banners.map((item) => `${siteUrl}${item.imageUrl}`),
     url: siteUrl,
     servesCuisine: ["Japanese", "Sushi"],
     telephone: context.settings.phone || undefined,
@@ -134,7 +134,7 @@ export default async function HomePage() {
       {/* Скрытые данные о ресторане для поисковиков */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: restaurantJsonLd }} />
       {/* Главный баннер */}
-      <StoreHero banner={banner} settings={context.settings} delivery={context.delivery} status={status} geocoderConfigured={context.geocoderConfigured} />
+      <StoreHero banners={banners} settings={context.settings} delivery={context.delivery} status={status} geocoderConfigured={context.geocoderConfigured} />
       {/* Полоса преимуществ */}
       {context.databaseReady && <StoreBenefits storeName={context.settings.name} delivery={context.delivery} geocoderConfigured={context.geocoderConfigured} />}
       {/* Подсказка, если база не настроена */}
