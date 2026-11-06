@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { DEFAULT_ADMIN_PATH, getAdminPath } from "@/lib/admin-path"
+import { DEFAULT_ADMIN_PATH, getAdminPath, shouldBlockLegacyAdminPath } from "@/lib/admin-path"
 
 const CANONICAL_ADMIN_PATH = "/admin"
 
@@ -17,13 +17,12 @@ export async function proxy(request: NextRequest) {
   }
 
   const adminPath = await getAdminPath()
-  if (adminPath === DEFAULT_ADMIN_PATH) return NextResponse.next()
 
-  if (pathname === CANONICAL_ADMIN_PATH || pathname.startsWith(`${CANONICAL_ADMIN_PATH}/`)) {
-    const destination = request.nextUrl.clone()
-    destination.pathname = `${adminPath}${pathname.slice(CANONICAL_ADMIN_PATH.length)}`
-    return NextResponse.redirect(destination)
+  if (shouldBlockLegacyAdminPath(pathname, adminPath)) {
+    return new Response(null, { status: 404 })
   }
+
+  if (adminPath === DEFAULT_ADMIN_PATH) return NextResponse.next()
 
   if (pathname === adminPath || pathname.startsWith(`${adminPath}/`)) {
     const destination = request.nextUrl.clone()

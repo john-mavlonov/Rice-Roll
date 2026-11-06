@@ -36,6 +36,13 @@ export function normalizeAdminPath(value: unknown): string | null {
   return `/${segment}`
 }
 
+export function shouldBlockLegacyAdminPath(pathname: string, adminPath: string): boolean {
+  return (
+    adminPath !== DEFAULT_ADMIN_PATH &&
+    (pathname === DEFAULT_ADMIN_PATH || pathname.startsWith(`${DEFAULT_ADMIN_PATH}/`))
+  )
+}
+
 export async function getAdminPath(): Promise<string> {
   if (!isDatabaseConfigured()) return DEFAULT_ADMIN_PATH
 
