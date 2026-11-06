@@ -207,75 +207,75 @@ model HomeSection {
 // Основные настройки магазина (всегда одна запись с id = "default")
 model StoreSettings {
   // Идентификатор единственной записи
-  id                      String   @id @default("default")
+  id                          String   @id @default("default")
   // Название бренда
-  name                    String   @default("NAMI")
+  name                        String   @default("NAMI")
   // Подзаголовок бренда
-  brandSubtitle           String   @default("SUSHI ATELIER")
+  brandSubtitle               String   @default("SUSHI ATELIER")
   // Слоган
-  tagline                 String   @default("Роллы, которые собираем с уважением к продукту")
+  tagline                     String   @default("Роллы, которые собираем с уважением к продукту")
   // Заголовок блока «О нас»
-  aboutTitle              String   @default("Маленький повод сделать вечер лучше.")
+  aboutTitle                  String   @default("Маленький повод сделать вечер лучше.")
   // Текст блока «О нас»
-  aboutText               String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
+  aboutText                   String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
   // Телефон
-  phone                   String   @default("")
+  phone                       String   @default("")
   // Адрес ресторана
-  address                 String   @default("")
+  address                     String   @default("")
   // Ссылка на Instagram
-  instagramUrl            String?
+  instagramUrl                String?
   // Ссылка на ВКонтакте
-  vkUrl                   String?
+  vkUrl                       String?
   // Ссылка на Telegram
-  telegramUrl             String?
+  telegramUrl                 String?
   // Ссылка на WhatsApp
-  whatsappUrl             String?
+  whatsappUrl                 String?
   // Ссылка на YouTube
-  youtubeUrl              String?
+  youtubeUrl                  String?
   // Email для связи
-  email                   String   @default("")
+  email                       String   @default("")
   // Текст внизу страницы
-  footerNote              String   @default("")
+  footerNote                  String   @default("")
   // Адрес логотипа
-  logoUrl                 String?
+  logoUrl                     String?
   // Основной цвет бренда
-  primaryColor            String   @default("#183B32")
+  primaryColor                String   @default("#183B32")
   // Дополнительный цвет (фон)
-  secondaryColor          String   @default("#F3EEE5")
+  secondaryColor              String   @default("#F3EEE5")
   // Акцентный цвет (кнопки)
-  accentColor             String   @default("#D87958")
+  accentColor                 String   @default("#D87958")
   // Принимает ли ресторан заказы
-  acceptingOrders         Boolean  @default(true)
+  acceptingOrders             Boolean  @default(true)
   // Часовой пояс ресторана
-  timeZone                String   @default("Europe/Moscow")
+  timeZone                    String   @default("Europe/Moscow")
   // Когда показывать плашку статуса
-  statusBannerMode        String   @default("ALWAYS")
+  statusBannerMode            String   @default("ALWAYS")
   // Текст плашки статуса
-  statusBannerText        String   @default("")
+  statusBannerText            String   @default("")
   // Какие блоки показывать в футере (JSON-строка)
-  footerVisibility        String   @default("{}")
+  footerVisibility            String   @default("{}")
   // Показывать ли плавающую ссылку на внешний чат
-  contactWidgetEnabled    Boolean  @default(false)
+  contactWidgetEnabled        Boolean  @default(false)
   // Внешняя ссылка кнопки связи
-  contactWidgetUrl        String   @default("")
+  contactWidgetUrl            String   @default("")
   // Ключ выбранной иконки кнопки связи
-  contactWidgetIcon       String   @default("message-circle")
+  contactWidgetIcon           String   @default("message-circle")
   // Подпись плавающей кнопки связи
-  contactWidgetLabel      String   @default("")
+  contactWidgetLabel          String   @default("")
   // Разрешены ли клиентам предзаказы к выбранному времени
-  preordersEnabled        Boolean  @default(false)
+  preordersEnabled            Boolean  @default(false)
   // Шаг между слотами предзаказа в минутах
-  preorderIntervalMinutes Int      @default(15)
+  preorderIntervalMinutes     Int      @default(15)
   // Минимальное время до доставки по предзаказу
-  deliveryPreorderLeadMinutes Int  @default(60)
+  deliveryPreorderLeadMinutes Int      @default(60)
   // Минимальное время до самовывоза по предзаказу
-  pickupPreorderLeadMinutes Int    @default(30)
+  pickupPreorderLeadMinutes   Int      @default(30)
   // Настраиваемый путь панели управления
-  adminPath               String   @default("/admin")
+  adminPath                   String   @default("/admin")
   // Дата создания
-  createdAt               DateTime @default(now())
+  createdAt                   DateTime @default(now())
   // Дата последнего изменения
-  updatedAt               DateTime @updatedAt
+  updatedAt                   DateTime @updatedAt
 }
 
 // Настройки доставки (одна запись с id = "default")
@@ -300,6 +300,29 @@ model DeliverySettings {
   deliveryPerKmEnabled         Boolean  @default(true)
   // Включена ли бесплатная доставка от заданной суммы
   freeDeliveryThresholdEnabled Boolean  @default(true)
+  // Способ расчёта тарифа доставки
+  calculationMode              String   @default("DISTANCE")
+  // Правило оплаты тарифа Yandex Go вне зоны
+  yandexGoPricingMode          String   @default("PASS_THROUGH")
+  // Процент тарифа, покрываемый магазином
+  yandexGoSubsidyPercent       Int      @default(5)
+  // Минимальная сумма заказа для компенсации
+  yandexGoSubsidyMinimumOrder  Decimal  @default(0.00)
+  // Класс курьера Yandex Go
+  yandexGoTaxiClass            String   @default("courier")
+  // Тип кузова для тарифа cargo
+  yandexGoCargoType            String   @default("van")
+  // Количество грузчиков для тарифа cargo
+  yandexGoCargoLoaders         Int      @default(0)
+  // Параметры курьера и упаковки для Yandex Go
+  yandexGoProCourier           Boolean  @default(false)
+  yandexGoThermobag            Boolean  @default(false)
+  yandexGoAutoCourier          Boolean  @default(false)
+  yandexGoSkipDoorToDoor       Boolean  @default(false)
+  yandexGoPackageLength        Decimal  @default(0.30)
+  yandexGoPackageWidth         Decimal  @default(0.20)
+  yandexGoPackageHeight        Decimal  @default(0.10)
+  yandexGoPackageWeight        Decimal  @default(1.00)
   // Включена ли доставка
   deliveryEnabled              Boolean  @default(true)
   // Включён ли самовывоз
@@ -381,6 +404,8 @@ model IntegrationSettings {
   telegramOrderNotificationsEnabled Boolean  @default(true)
   // Ключ Яндекс Геокодера в зашифрованном виде
   yandexGeocoderKeyEncrypted        String?
+  // OAuth-токен Yandex Go в зашифрованном виде
+  yandexGoOAuthTokenEncrypted       String?
   // Дата последнего изменения
   updatedAt                         DateTime @updatedAt
 }

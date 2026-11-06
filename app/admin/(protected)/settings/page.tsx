@@ -75,6 +75,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
   // Подключены ли геокодер Яндекса и Telegram
   const geocoderConfigured = Boolean(integrations.yandexGeocoderApiKey)
+  const yandexGoConfigured = Boolean(integrations.yandexGoOAuthToken)
   const telegramConfigured = Boolean(integrations.telegramBotToken && integrations.telegramChatId)
   // Основные настройки
   const { settings, delivery, payment } = context
@@ -191,27 +192,63 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         </form>
       </section>
 
-      {/* Раздел 3: доставка и самовывоз */}
+      {/* Раздел 3: доставка, зона и самовывоз */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЛОГИСТИКА</p><h2 className="font-display mt-2 text-2xl">Доставка и самовывоз</h2></div>
-        <form action={updateDeliverySettingsAction} className="space-y-5">
-          <div className="grid gap-4 md:grid-cols-2">
-            {/* Адрес ресторана */}
-            <div className="md:col-span-2"><Label htmlFor="restaurant-address">Адрес ресторана для расчёта расстояния</Label><Input id="restaurant-address" name="restaurantAddress" defaultValue={delivery.restaurantAddress} className="mt-2" placeholder="Город, улица, дом" /><p className="mt-2 text-[10px] text-muted-foreground">Укажите адрес и поставьте центр зоны на карте ниже. Геокодирование адресов заказчиков выполняется на сервере.</p></div>
-            <div className="md:col-span-2"><DeliveryZoneMap initialLatitude={delivery.latitude} initialLongitude={delivery.longitude} initialRadiusKm={Number(delivery.radiusKm)} /></div>
-            {/* Тариф и порог бесплатной доставки */}
-            <div><Label htmlFor="extra-km-fee">Цена доставки за км, ₽</Label><Input id="extra-km-fee" name="extraKmFee" type="number" min={0} step="0.01" required defaultValue={delivery.extraKmFee} className="mt-2" /><p className="mt-2 text-xs leading-relaxed text-muted-foreground">При платной доставке тариф умножается на полное расстояние от ресторана. Например, 2 км × 100 ₽ = 200 ₽.</p></div>
-            <div><Label htmlFor="minimum-order">Сумма для бесплатной доставки, ₽</Label><Input id="minimum-order" name="minimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.minimumOrder} className="mt-2" /><p className="mt-2 text-xs leading-relaxed text-muted-foreground">При достижении этой суммы доставка бесплатна даже за пределами базового радиуса.</p></div>
-            <div className="md:col-span-2 grid gap-3 rounded-2xl border border-primary/15 bg-secondary/25 p-4 md:grid-cols-2">
-              <label className="flex items-start gap-3 rounded-xl bg-card p-4 text-sm"><input type="checkbox" name="deliveryPerKmEnabled" defaultChecked={delivery.deliveryPerKmEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Рассчитывать стоимость по километражу</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Если выключено, доставка бесплатна при любой сумме. Если включено, ниже порога действует тариф за полный маршрут.</span></span></label>
-              <label className="flex items-start gap-3 rounded-xl bg-card p-4 text-sm"><input type="checkbox" name="freeDeliveryThresholdEnabled" defaultChecked={delivery.freeDeliveryThresholdEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Бесплатная доставка от указанной суммы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">При выключении порога стоимость по километражу применяется независимо от суммы заказа.</span></span></label>
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЛОГИСТИКА</p><h2 className="font-display mt-2 text-2xl">Доставка и самовывоз</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Все способы получения, зона, правила расчёта и параметры Yandex Go управляются здесь. Отключите доставку, чтобы оставить для клиентов только самовывоз.</p></div>
+        <form action={updateDeliverySettingsAction} className="flex flex-col gap-5">
+          <fieldset className="grid gap-3 rounded-2xl border border-border/70 p-4 sm:grid-cols-2">
+            <legend className="px-1 text-xs font-semibold">Способы получения</legend>
+            <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="deliveryEnabled" defaultChecked={delivery.deliveryEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Включить доставку</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Показывать доставку при оформлении заказа.</span></span></label>
+            <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="pickupEnabled" defaultChecked={delivery.pickupEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Включить самовывоз</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Оставить получение заказа в ресторане.</span></span></label>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
+            <legend className="px-1 text-xs font-semibold">Адрес ресторана и зона доставки</legend>
+            <div><Label htmlFor="restaurant-address">Адрес ресторана</Label><Input id="restaurant-address" name="restaurantAddress" defaultValue={delivery.restaurantAddress} className="mt-2" placeholder="Город, улица, дом" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Нужен для маршрута Яндекс Go. Укажите город, улицу и дом; квартиру добавлять не нужно.</p></div>
+            <DeliveryZoneMap initialLatitude={delivery.latitude} initialLongitude={delivery.longitude} initialRadiusKm={Number(delivery.radiusKm)} />
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
+            <legend className="px-1 text-xs font-semibold">Способ расчёта стоимости</legend>
+            <div><Label htmlFor="delivery-calculation-mode">Тариф доставки</Label><select id="delivery-calculation-mode" name="calculationMode" required defaultValue={delivery.calculationMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm sm:max-w-xl"><option value="DISTANCE">Ручной тариф по километражу</option><option value="YANDEX_GO">Яндекс Go — цена через API</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">В режиме Яндекс Go доставка внутри указанного радиуса бесплатная. За его пределами стоимость рассчитывается сервисом Яндекс Доставки.</p></div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div><Label htmlFor="extra-km-fee">Цена за километр, ₽</Label><Input id="extra-km-fee" name="extraKmFee" type="number" min={0} step="0.01" required defaultValue={delivery.extraKmFee} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Используется только при ручном расчёте.</p></div>
+              <div><Label htmlFor="minimum-order">Порог бесплатной доставки вручную, ₽</Label><Input id="minimum-order" name="minimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.minimumOrder} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Для ручного тарифа доставка станет бесплатной от этой суммы.</p></div>
             </div>
-          </div>
-          {/* Включение доставки и самовывоза */}
-          <div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="deliveryEnabled" defaultChecked={delivery.deliveryEnabled} className="size-4 accent-[var(--store-primary)]" />Доставка включена</label><label className="flex items-center gap-2 text-xs"><input type="checkbox" name="pickupEnabled" defaultChecked={delivery.pickupEnabled} className="size-4 accent-[var(--store-primary)]" />Самовывоз включён</label></div>
-          {/* Состояние ключа геокодера и подсказка по координатам */}
-          <p className={`rounded-xl px-4 py-3 text-xs ${geocoderConfigured ? "bg-primary/5 text-foreground" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? `Ключ сохранён. Для автоматической оценки нужны координаты ресторана и доступ к Geocoder API. ${delivery.latitude === null || delivery.longitude === null ? "Координаты ресторана не заданы; заказы будут отмечаться для ручной проверки." : ""}` : "Ключ нужен для подсказок; если Geocoder API недоступен, заказ всё равно можно оформить с ручной проверкой адреса."}</p>
-          <Button type="submit" className="rounded-full">Сохранить доставку</Button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="deliveryPerKmEnabled" defaultChecked={delivery.deliveryPerKmEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Включить ручной тариф</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Выключенный ручной тариф делает доставку бесплатной при любом расстоянии.</span></span></label>
+              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="freeDeliveryThresholdEnabled" defaultChecked={delivery.freeDeliveryThresholdEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Применять ручной порог бесплатной доставки</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Используется только при ручном тарифе.</span></span></label>
+            </div>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
+            <legend className="px-1 text-xs font-semibold">Плагин Яндекс Go</legend>
+            <div className="flex flex-col gap-2"><Label htmlFor="yandex-go-token">OAuth-токен Яндекс Доставки</Label><Input id="yandex-go-token" name="yandexGoOAuthToken" type="password" autoComplete="new-password" maxLength={2048} placeholder={yandexGoConfigured ? "Токен сохранён — оставьте пустым, чтобы не менять" : "Вставьте OAuth-токен из кабинета Яндекс Доставки"} /><p className="text-xs leading-5 text-muted-foreground">Токен шифруется и остаётся на сервере. Получите его в кабинете Яндекс Доставки в разделе интеграций; после сохранения значение не показывается.</p><label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearYandexGoOAuthToken" className="size-4" />Удалить сохранённый токен</label><p className={`text-xs ${yandexGoConfigured ? "text-foreground" : "text-muted-foreground"}`}>{yandexGoConfigured ? "Токен Яндекс Go подключён." : "Токен пока не задан; за пределами зоны API-расчёт недоступен."}</p></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><Label htmlFor="yandex-go-pricing-mode">Кто оплачивает тариф за пределами зоны</Label><select id="yandex-go-pricing-mode" name="yandexGoPricingMode" required defaultValue={delivery.yandexGoPricingMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="PASS_THROUGH">Покупатель оплачивает всю цену Яндекс Go</option><option value="PERCENT_SUBSIDY">Магазин покрывает процент от суммы заказа</option></select></div>
+              <div><Label htmlFor="yandex-go-subsidy-percent">Доля магазина, %</Label><Input id="yandex-go-subsidy-percent" name="yandexGoSubsidyPercent" type="number" min={0} max={100} step={1} required defaultValue={delivery.yandexGoSubsidyPercent} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Например, 5% от заказа 10&nbsp;000 ₽ — 500 ₽ покрывает магазин; остаток оплачивает покупатель. Компенсация не может превышать цену доставки.</p></div>
+              <div><Label htmlFor="yandex-go-subsidy-minimum">Минимальная сумма заказа для компенсации, ₽</Label><Input id="yandex-go-subsidy-minimum" name="yandexGoSubsidyMinimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.yandexGoSubsidyMinimumOrder} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">0 ₽ — применять компенсацию при любой сумме. Ниже порога покупатель оплачивает полную цену Яндекс Go.</p></div>
+              <div><Label htmlFor="yandex-go-taxi-class">Класс доставки</Label><select id="yandex-go-taxi-class" name="yandexGoTaxiClass" required defaultValue={delivery.yandexGoTaxiClass} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="courier">Курьер</option><option value="express">Экспресс</option><option value="cargo">Грузовой тариф</option></select></div>
+              <div><Label htmlFor="yandex-go-cargo-type">Тип кузова для грузового тарифа</Label><select id="yandex-go-cargo-type" name="yandexGoCargoType" required defaultValue={delivery.yandexGoCargoType} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="van">Малый (van)</option><option value="lcv_m">Средний (lcv_m)</option><option value="lcv_l">Большой (lcv_l)</option><option value="lcv_xl">XL (lcv_xl)</option></select></div>
+              <div><Label htmlFor="yandex-go-cargo-loaders">Грузчики</Label><select id="yandex-go-cargo-loaders" name="yandexGoCargoLoaders" required defaultValue={delivery.yandexGoCargoLoaders} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value={0}>Без грузчиков</option><option value={1}>1 грузчик</option><option value={2}>2 грузчика</option></select></div>
+            </div>
+            <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Дополнительные требования Яндекс Go</legend>
+              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoProCourier" defaultChecked={delivery.yandexGoProCourier} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Опытный курьер</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Параметр для тарифов «Курьер» и «Экспресс».</span></span></label>
+              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoThermobag" defaultChecked={delivery.yandexGoThermobag} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Термосумка</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Передать опцию термосумки в API.</span></span></label>
+              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoAutoCourier" defaultChecked={delivery.yandexGoAutoCourier} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Курьер на автомобиле</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Передать опцию auto_courier в API.</span></span></label>
+              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoSkipDoorToDoor" defaultChecked={delivery.yandexGoSkipDoorToDoor} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Доставка только до подъезда</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Отключить опцию «до двери» в запросе тарифа.</span></span></label>
+            </fieldset>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div><Label htmlFor="yandex-go-length">Упаковка: длина, м</Label><Input id="yandex-go-length" name="yandexGoPackageLength" type="number" min={0.01} max={5} step="0.01" required defaultValue={delivery.yandexGoPackageLength} className="mt-2" /></div>
+              <div><Label htmlFor="yandex-go-width">Ширина, м</Label><Input id="yandex-go-width" name="yandexGoPackageWidth" type="number" min={0.01} max={5} step="0.01" required defaultValue={delivery.yandexGoPackageWidth} className="mt-2" /></div>
+              <div><Label htmlFor="yandex-go-height">Высота, м</Label><Input id="yandex-go-height" name="yandexGoPackageHeight" type="number" min={0.01} max={5} step="0.01" required defaultValue={delivery.yandexGoPackageHeight} className="mt-2" /></div>
+              <div><Label htmlFor="yandex-go-weight">Вес упаковки, кг</Label><Input id="yandex-go-weight" name="yandexGoPackageWeight" type="number" min={0.01} max={200} step="0.01" required defaultValue={delivery.yandexGoPackageWeight} className="mt-2" /></div>
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">Параметры груза передаются в API как одна упаковка. Убедитесь, что указанные габариты соответствуют выбранному тарифу.</p>
+          </fieldset>
+
+          <p className={`rounded-xl px-4 py-3 text-xs leading-5 ${geocoderConfigured ? "bg-primary/5 text-foreground" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? `Геокодер Яндекса подключён. Для определения зоны нужны адрес ресторана и координаты центра.${delivery.latitude === null || delivery.longitude === null ? " Центр зоны ещё не задан." : ""}` : "Для проверки зоны нужен отдельный API-ключ Яндекс Геокодера в разделе интеграций. Если он не настроен, адреса нельзя автоматически проверять по радиусу."}</p>
+          <Button type="submit" className="w-fit rounded-full">Сохранить настройки доставки</Button>
         </form>
       </section>
 

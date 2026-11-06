@@ -76,8 +76,21 @@ export type PublicStoreSettings = Pick<StoreSettings,
 
 // Публичные настройки доставки; денежные поля превращены в строки
 export type PublicDeliverySettings = Pick<DeliverySettings,
-  "id" | "restaurantAddress" | "latitude" | "longitude" | "deliveryEnabled" | "pickupEnabled" | "deliveryPerKmEnabled" | "freeDeliveryThresholdEnabled"
-> & { radiusKm: string; deliveryFee: string; extraKmFee: string; minimumOrder: string }
+  | "id" | "restaurantAddress" | "latitude" | "longitude" | "deliveryEnabled" | "pickupEnabled"
+  | "deliveryPerKmEnabled" | "freeDeliveryThresholdEnabled" | "calculationMode" | "yandexGoPricingMode"
+  | "yandexGoSubsidyPercent" | "yandexGoTaxiClass" | "yandexGoCargoType" | "yandexGoCargoLoaders"
+  | "yandexGoProCourier" | "yandexGoThermobag" | "yandexGoAutoCourier" | "yandexGoSkipDoorToDoor"
+> & {
+  radiusKm: string
+  deliveryFee: string
+  extraKmFee: string
+  minimumOrder: string
+  yandexGoSubsidyMinimumOrder: string
+  yandexGoPackageLength: string
+  yandexGoPackageWidth: string
+  yandexGoPackageHeight: string
+  yandexGoPackageWeight: string
+}
 
 // Публичные настройки оплаты
 export type PublicPaymentSettings = Pick<PaymentSettings,
@@ -223,7 +236,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Настройки доставки
     prisma.deliverySettings.findUnique({
       where: { id: "default" },
-      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, extraKmFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true, deliveryPerKmEnabled: true, freeDeliveryThresholdEnabled: true },
+      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, extraKmFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true, deliveryPerKmEnabled: true, freeDeliveryThresholdEnabled: true, calculationMode: true, yandexGoPricingMode: true, yandexGoSubsidyPercent: true, yandexGoSubsidyMinimumOrder: true, yandexGoTaxiClass: true, yandexGoCargoType: true, yandexGoCargoLoaders: true, yandexGoProCourier: true, yandexGoThermobag: true, yandexGoAutoCourier: true, yandexGoSkipDoorToDoor: true, yandexGoPackageLength: true, yandexGoPackageWidth: true, yandexGoPackageHeight: true, yandexGoPackageWeight: true },
     }),
     // Настройки оплаты
     prisma.paymentSettings.findUnique({
@@ -257,6 +270,11 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       deliveryFee: delivery?.deliveryFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.deliveryFee,
       extraKmFee: delivery?.extraKmFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.extraKmFee,
       minimumOrder: delivery?.minimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumOrder,
+      yandexGoSubsidyMinimumOrder: delivery?.yandexGoSubsidyMinimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.yandexGoSubsidyMinimumOrder,
+      yandexGoPackageLength: delivery?.yandexGoPackageLength.toString() ?? DEFAULT_DELIVERY_SETTINGS.yandexGoPackageLength,
+      yandexGoPackageWidth: delivery?.yandexGoPackageWidth.toString() ?? DEFAULT_DELIVERY_SETTINGS.yandexGoPackageWidth,
+      yandexGoPackageHeight: delivery?.yandexGoPackageHeight.toString() ?? DEFAULT_DELIVERY_SETTINGS.yandexGoPackageHeight,
+      yandexGoPackageWeight: delivery?.yandexGoPackageWeight.toString() ?? DEFAULT_DELIVERY_SETTINGS.yandexGoPackageWeight,
     },
     // Оплата: по умолчанию, затем из базы
     payment: { ...DEFAULT_PAYMENT_SETTINGS, ...payment },

@@ -19,6 +19,8 @@ type StoredIntegrationSettings = {
   telegramOrderNotificationsEnabled: boolean
   // Зашифрованный ключ Яндекс Геокодера
   yandexGeocoderKeyEncrypted: string | null
+  // Зашифрованный OAuth-токен Yandex Go
+  yandexGoOAuthTokenEncrypted: string | null
 }
 
 // Готовые к использованию настройки (секреты уже расшифрованы)
@@ -33,6 +35,8 @@ export type IntegrationConfig = {
   telegramOrderNotificationsEnabled: boolean
   // Ключ Яндекса
   yandexGeocoderApiKey: string | null
+  // OAuth-токен Yandex Go
+  yandexGoOAuthToken: string | null
 }
 
 // Получает 32-байтный ключ шифрования из AUTH_SECRET
@@ -109,6 +113,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
           telegramOrderNotificationsEnabled: true,
           // Зашифрованный ключ Яндекса
           yandexGeocoderKeyEncrypted: true,
+          yandexGoOAuthTokenEncrypted: true,
         },
       })
     } catch (error) {
@@ -123,6 +128,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
   const telegramToken = decryptIntegrationSecret(stored?.telegramBotTokenEncrypted)
   // Расшифровываем ключ Яндекса
   const yandexKey = decryptIntegrationSecret(stored?.yandexGeocoderKeyEncrypted)
+  const yandexGoToken = decryptIntegrationSecret(stored?.yandexGoOAuthTokenEncrypted)
   // Возвращаем итоговые настройки
   return {
     // Токен из базы, иначе из переменной окружения
@@ -134,6 +140,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
     telegramOrderNotificationsEnabled: stored?.telegramOrderNotificationsEnabled ?? true,
     // Ключ Яндекса из базы, иначе из окружения
     yandexGeocoderApiKey: yandexKey || process.env.YANDEX_GEOCODER_API_KEY?.trim() || null,
+    yandexGoOAuthToken: yandexGoToken || process.env.YANDEX_GO_OAUTH_TOKEN?.trim() || null,
   }
 }
 
@@ -141,4 +148,8 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
 export async function getYandexGeocoderApiKey() {
   // Берём общие настройки и достаём ключ
   return (await getIntegrationConfig()).yandexGeocoderApiKey
+}
+
+export async function getYandexGoOAuthToken() {
+  return (await getIntegrationConfig()).yandexGoOAuthToken
 }

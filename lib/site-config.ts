@@ -90,6 +90,21 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   deliveryPerKmEnabled: true,
   // Включена ли бесплатная доставка от суммы
   freeDeliveryThresholdEnabled: true,
+  calculationMode: "DISTANCE",
+  yandexGoPricingMode: "PASS_THROUGH",
+  yandexGoSubsidyPercent: 5,
+  yandexGoSubsidyMinimumOrder: "0.00",
+  yandexGoTaxiClass: "courier",
+  yandexGoCargoType: "van",
+  yandexGoCargoLoaders: 0,
+  yandexGoProCourier: false,
+  yandexGoThermobag: false,
+  yandexGoAutoCourier: false,
+  yandexGoSkipDoorToDoor: false,
+  yandexGoPackageLength: "0.30",
+  yandexGoPackageWidth: "0.20",
+  yandexGoPackageHeight: "0.10",
+  yandexGoPackageWeight: "1.00",
   // Включена ли доставка
   deliveryEnabled: true,
   // Включён ли самовывоз

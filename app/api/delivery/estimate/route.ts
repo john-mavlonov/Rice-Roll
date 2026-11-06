@@ -4,12 +4,13 @@ import { NextResponse } from "next/server"
 import { getStoreContext } from "@/lib/storefront"
 // Расстояние, геокодирование и тип ошибки Яндекса
 import { distanceInKm, geocodeAddress, YandexApiError } from "@/lib/geo"
-// Ключ Яндекса
-import { getYandexGeocoderApiKey } from "@/lib/integrations"
+// Ключи Яндекса
+import { getYandexGeocoderApiKey, getYandexGoOAuthToken } from "@/lib/integrations"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
 // Расчёт стоимости доставки
-import { quoteDelivery } from "@/lib/delivery"
+import { quoteDelivery, quoteYandexGoDelivery } from "@/lib/delivery"
+import { requestYandexGoPrice, YandexGoApiError } from "@/lib/yandex-go"
 // Перевод копеек в рубли
 import { fromCents } from "@/lib/format"
 // Ограничение частоты запросов
@@ -81,37 +82,82 @@ export async function GET(request: Request) {
     const distanceKm = distanceInKm({ latitude: context.delivery.latitude!, longitude: context.delivery.longitude! }, destination)
     // Радиус базовой зоны
     const radiusKm = Number(context.delivery.radiusKm)
-    // Стоимость предварительно рассчитывается по сумме корзины; итог сервер подтвердит при создании заказа
+    if (context.delivery.calculationMode === "YANDEX_GO") {
+      const baseQuote = quoteYandexGoDelivery({
+        distanceKm,
+        radiusKm,
+        providerFeeCents: 0,
+        subtotalCents,
+        pricingMode: context.delivery.yandexGoPricingMode as "PASS_THROUGH" | "PERCENT_SUBSIDY",
+        subsidyPercent: context.delivery.yandexGoSubsidyPercent,
+        subsidyMinimumOrder: context.delivery.yandexGoSubsidyMinimumOrder,
+      })
+      if (baseQuote.inZone) {
+        await logAppEvent({ level: "INFO", category: "geo", event: "delivery.estimate.completed", message: "Address is inside the free delivery zone.", route: "/api/delivery/estimate", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { provider: "yandex_go", outOfZone: false } })
+        return NextResponse.json({ databaseReady: true, configured: true, calculationMode: "YANDEX_GO", distanceKm: Number(distanceKm.toFixed(2)), radiusKm, outOfZone: false, freeDeliveryByZone: true, providerFee: "0.00", storeSubsidy: "0.00", deliveryFee: "0.00" }, { headers: noStore })
+      }
+
+      const yandexGoToken = await getYandexGoOAuthToken()
+      if (!yandexGoToken) throw new YandexGoApiError("missing_token")
+      const apiQuote = await requestYandexGoPrice({
+        token: yandexGoToken,
+        delivery: context.delivery,
+        origin: { latitude: context.delivery.latitude!, longitude: context.delivery.longitude! },
+        destination,
+        pickupAddress: context.delivery.restaurantAddress,
+        dropoffAddress: address,
+      })
+      const quote = quoteYandexGoDelivery({
+        distanceKm,
+        radiusKm,
+        providerFeeCents: apiQuote.priceCents,
+        subtotalCents,
+        pricingMode: context.delivery.yandexGoPricingMode as "PASS_THROUGH" | "PERCENT_SUBSIDY",
+        subsidyPercent: context.delivery.yandexGoSubsidyPercent,
+        subsidyMinimumOrder: context.delivery.yandexGoSubsidyMinimumOrder,
+      })
+      await logAppEvent({ level: "INFO", category: "geo", event: "delivery.estimate.completed", message: "Yandex Go returned a price estimate.", route: "/api/delivery/estimate", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { provider: "yandex_go", outOfZone: true, providerFeeCents: quote.providerFeeCents, storeSubsidyCents: quote.storeSubsidyCents, deliveryFeeCents: quote.feeCents } })
+      return NextResponse.json({
+        databaseReady: true,
+        configured: true,
+        calculationMode: "YANDEX_GO",
+        distanceKm: Number(distanceKm.toFixed(2)),
+        radiusKm,
+        outOfZone: true,
+        freeDeliveryByZone: false,
+        providerFee: fromCents(quote.providerFeeCents),
+        storeSubsidy: fromCents(quote.storeSubsidyCents),
+        subsidyPercent: context.delivery.yandexGoPricingMode === "PERCENT_SUBSIDY" ? context.delivery.yandexGoSubsidyPercent : 0,
+        deliveryFee: fromCents(quote.feeCents),
+        eta: apiQuote.eta,
+      }, { headers: noStore })
+    }
+
     const quote = quoteDelivery({ distanceKm, radiusKm, extraKmFee: context.delivery.extraKmFee, subtotalCents, minimumOrder: context.delivery.minimumOrder, deliveryPerKmEnabled: context.delivery.deliveryPerKmEnabled, freeDeliveryThresholdEnabled: context.delivery.freeDeliveryThresholdEnabled })
-    // Записываем успех
     await logAppEvent({ level: "INFO", category: "geo", event: "delivery.estimate.completed", message: "Yandex returned a delivery distance estimate.", route: "/api/delivery/estimate", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone: !quote.inZone, extraKm: quote.extraKm } })
-    // Возвращаем расчёт
     return NextResponse.json({
-      // База работает
       databaseReady: true,
-      // Автоматический расчёт выполнен
       configured: true,
-      // Расстояние в км (2 знака)
+      calculationMode: "DISTANCE",
       distanceKm: Number(distanceKm.toFixed(2)),
-      // Радиус зоны
       radiusKm,
-      // Вне зоны ли адрес
       outOfZone: !quote.inZone,
-      // Километры сверх базового радиуса
       extraKm: quote.extraKm,
-      // Полные километры, по которым начисляется тариф
       chargedKm: quote.chargedKm,
-      // Признак бесплатной доставки от суммы
       freeDeliveryByThreshold: quote.freeDeliveryByThreshold,
-      // Сколько осталось добавить до бесплатной доставки
       remainingToFree: fromCents(quote.remainingToFreeCents),
-      // Стоимость доставки в рублях
       deliveryFee: fromCents(quote.feeCents),
+      providerFee: fromCents(quote.feeCents),
+      storeSubsidy: "0.00",
     }, { headers: noStore })
   } catch (error) {
     // Записываем предупреждение
-    await logAppEvent({ level: "WARN", category: "geo", event: "delivery.estimate.manual_review", message: "Yandex could not verify the address; checkout remains available for manual review.", route: "/api/delivery/estimate", statusCode: error instanceof YandexApiError ? error.statusCode : 503, durationMs: Date.now() - startedAt, metadata: { provider: "yandex", errorType: error instanceof Error ? error.name : "UnknownError" } })
-    // Заказ можно оформить с ручной проверкой
-    return NextResponse.json({ databaseReady: true, configured: false, error: "Автоматическая проверка адреса временно недоступна. Заказ можно оформить — менеджер уточнит доставку." }, { status: 200, headers: noStore })
+    const statusCode = error instanceof YandexGoApiError ? error.statusCode : error instanceof YandexApiError ? error.statusCode : 503
+    const provider = error instanceof YandexGoApiError ? "yandex_go" : "yandex"
+    await logAppEvent({ level: "WARN", category: "geo", event: "delivery.estimate.manual_review", message: "Delivery price could not be verified automatically.", route: "/api/delivery/estimate", statusCode, durationMs: Date.now() - startedAt, metadata: { provider, errorType: error instanceof Error ? error.name : "UnknownError", errorCode: error instanceof YandexGoApiError ? error.code : error instanceof YandexApiError ? error.code : "unknown_error" } })
+    const message = context.delivery.calculationMode === "YANDEX_GO"
+      ? "Не удалось получить тариф Яндекс Go. Проверьте адрес или попробуйте ещё раз."
+      : "Автоматическая проверка адреса временно недоступна. Заказ можно оформить — менеджер уточнит доставку."
+    return NextResponse.json({ databaseReady: true, configured: false, error: message }, { status: 200, headers: noStore })
   }
 }
