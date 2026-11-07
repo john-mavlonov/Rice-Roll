@@ -193,9 +193,9 @@ export function ThemeColorSettings({ initialPalettes }: { initialPalettes: Theme
           }}
           className="min-w-0 w-full"
         >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="light">Светлая тема</TabsTrigger>
-            <TabsTrigger value="dark">Тёмная тема</TabsTrigger>
+          <TabsList className="w-fit max-w-full self-start">
+            <TabsTrigger value="light" className="flex-none px-3 text-xs">Светлая тема</TabsTrigger>
+            <TabsTrigger value="dark" className="flex-none px-3 text-xs">Тёмная тема</TabsTrigger>
           </TabsList>
           <TabsContent value="light" className="mt-4 min-w-0">
             <ThemePaletteFields
