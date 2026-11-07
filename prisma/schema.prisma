@@ -220,8 +220,6 @@ model StoreSettings {
   aboutText                   String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
   // Количество строк категорий в горизонтальной ленте главной страницы
   homeCategoryRows            Int      @default(1)
-  // Форма карточек категорий на главной странице
-  homeCategoryShape           String   @default("rectangle")
   // Телефон
   phone                       String   @default("")
   // Адрес ресторана
