@@ -1,13 +1,9 @@
 "use client"
 
-// Оптимизированные изображения
-import Image from "next/image"
 // Ссылки между страницами
 import Link from "next/link"
-// Иконки блока
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Clock3, Leaf, MapPin, Pause, Play, Sparkles, Truck, UtensilsCrossed } from "lucide-react"
-// Значок-метка
-import { Badge } from "@/components/ui/badge"
+// Точные контурные иконки из набора Lucide
+import { ArrowLeft, ArrowRight, Heart, Motorbike, Pause, Play, Shrimp } from "lucide-react"
 // Стили кнопки для применения к ссылке
 import { buttonVariants } from "@/components/ui/button"
 // Функция объединения CSS-классов
@@ -20,7 +16,9 @@ import { DEFAULT_BANNER } from "@/lib/site-config"
 // Типы данных витрины
 import type { PublicBanner, PublicDeliverySettings, PublicStoreSettings } from "@/lib/storefront"
 
-// Главный экран сайта: фоновое фото баннера, заголовок, кнопки и плашки преимуществ
+const SUSHI_HERO_IMAGE = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/file_00000000720481f4a96c8d629f2b1411-u1sA6h1lg0pTIGLzawl1iLRsJyEkKJ.png"
+
+// Главный экран сайта: бренд, редактируемый текст и преимущества на фоне фотографии
 export function StoreHero({
   banners,
   settings,
@@ -70,14 +68,18 @@ export function StoreHero({
 
   const showPrevious = () => setCurrentIndex((index) => (index - 1 + slides.length) % slides.length)
   const showNext = () => setCurrentIndex((index) => (index + 1) % slides.length)
-
-  // Доставка показывается как доступная, только если она включена и настроен геокодер
   const deliveryAvailable = delivery.deliveryEnabled && geocoderConfigured
+  const deliveryCaption = deliveryAvailable ? "Быстрая доставка" : delivery.pickupEnabled ? "Удобный самовывоз" : status.label
+  const featureItems = [
+    { icon: Shrimp, text: currentBanner.title },
+    { icon: Heart, text: settings.aboutTitle },
+    { icon: Motorbike, text: deliveryCaption },
+  ]
 
   return (
     <section
       role="region"
-      aria-label="Баннеры главной страницы"
+      aria-label={`${settings.name}: ${currentBanner.title}`}
       aria-roledescription="карусель"
       onPointerEnter={() => setIsHovered(true)}
       onPointerLeave={() => setIsHovered(false)}
@@ -85,76 +87,61 @@ export function StoreHero({
       onBlurCapture={(event: FocusEvent<HTMLElement>) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsFocused(false)
       }}
-      className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5"
+      className="w-full"
     >
-      <div className="relative isolate min-h-[440px] overflow-hidden rounded-[1.5rem] bg-primary sm:min-h-[560px] sm:rounded-[1.9rem] lg:min-h-[610px] lg:rounded-[2.2rem]">
-        {/* Фоновое фото баннера; priority — загрузка в первую очередь */}
-        <Image src={currentBanner.imageUrl} alt={currentBanner.imageAlt} fill priority sizes="100vw" className="-z-20 object-cover object-[73%_center] lg:object-[68%_center]" />
-        {/* Два затемняющих слоя: слева и снизу, чтобы белый текст читался */}
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(8,24,20,0.9)_0%,rgba(8,24,20,0.67)_43%,rgba(8,24,20,0.12)_100%)]" />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(8,24,20,0.55),transparent_48%)]" />
+      <div className="storefront-hero relative isolate min-h-[660px] overflow-hidden bg-store-primary sm:min-h-[760px] lg:min-h-[820px]">
+        <div
+          role="img"
+          aria-label={currentBanner.imageAlt}
+          className="storefront-hero-image absolute inset-0"
+          style={{ backgroundImage: `url("${SUSHI_HERO_IMAGE}")` }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{
+            backgroundImage: "linear-gradient(145deg, color-mix(in srgb, var(--store-accent) 18%, var(--hero-depth)) 0%, var(--hero-depth) 38%, color-mix(in srgb, var(--hero-depth) 78%, transparent) 52%, transparent 72%), linear-gradient(90deg, color-mix(in srgb, var(--hero-depth) 34%, transparent) 0%, transparent 82%), linear-gradient(0deg, color-mix(in srgb, var(--hero-depth) 72%, transparent) 0%, transparent 40%)",
+          }}
+        />
 
         <div
           role="group"
           aria-roledescription="слайд"
           aria-label={`Слайд ${activeIndex + 1} из ${slides.length}`}
           aria-live={isAutoPlaying ? "off" : "polite"}
-          className="relative flex min-h-[440px] flex-col justify-between gap-6 p-5 text-white sm:min-h-[560px] sm:p-9 lg:min-h-[610px] lg:p-14"
+          className="relative mx-auto flex min-h-[660px] w-full max-w-[1440px] flex-col gap-8 px-5 py-8 text-[color:var(--hero-copy)] sm:min-h-[760px] sm:gap-10 sm:px-10 sm:py-12 lg:min-h-[820px] lg:px-16 lg:py-14"
         >
-          {/* Верхняя строка: название бренда и статус работы */}
-          <div className="flex items-start justify-between gap-2 sm:gap-4">
-            <Badge variant="outline" className="h-auto rounded-full border-white/30 bg-white/10 px-3 py-1.5 text-[9px] tracking-[0.17em] text-white backdrop-blur-sm sm:text-[10px]">
-              <Leaf data-icon="inline-start" aria-hidden="true" /> {settings.name}{settings.brandSubtitle ? ` · ${settings.brandSubtitle}` : ""}
-            </Badge>
-            <div className="flex max-w-[45%] flex-col items-end gap-1 sm:max-w-none">
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/20 bg-black/15 px-2 py-1 text-[8px] font-medium text-white/90 backdrop-blur-sm sm:text-[10px]">
-                {/* Точка: акцентная, если открыто, иначе приглушённая */}
-                <span className={`size-1.5 shrink-0 rounded-full ${status.isOpen ? "bg-store-accent" : "bg-primary-foreground/55"}`} />
-                <Clock3 aria-hidden="true" />
-                <span className="truncate">{status.label.replace(" сегодня", "")}</span>
-              </span>
-              {/* Слоган виден только на экранах шире телефона */}
-              <p className="hidden max-w-[190px] text-right text-xs leading-5 text-white/75 sm:block">{settings.tagline}</p>
+          <div className="max-w-3xl">
+            {settings.brandSubtitle && <p className="text-sm font-semibold uppercase tracking-[0.24em] text-store-accent">{settings.brandSubtitle}</p>}
+            <h1 className="mt-3 text-balance font-sans text-5xl leading-[0.94] font-extrabold tracking-[-0.065em] sm:text-7xl lg:text-8xl">{settings.name}</h1>
+            <div className="mt-4 flex max-w-2xl items-end gap-3 sm:mt-5">
+              {settings.tagline && <p className="text-pretty font-sans text-lg leading-tight font-semibold text-store-accent sm:text-2xl">{settings.tagline}</p>}
+              <Heart className="mb-0.5 size-9 shrink-0 text-store-accent sm:size-12" aria-hidden="true" />
             </div>
+            {currentBanner.description && <p className="mt-4 max-w-xl text-pretty text-sm leading-relaxed text-[color:var(--hero-copy)]/80 sm:mt-5 sm:text-base">{currentBanner.description}</p>}
           </div>
 
-          {/* Центральная часть: заголовок, описание и кнопки */}
-          <div className="my-auto max-w-[610px] py-3 sm:py-8">
-            <p className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-white/75 sm:mb-4 sm:text-[11px]">
-              <Sparkles aria-hidden="true" /> Рис, рыба и внимание к деталям
-            </p>
-            <h1 className="font-display max-w-[570px] text-[2.6rem] leading-[0.98] font-medium tracking-[-0.045em] sm:text-6xl lg:text-[76px]">{currentBanner.title}</h1>
-            <p className="mt-4 max-w-[430px] text-[13px] leading-5 text-white/80 sm:mt-5 sm:text-base sm:leading-7">{currentBanner.description}</p>
-            <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
-              {/* Главная кнопка баннера в цвете акцента; адрес и текст задаются в админке */}
-              <Link href={currentBanner.href} className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-full border-transparent bg-store-accent px-5 text-xs font-semibold text-accent-foreground shadow-lg shadow-black/10 hover:bg-store-accent/90 active:bg-store-accent/80 sm:h-12 sm:px-6 sm:text-sm")}>
-                {currentBanner.buttonText}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-              </Link>
-              {/* Вторая кнопка: популярные блюда */}
-              <Link href="/catalog?sort=popular" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 px-4 text-xs font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:text-sm">
-                Популярное<ArrowDown aria-hidden="true" />
-              </Link>
+          <div className="flex flex-col gap-6 sm:gap-7">
+            <div aria-label="Преимущества магазина" className="grid max-w-[620px] grid-cols-1 divide-y divide-store-accent/65 border-t border-store-accent/65 pt-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:pt-6">
+              {featureItems.map(({ icon: Icon, text }, index) => (
+                <div key={`${index}-${text}`} className="flex min-w-0 items-center gap-4 py-3 text-left sm:flex-col sm:items-center sm:gap-3 sm:px-5 sm:py-0 sm:text-center">
+                  <Icon className="size-8 text-store-accent sm:size-10" aria-hidden="true" />
+                  <p className="text-pretty text-sm leading-relaxed font-semibold tracking-[0.04em] uppercase sm:max-w-[16ch] sm:leading-snug">{text}</p>
+                </div>
+              ))}
             </div>
-          </div>
 
-          {/* Нижняя полоса преимуществ и управление слайдами */}
-          <div className="border-t border-white/20 pt-3 sm:pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] text-white/75 sm:gap-x-5 sm:text-xs">
-                <span className="inline-flex items-center gap-1.5"><UtensilsCrossed aria-hidden="true" />Готовим после заказа</span>
-                {/* Самовывоз и доставка показываются только если они доступны */}
-                {delivery.pickupEnabled && <span className="inline-flex items-center gap-1.5"><MapPin aria-hidden="true" />Самовывоз</span>}
-                {deliveryAvailable && <span className="inline-flex items-center gap-1.5"><Truck aria-hidden="true" />Бесплатная доставка в радиусе {Number(delivery.radiusKm)} км</span>}
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href={currentBanner.href} className={cn(buttonVariants({ size: "lg" }), "h-11 rounded-full border-transparent bg-store-accent px-5 text-sm font-semibold text-accent-foreground shadow-lg shadow-store-primary/25 hover:bg-store-accent/90 active:bg-store-accent/80 sm:h-12 sm:px-6 sm:text-base")}>
+                {currentBanner.buttonText}<ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Link>
               {slides.length > 1 && (
-                <div role="group" aria-label="Управление баннерами" className="flex items-center gap-1.5 text-white">
-                  <button type="button" aria-label="Предыдущий баннер" onClick={showPrevious} className="inline-flex size-8 items-center justify-center rounded-full border border-white/25 bg-black/15 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                <div role="group" aria-label="Управление баннерами" className="flex items-center gap-1.5 text-[color:var(--hero-copy)]">
+                  <button type="button" aria-label="Предыдущий баннер" onClick={showPrevious} className="inline-flex size-9 items-center justify-center rounded-full border border-[color:var(--hero-copy)]/30 bg-store-primary/20 transition-colors hover:bg-store-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-store-accent">
                     <ArrowLeft className="size-4" aria-hidden="true" />
                   </button>
-                  <span aria-live={isAutoPlaying ? "off" : "polite"} aria-atomic="true" className="min-w-10 text-center text-[10px] font-medium tabular-nums">
-                    {activeIndex + 1} / {slides.length}
-                  </span>
-                  <button type="button" aria-label="Следующий баннер" onClick={showNext} className="inline-flex size-8 items-center justify-center rounded-full border border-white/25 bg-black/15 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  <span aria-live={isAutoPlaying ? "off" : "polite"} aria-atomic="true" className="min-w-10 text-center text-sm font-medium tabular-nums">{activeIndex + 1} / {slides.length}</span>
+                  <button type="button" aria-label="Следующий баннер" onClick={showNext} className="inline-flex size-9 items-center justify-center rounded-full border border-[color:var(--hero-copy)]/30 bg-store-primary/20 transition-colors hover:bg-store-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-store-accent">
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </button>
                   <button
@@ -163,7 +150,7 @@ export function StoreHero({
                     aria-pressed={isPaused}
                     disabled={prefersReducedMotion}
                     onClick={() => setIsPaused((paused) => !paused)}
-                    className="inline-flex size-8 items-center justify-center rounded-full border border-white/25 bg-black/15 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex size-9 items-center justify-center rounded-full border border-[color:var(--hero-copy)]/30 bg-store-primary/20 transition-colors hover:bg-store-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-store-accent disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isPaused || prefersReducedMotion ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
                   </button>
