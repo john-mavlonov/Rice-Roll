@@ -38,7 +38,7 @@ import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 // Замена прежнего бренда в уже сохранённых текстах
 import { replaceBrandName } from "@/lib/brand"
 // Разрешённые иконки плавающей кнопки
-import { isContactWidgetIcon } from "@/lib/contact-widget"
+import { CONTACT_WIDGET_SVG_MAX_BYTES, isContactWidgetIcon, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
 import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 
 // Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
@@ -462,6 +462,9 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const contactWidgetUrl = field(formData, "contactWidgetUrl")
   const contactWidgetIcon = field(formData, "contactWidgetIcon")
   const contactWidgetLabel = field(formData, "contactWidgetLabel")
+  const contactWidgetSvgFile = formData.get("contactWidgetSvgFile")
+  if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect("/admin/settings?error=contact-widget-svg")
+  if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect("/admin/settings?error=contact-widget-svg")
   const preordersEnabled = formData.get("preordersEnabled") === "on"
   const preorderIntervalMinutes = Number(field(formData, "preorderIntervalMinutes"))
   const deliveryPreorderLeadMinutes = Number(field(formData, "deliveryPreorderLeadMinutes"))
@@ -488,9 +491,15 @@ export async function updateStoreSettingsAction(formData: FormData) {
   if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !validPreorderInterval || !validPreorderLeadTimes || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
   // Читаем прежнее название, чтобы синхронно заменить его в сохранённом контенте
-  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true } })
+  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, contactWidgetCustomSvg: true } })
   const previousName = currentSettings?.name || "NAMI"
   const updateBrandCopy = (value: string) => replaceBrandName(value, previousName, name)
+  let contactWidgetCustomSvg = formData.get("clearContactWidgetCustomSvg") === "on" ? null : currentSettings?.contactWidgetCustomSvg ?? null
+  if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0) {
+    const sanitizedSvg = sanitizeContactWidgetSvg(await contactWidgetSvgFile.text())
+    if (!sanitizedSvg) redirect("/admin/settings?error=contact-widget-svg")
+    contactWidgetCustomSvg = sanitizedSvg
+  }
   // Контакты и брендинг; пустые соцсети сохраняем как null
   const storeSettingsData = {
     name,
@@ -518,6 +527,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
     contactWidgetEnabled,
     contactWidgetUrl,
     contactWidgetIcon,
+    contactWidgetCustomSvg,
     contactWidgetLabel,
     preordersEnabled,
     preorderIntervalMinutes,

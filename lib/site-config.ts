@@ -56,6 +56,8 @@ export const DEFAULT_STORE_SETTINGS = {
   contactWidgetUrl: "",
   // Иконка кнопки связи
   contactWidgetIcon: "message-circle",
+  // Пользовательская SVG-иконка плавающей кнопки
+  contactWidgetCustomSvg: null,
   // Подпись плавающей кнопки связи
   contactWidgetLabel: "",
   // Предзаказы выключены, пока владелец их не включит

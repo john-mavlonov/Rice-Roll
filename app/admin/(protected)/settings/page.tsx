@@ -33,7 +33,7 @@ import { getIntegrationConfig } from "@/lib/integrations"
 import { getTimeZoneOptions } from "@/lib/time-zones"
 import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 // Допустимые варианты иконки кнопки внешнего чата
-import { CONTACT_WIDGET_ICON_OPTIONS } from "@/lib/contact-widget"
+import { CONTACT_WIDGET_ICON_OPTIONS, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
 // Страницы, на которых можно скрыть футер, и разбор настройки
 import { parseStoreFooterVisibility, STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 // Серверные действия: сохранение каждого раздела настроек
@@ -84,6 +84,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const selectedTimeZone = timeZoneOptions.some((option) => option.value === settings.timeZone) ? settings.timeZone : "Europe/Moscow"
   // На каких страницах показывать футер
   const footerVisibility = parseStoreFooterVisibility(settings.footerVisibility)
+  const customContactWidgetSvg = sanitizeContactWidgetSvg(settings.contactWidgetCustomSvg ?? "")
 
   return (
     <div>
@@ -135,6 +136,25 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               </div>
               <div><Label htmlFor="contact-widget-url">Ссылка на чат или контакт</Label><Input id="contact-widget-url" name="contactWidgetUrl" type="url" maxLength={2048} defaultValue={settings.contactWidgetUrl} className="mt-2" placeholder="https://t.me/…" /><p className="mt-2 text-xs text-muted-foreground">При включённой кнопке нужна ссылка с http:// или https://.</p></div>
               <div><Label htmlFor="contact-widget-icon">Иконка кнопки</Label><select id="contact-widget-icon" name="contactWidgetIcon" defaultValue={settings.contactWidgetIcon} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{CONTACT_WIDGET_ICON_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><p className="mt-2 text-xs text-muted-foreground">В том числе фирменный значок Telegram.</p></div>
+              <div className="sm:col-span-2">
+                <Label htmlFor="contact-widget-svg-file">Своя SVG-иконка</Label>
+                <Input id="contact-widget-svg-file" name="contactWidgetSvgFile" type="file" accept=".svg,image/svg+xml" className="mt-2" />
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">Загрузите файл .svg до 24 КБ. Он заменит выбранную выше иконку; ссылка на чат останется прежней.</p>
+                {settings.contactWidgetCustomSvg && (
+                  <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/70 p-3">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      {customContactWidgetSvg ? <span aria-hidden="true" className="size-5 [&>svg]:block [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: customContactWidgetSvg }} /> : <span className="text-xs">SVG</span>}
+                    </span>
+                    <span className="text-sm">Своя SVG-иконка сохранена</span>
+                  </div>
+                )}
+                {settings.contactWidgetCustomSvg && (
+                  <label htmlFor="contact-widget-clear-svg" className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+                    <input id="contact-widget-clear-svg" name="clearContactWidgetCustomSvg" type="checkbox" className="size-4 accent-[var(--store-primary)]" />
+                    Удалить свою иконку и использовать выбранную выше
+                  </label>
+                )}
+              </div>
               <div className="sm:col-span-2"><Label htmlFor="contact-widget-label">Подпись кнопки</Label><Input id="contact-widget-label" name="contactWidgetLabel" maxLength={60} defaultValue={settings.contactWidgetLabel} className="mt-2" placeholder="Заказать через бота" /><p className="mt-2 text-xs leading-5 text-muted-foreground">На телефоне показывается компактная иконка; на широком экране — значок и эта подпись.</p></div>
             </fieldset>
             {/* Email для связи */}
