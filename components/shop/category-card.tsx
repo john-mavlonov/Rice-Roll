@@ -23,7 +23,7 @@ export function CategoryCard({ category }: { category: CategoryCardData }) {
     // Вся карточка — ссылка на страницу категории; group нужен для эффектов при наведении
     <Link href={`/catalog/${category.slug}`} className="group relative flex min-h-[180px] overflow-hidden rounded-[1.4rem] bg-secondary sm:min-h-[220px]">
       {/* Фото категории; при наведении слегка увеличивается */}
-      {category.imageUrl && <Image src={category.imageUrl} alt="" fill sizes="(max-width: 640px) 46vw, 25vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />}
+      {category.imageUrl && <Image src={category.imageUrl} alt="" fill sizes="(max-width: 640px) 80vw, 384px" className="object-cover transition-transform duration-700 group-hover:scale-105" />}
       {/* Тёмный градиент снизу, чтобы белый текст читался на любом фото */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
       <div className="relative mt-auto flex w-full items-end justify-between gap-3 p-4 text-white sm:p-5">
@@ -37,5 +37,26 @@ export function CategoryCard({ category }: { category: CategoryCardData }) {
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/50 transition-colors group-hover:bg-white group-hover:text-foreground"><ArrowUpRight aria-hidden="true" /></span>
       </div>
     </Link>
+  )
+}
+
+export function CategoryCarousel({ categories, rows }: { categories: CategoryCardData[]; rows: number }) {
+  const rowCount = Number.isInteger(rows) ? Math.min(3, Math.max(1, rows)) : 1
+
+  return (
+    <div
+      role="region"
+      aria-label="Категории товаров"
+      aria-roledescription="карусель"
+      tabIndex={0}
+      className="mt-7 grid grid-flow-col gap-3 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={{ gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))`, gridAutoColumns: "min(80vw, 24rem)" }}
+    >
+      {categories.map((category) => (
+        <div key={category.id} className="min-w-0 snap-start">
+          <CategoryCard category={category} />
+        </div>
+      ))}
+    </div>
   )
 }

@@ -944,10 +944,12 @@ export async function deleteBannerAction(formData: FormData) {
 export async function saveHomeSectionsAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
-  // Проверенный список секций
+  // Проверенный список секций и число строк категорий
   let sections: Array<{ key: string; label: string; isActive: boolean; sortOrder: number }>
+  let categoryRows: number
   // Разбираем JSON из формы
   try {
+    categoryRows = Number(z.enum(["1", "2", "3"]).parse(field(formData, "categoryRows")))
     // Схема: от 1 до 12 секций с корректными полями
     const parsed = z.array(z.object({ key: z.string().min(1).max(40), label: z.string().trim().min(1).max(80), isActive: z.boolean(), sortOrder: z.number().int().min(0).max(100) })).min(1).max(12).parse(JSON.parse(field(formData, "sections")))
     // Разрешённые ключи секций
@@ -960,12 +962,19 @@ export async function saveHomeSectionsAction(formData: FormData) {
     // Неверные данные секций
     redirect("/admin/homepage?error=sections")
   }
-  // Сохраняем все секции одной транзакцией
-  await prisma.$transaction(sections.map((section) => prisma.homeSection.upsert({
-    where: { key: section.key },
-    create: section,
-    update: { label: section.label, isActive: section.isActive, sortOrder: section.sortOrder },
-  })))
+  // Сохраняем число строк и секции одной транзакцией
+  await prisma.$transaction([
+    prisma.storeSettings.upsert({
+      where: { id: "default" },
+      create: { id: "default", homeCategoryRows: categoryRows },
+      update: { homeCategoryRows: categoryRows },
+    }),
+    ...sections.map((section) => prisma.homeSection.upsert({
+      where: { key: section.key },
+      create: section,
+      update: { label: section.label, isActive: section.isActive, sortOrder: section.sortOrder },
+    })),
+  ])
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем на страницу главной
