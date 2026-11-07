@@ -4,6 +4,8 @@ import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { BannerForm } from "@/components/admin/banner-form"
 // Форма порядка и видимости блоков главной
 import { HomeSectionsForm } from "@/components/admin/home-sections-form"
+// Карточки категорий для живого предпросмотра
+import { CategoryCard } from "@/components/shop/category-card"
 // Кнопка
 import { Button } from "@/components/ui/button"
 // Клиент базы данных
@@ -13,7 +15,7 @@ import { deleteBannerAction } from "@/app/admin/actions"
 // Блоки главной по умолчанию
 import { DEFAULT_HOME_SECTIONS } from "@/lib/site-config"
 // Настройки магазина для витрины
-import { getStoreContext } from "@/lib/storefront"
+import { getPublicCategories, getStoreContext } from "@/lib/storefront"
 
 // Параметры адреса: сообщения после действий
 type SearchParams = Promise<{ error?: string; saved?: string; deleted?: string }>
@@ -24,11 +26,12 @@ export const dynamic = "force-dynamic"
 export default async function AdminHomepagePage({ searchParams }: { searchParams: SearchParams }) {
   // Читаем параметры адреса
   const params = await searchParams
-  // Параллельно загружаем баннеры, блоки и настройки витрины
-  const [banners, sections, context] = await Promise.all([
+  // Параллельно загружаем баннеры, блоки, категории и настройки витрины
+  const [banners, sections, context, categoryResult] = await Promise.all([
     prisma.banner.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" } }),
     getStoreContext(),
+    getPublicCategories(),
   ])
   // Если блоков в базе ещё нет — берём стандартные
   const orderedSections = sections.length ? sections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder })) : DEFAULT_HOME_SECTIONS
@@ -40,7 +43,9 @@ export default async function AdminHomepagePage({ searchParams }: { searchParams
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
       {/* Блок настройки секций главной */}
-      <section className="mb-8 rounded-3xl border border-border/70 bg-card p-5 sm:p-7"><div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">КОМПОЗИЦИЯ</p><h2 className="font-display mt-2 text-2xl">Блоки главной</h2></div><HomeSectionsForm initialSections={orderedSections} initialCategoryRows={context.settings.homeCategoryRows} /></section>
+      <section className="mb-8 rounded-3xl border border-border/70 bg-card p-5 sm:p-7"><div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">КОМПОЗИЦИЯ</p><h2 className="font-display mt-2 text-2xl">Блоки главной</h2></div>      <HomeSectionsForm initialSections={orderedSections} initialCategoryRows={context.settings.homeCategoryRows} initialCategoryShape={context.settings.homeCategoryShape}>
+        {categoryResult.categories.length ? categoryResult.categories.map((category) => <CategoryCard key={category.id} category={category} preview />) : null}
+      </HomeSectionsForm></section>
       {/* Заголовок раздела баннеров */}
       <div className="mb-4 flex items-end justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПРОМО</p><h2 className="font-display mt-2 text-2xl">Баннеры</h2></div><span className="text-xs text-muted-foreground">Активные баннеры показываются по порядку.</span></div>
       {/* Раскрывающаяся форма добавления баннера */}

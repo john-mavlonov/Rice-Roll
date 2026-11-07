@@ -947,9 +947,11 @@ export async function saveHomeSectionsAction(formData: FormData) {
   // Проверенный список секций и число строк категорий
   let sections: Array<{ key: string; label: string; isActive: boolean; sortOrder: number }>
   let categoryRows: number
+  let categoryShape: "rectangle" | "square"
   // Разбираем JSON из формы
   try {
     categoryRows = Number(z.enum(["1", "2", "3"]).parse(field(formData, "categoryRows")))
+    categoryShape = z.enum(["rectangle", "square"]).parse(field(formData, "categoryShape"))
     // Схема: от 1 до 12 секций с корректными полями
     const parsed = z.array(z.object({ key: z.string().min(1).max(40), label: z.string().trim().min(1).max(80), isActive: z.boolean(), sortOrder: z.number().int().min(0).max(100) })).min(1).max(12).parse(JSON.parse(field(formData, "sections")))
     // Разрешённые ключи секций
@@ -966,8 +968,8 @@ export async function saveHomeSectionsAction(formData: FormData) {
   await prisma.$transaction([
     prisma.storeSettings.upsert({
       where: { id: "default" },
-      create: { id: "default", homeCategoryRows: categoryRows },
-      update: { homeCategoryRows: categoryRows },
+      create: { id: "default", homeCategoryRows: categoryRows, homeCategoryShape: categoryShape },
+      update: { homeCategoryRows: categoryRows, homeCategoryShape: categoryShape },
     }),
     ...sections.map((section) => prisma.homeSection.upsert({
       where: { key: section.key },

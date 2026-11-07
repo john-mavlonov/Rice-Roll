@@ -74,7 +74,7 @@ export default async function HomePage() {
     sections.set("categories", (
       <section id="categories" key="categories" className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-16 lg:px-10 lg:py-20">
         <SectionHeading eyebrow="НАЙДИТЕ СВОЁ" title={sectionLabel("categories", "С чего начнём?")} href="/catalog" linkLabel="Всё меню" />
-        <CategoryCarousel categories={categoryResult.categories} rows={context.settings.homeCategoryRows} />
+        <CategoryCarousel categories={categoryResult.categories} rows={context.settings.homeCategoryRows} shape={context.settings.homeCategoryShape === "square" ? "square" : "rectangle"} />
       </section>
     ))
   }

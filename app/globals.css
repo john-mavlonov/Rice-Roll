@@ -178,6 +178,17 @@
   }
 }
 
+/* Пропорции карточек категорий управляются настройками магазина */
+@layer components {
+  .home-category-card {
+    aspect-ratio: 16 / 9;
+  }
+
+  [data-category-shape="square"] .home-category-card {
+    aspect-ratio: 1;
+  }
+}
+
 /* Собственные вспомогательные классы */
 @layer utilities {
   /* Шрифт заголовков (с засечками) */
