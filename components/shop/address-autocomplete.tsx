@@ -25,7 +25,7 @@ const fetcher = async (url: string): Promise<SuggestionResponse> => {
 }
 
 // Поле адреса с выпадающим списком подсказок от Яндекса
-export function AddressAutocomplete({ id, value, onChange, disabled }: { id: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+export function AddressAutocomplete({ id, value, onChange, onBlur, disabled }: { id: string; value: string; onChange: (value: string) => void; onBlur?: (value: string) => void; disabled?: boolean }) {
   // Текст, который сейчас набран в поле
   const [query, setQuery] = useState(value)
   // Текст, по которому реально идёт поиск (с задержкой, чтобы не спамить сервер)
@@ -73,7 +73,10 @@ export function AddressAutocomplete({ id, value, onChange, disabled }: { id: str
         // При фокусе открываем список
         onFocus={() => setOpen(true)}
         // При уходе закрываем с небольшой задержкой, чтобы успел сработать клик по варианту
-        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+        onBlur={(event) => {
+          onBlur?.(event.currentTarget.value)
+          window.setTimeout(() => setOpen(false), 150)
+        }}
         onChange={(event) => {
           setQuery(event.target.value)
           onChange(event.target.value)

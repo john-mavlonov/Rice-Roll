@@ -4,14 +4,15 @@ import type { Metadata } from "next"
 import { OrderHistory } from "@/components/shop/order-history"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+import { getCustomerDataCookiePluginSettings } from "@/lib/customer-data-cookie"
 
 // Заголовок вкладки браузера
 export const metadata: Metadata = { title: "История заказов" }
 
 // Страница «История заказов»
 export default async function HistoryPage() {
-  // Настройки магазина (нужен часовой пояс)
-  const { settings } = await getStoreContext()
+  // Настройки магазина и плагина повтора
+  const [{ settings }, customerDataPlugin] = await Promise.all([getStoreContext(), getCustomerDataCookiePluginSettings()])
 
   return (
     // Общий контейнер страницы
@@ -19,7 +20,7 @@ export default async function HistoryPage() {
       {/* Заголовок страницы */}
       <header className="mb-8 max-w-2xl"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">НА ЭТОМ УСТРОЙСТВЕ</p><h1 className="font-display mt-2 text-4xl font-medium tracking-[-0.04em] sm:text-5xl">История заказов</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">Сохраняем ваши заказы в браузере, чтобы любимое можно было повторить в один шаг.</p></header>
       {/* Список заказов с учётом часового пояса магазина */}
-      <OrderHistory timeZone={settings.timeZone} />
+      <OrderHistory timeZone={settings.timeZone} customerDataPluginEnabled={customerDataPlugin.enabled} />
     </div>
   )
 }

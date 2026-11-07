@@ -19,6 +19,7 @@ import { fromCents, toCents } from "@/lib/format"
 // Расчёт стоимости доставки
 import { quoteDelivery, quoteYandexGoDelivery } from "@/lib/delivery"
 import { requestYandexGoPrice, YandexGoApiError } from "@/lib/yandex-go"
+import { persistCustomerDataProfile } from "@/lib/customer-data-cookie"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
 // Ограничение частоты запросов
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
   const input = parsed.data
   // Скрытое поле-ловушка для ботов: если заполнено, молча «принимаем» и ничего не сохраняем
   if (input.website) return NextResponse.json({ ok: true }, { status: 202 })
+  if (input.customerProfile) await persistCustomerDataProfile(input.customerProfile)
 
   // Основная логика создания заказа
   try {

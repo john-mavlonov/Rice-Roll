@@ -8,6 +8,7 @@ import { DatabaseNotice } from "@/components/shop/database-notice"
 import { getPreorderDateBounds, getRestaurantStatus } from "@/lib/schedule"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+import { getCustomerDataCookieState } from "@/lib/customer-data-cookie"
 
 // Заголовок вкладки браузера
 export const metadata: Metadata = { title: "Оформление заказа" }
@@ -16,8 +17,8 @@ export const dynamic = "force-dynamic"
 
 // Страница оформления заказа
 export default async function CheckoutPage() {
-  // Загружаем настройки, график и доставку
-  const context = await getStoreContext()
+  // Загружаем настройки магазина и сохранённые данные браузера
+  const [context, customerData] = await Promise.all([getStoreContext(), getCustomerDataCookieState()])
   // Если база не готова — оформить заказ нельзя, показываем подсказку
   if (!context.databaseReady) return <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10"><DatabaseNotice /></div>
   // Текущий статус ресторана (открыт или закрыт)
@@ -32,7 +33,7 @@ export default async function CheckoutPage() {
       {/* Заголовок страницы */}
       <header className="mb-8 max-w-2xl"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ПОСЛЕДНИЙ ШАГ</p><h1 className="font-display mt-2 text-4xl font-medium tracking-[-0.04em] sm:text-5xl">Оформление заказа</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">Мы проверим актуальность блюд и подтвердим детали перед приготовлением.</p></header>
       {/* Форма заказа получает статус, настройки доставки и признак подключённого геокодера */}
-      <CheckoutForm status={status} delivery={context.delivery} geocoderConfigured={context.geocoderConfigured} preordersEnabled={preordersEnabled} preorderIntervalMinutes={context.settings.preorderIntervalMinutes} deliveryPreorderLeadMinutes={context.settings.deliveryPreorderLeadMinutes} pickupPreorderLeadMinutes={context.settings.pickupPreorderLeadMinutes} timeZone={context.settings.timeZone} nowIso={now.toISOString()} workingHours={context.workingHours} minPreorderDate={preorderDateBounds.minDate} maxPreorderDate={preorderDateBounds.maxDate} />
+      <CheckoutForm status={status} delivery={context.delivery} geocoderConfigured={context.geocoderConfigured} customerDataCookieEnabled={customerData.enabled} customerProfile={customerData.profile} preordersEnabled={preordersEnabled} preorderIntervalMinutes={context.settings.preorderIntervalMinutes} deliveryPreorderLeadMinutes={context.settings.deliveryPreorderLeadMinutes} pickupPreorderLeadMinutes={context.settings.pickupPreorderLeadMinutes} timeZone={context.settings.timeZone} nowIso={now.toISOString()} workingHours={context.workingHours} minPreorderDate={preorderDateBounds.minDate} maxPreorderDate={preorderDateBounds.maxDate} />
     </div>
   )
 }

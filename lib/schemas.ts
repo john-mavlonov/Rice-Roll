@@ -23,6 +23,13 @@ export const orderSchema = z.object({
   scheduledTime: z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/, "Проверьте время предзаказа").optional().default(""),
   // Комментарий клиента
   comment: z.string().trim().max(600).optional().default(""),
+  // Снимок выбранных клиентом данных для зашифрованной cookie
+  customerProfile: z.object({
+    customerName: z.string().trim().max(100).optional(),
+    phone: z.string().trim().max(32).optional(),
+    address: z.string().trim().max(400).optional(),
+    comment: z.string().trim().max(600).optional(),
+  }).strict().optional(),
   // Скрытое поле-ловушка для ботов: у человека всегда пустое
   website: z.string().max(0).optional().default(""),
   // Список позиций заказа

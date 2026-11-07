@@ -534,3 +534,14 @@ model AppLog {
   @@index([level, createdAt])
   @@index([category, createdAt])
 }
+
+model CustomerDataCookiePlugin {
+  id               String   @id @default("default")
+  enabled          Boolean  @default(false)
+  saveName         Boolean  @default(true)
+  savePhone        Boolean  @default(true)
+  saveAddress      Boolean  @default(true)
+  saveComment      Boolean  @default(false)
+  cookieMaxAgeDays Int?     @default(30)
+  updatedAt        DateTime @updatedAt
+}

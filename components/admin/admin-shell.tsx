@@ -12,7 +12,7 @@ import { usePathname } from "next/navigation"
 // Обработчик отправки формы для сохранения позиции прокрутки
 import { useEffect } from "react"
 // Иконки пунктов меню
-import { ArrowUpRight, BarChart3, ClipboardList, FileText, LayoutDashboard, LogOut, Package, PanelsTopLeft, ScrollText, Settings2, Tags, UserRound } from "lucide-react"
+import { ArrowUpRight, BarChart3, ClipboardList, FileText, LayoutDashboard, LogOut, Package, PanelsTopLeft, Puzzle, ScrollText, Settings2, Tags, UserRound } from "lucide-react"
 // Кнопка
 import { Button } from "@/components/ui/button"
 // Серверное действие выхода из админки
@@ -29,6 +29,7 @@ function getAdminLinks(adminPath: string) {
     { href: `${adminPath}/products`, label: "Товары", icon: Package },
     { href: `${adminPath}/categories`, label: "Категории", icon: Tags },
     { href: `${adminPath}/homepage`, label: "Главная", icon: PanelsTopLeft },
+    { href: `${adminPath}/plugins`, label: "Плагины", icon: Puzzle },
     { href: `${adminPath}/settings`, label: "Настройки", icon: Settings2 },
     { href: `${adminPath}/account`, label: "Учётная запись", icon: UserRound },
   ]

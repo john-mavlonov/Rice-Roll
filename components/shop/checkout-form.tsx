@@ -41,6 +41,7 @@ import type { PublicDeliverySettings, PublicWorkingHours } from "@/lib/storefron
 
 // Ответ сервера на создание заказа
 type OrderResult = { orderNumber?: string; total?: string; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
+type SavedCustomerProfile = { customerName?: string; phone?: string; address?: string; comment?: string }
 // Загрузчик расчёта доставки для SWR
 const fetcher = async (url: string): Promise<DeliveryEstimate> => {
   const response = await fetch(url, { cache: "no-store" })
@@ -71,10 +72,12 @@ function findFirstPreorderSlot(
 }
 
 // Форма оформления заказа: способ получения, контакты, оплата и сводка
-export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEnabled, preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes, timeZone, nowIso, workingHours, minPreorderDate, maxPreorderDate }: {
+export function CheckoutForm({ status, delivery, geocoderConfigured, customerDataCookieEnabled, customerProfile, preordersEnabled, preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes, timeZone, nowIso, workingHours, minPreorderDate, maxPreorderDate }: {
   status: RestaurantStatus
   delivery: PublicDeliverySettings
   geocoderConfigured: boolean
+  customerDataCookieEnabled: boolean
+  customerProfile: SavedCustomerProfile | null
   preordersEnabled: boolean
   preorderIntervalMinutes: number
   deliveryPreorderLeadMinutes: number
@@ -111,10 +114,10 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
   const preorderRequired = preordersEnabled && !status.isOpen
   const preorderSelected = preorderRequired || isPreorder
   // Поля формы
-  const [customerName, setCustomerName] = useState("")
-  const [phone, setPhone] = useState("")
-  const [address, setAddress] = useState("")
-  const [comment, setComment] = useState("")
+  const [customerName, setCustomerName] = useState(customerProfile?.customerName ?? "")
+  const [phone, setPhone] = useState(customerProfile?.phone ?? "")
+  const [address, setAddress] = useState(customerProfile?.address ?? "")
+  const [comment, setComment] = useState(customerProfile?.comment ?? "")
   // Адрес с задержкой: по нему считаем доставку, чтобы не слать запрос на каждую букву
   const [debouncedAddress, setDebouncedAddress] = useState("")
   // Идёт ли отправка заказа
@@ -123,6 +126,22 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
   const [error, setError] = useState("")
   // Ключ идемпотентности: защищает от дубля заказа при повторной отправке
   const idempotencyKey = useRef("")
+  const profileSaveQueue = useRef<Promise<void>>(Promise.resolve())
+
+  const saveCustomerProfileField = (profile: SavedCustomerProfile) => {
+    if (!customerDataCookieEnabled) return
+
+    const save = async () => {
+      await fetch("/api/customer-profile", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(profile),
+        cache: "no-store",
+      }).then(() => undefined).catch(() => undefined)
+    }
+
+    profileSaveQueue.current = profileSaveQueue.current.then(save, save)
+  }
 
   // Debounce адреса: ждём 450 мс после последнего символа
   useEffect(() => {
@@ -201,6 +220,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
           // Для самовывоза адрес не нужен
           address: fulfillment === "DELIVERY" ? address : "",
           comment,
+          customerProfile: customerDataCookieEnabled ? { customerName, phone, address, comment } : undefined,
           website,
           scheduledDate: preorderSelected ? scheduledDate : "",
           scheduledTime: preorderSelected ? scheduledTime : "",
@@ -274,7 +294,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
           {fulfillment === "DELIVERY" && (
             <div className="mt-5">
               <Label htmlFor="address">Адрес доставки</Label>
-              <div className="mt-2"><AddressAutocomplete id="address" value={address} onChange={setAddress} /></div>
+              <div className="mt-2"><AddressAutocomplete id="address" value={address} onChange={setAddress} onBlur={(value) => saveCustomerProfileField({ address: value })} /></div>
               <p className="mt-2 text-[11px] text-muted-foreground">Выберите вариант из подсказок — адрес проверится относительно зоны ресторана{yandexGoDelivery ? ", а вне зоны тариф рассчитает Яндекс Go." : "."}</p>
               {estimateLoading && <p className="mt-2 text-xs text-muted-foreground">Проверяем расстояние…</p>}
               {/* Результат расчёта: в зоне бесплатной доставки или за её пределами */}
@@ -334,10 +354,11 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, preordersEn
         {/* Шаг 2: контактные данные */}
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
           <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">02</span><div><h2 className="font-display text-2xl">Контактные данные</h2><p className="mt-1 text-xs text-muted-foreground">Чтобы подтвердить детали заказа</p></div></div>
+          {customerDataCookieEnabled && <p className="mb-4 rounded-xl bg-secondary/35 p-3 text-xs leading-5 text-muted-foreground">Выбранные администратором поля сохраняются в зашифрованной cookie этого браузера и будут подставлены при следующем заказе.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2"><Label htmlFor="customerName">Ваше имя</Label><Input id="customerName" autoComplete="name" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} className="mt-2" placeholder="Например, Анна" /></div>
-            <div className="sm:col-span-2"><Label htmlFor="phone">Телефон</Label><Input id="phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} className="mt-2" placeholder="+7 900 000-00-00" /></div>
-            <div className="sm:col-span-2"><Label htmlFor="comment">Комментарий к заказу <span className="font-normal text-muted-foreground">(необязательно)</span></Label><Textarea id="comment" maxLength={600} value={comment} onChange={(event) => setComment(event.target.value)} className="mt-2 min-h-24" placeholder="Домофон, пожелания или аллергии" /></div>
+            <div className="sm:col-span-2"><Label htmlFor="customerName">Ваше имя</Label><Input id="customerName" autoComplete="name" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} onBlur={(event) => saveCustomerProfileField({ customerName: event.currentTarget.value })} className="mt-2" placeholder="Например, Анна" /></div>
+            <div className="sm:col-span-2"><Label htmlFor="phone">Телефон</Label><Input id="phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} onBlur={(event) => saveCustomerProfileField({ phone: event.currentTarget.value })} className="mt-2" placeholder="+7 900 000-00-00" /></div>
+            <div className="sm:col-span-2"><Label htmlFor="comment">Комментарий к заказу <span className="font-normal text-muted-foreground">(необязательно)</span></Label><Textarea id="comment" maxLength={600} value={comment} onChange={(event) => setComment(event.target.value)} onBlur={(event) => saveCustomerProfileField({ comment: event.currentTarget.value })} className="mt-2 min-h-24" placeholder="Домофон, пожелания или аллергии" /></div>
           </div>
           {/* Скрытое поле-ловушка: люди его не видят, а боты заполняют; такие заказы сервер отклоняет */}
           <div className="absolute -left-[10000px] top-auto size-px overflow-hidden" aria-hidden="true"><label htmlFor="website">Не заполняйте это поле</label><input id="website" name="website" tabIndex={-1} autoComplete="off" /></div>

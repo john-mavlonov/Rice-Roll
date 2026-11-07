@@ -34,6 +34,7 @@ const messages: Record<string, string> = {
   "email-in-use": "Этот адрес уже используется другой учётной записью.",
   "no-changes": "Укажите новый email или заполните оба поля нового пароля.",
   "rate-limit": "Слишком много попыток. Повторите позже.",
+  "plugin-settings": "Проверьте настройки cookie-плагина и допустимый срок хранения."
 }
 
 type FeedbackParams = Record<string, string | string[] | undefined>

@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react"
 // SWR: запрос данных с кэшем
 import useSWR from "swr"
+import { useRouter } from "next/navigation"
 // Иконки: часы, загрузка, повтор, удаление
 import { Clock3, LoaderCircle, RotateCcw, Trash2 } from "lucide-react"
 // Всплывающие уведомления
@@ -47,11 +48,12 @@ function readHistory(): HistoryOrder[] {
 }
 
 // История заказов на этом устройстве с возможностью повторить заказ
-export function OrderHistory({ timeZone }: { timeZone: string }) {
+export function OrderHistory({ timeZone, customerDataPluginEnabled }: { timeZone: string; customerDataPluginEnabled: boolean }) {
   // Заказы из браузера
   const [orders, setOrders] = useState<HistoryOrder[]>([])
   // Прочитана ли история
   const [hydrated, setHydrated] = useState(false)
+  const router = useRouter()
   const { replaceItems, openCart } = useCart()
   // Уникальные id всех товаров из истории, чтобы одним запросом проверить их актуальность
   const productIds = useMemo(() => [...new Set(orders.flatMap((order) => order.items.map((item) => item.productId)).filter(Boolean))], [orders])
@@ -93,9 +95,10 @@ export function OrderHistory({ timeZone }: { timeZone: string }) {
     }
     // Часть блюд пропала — предупреждаем
     if (nextItems.length < order.items.length) toast.warning("Часть блюд больше не доступна и не добавлена")
-    // Кладём блюда в корзину и открываем её
+    // Включённый плагин ведёт к форме, где cookie-профиль сразу заполнит контакты
     replaceItems(nextItems)
-    openCart()
+    if (customerDataPluginEnabled) router.push("/checkout")
+    else openCart()
   }
 
   // Пока история не прочитана — индикатор
