@@ -44,7 +44,7 @@ export function ContactWidget({
       rel="noopener noreferrer"
       aria-label={accessibleLabel}
       title={accessibleLabel}
-      className="fixed right-2 bottom-20 z-50 flex size-11 items-center justify-center gap-2 rounded-full bg-primary px-2 text-primary-foreground shadow-lg transition-all hover:scale-[1.03] hover:bg-primary/90 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-4 sm:size-auto sm:min-h-14 sm:px-5 md:bottom-6"
+      className="fixed right-4 bottom-20 z-50 flex size-14 items-center justify-center gap-2 rounded-full bg-primary px-3 text-primary-foreground shadow-lg transition-all hover:scale-[1.03] hover:bg-primary/90 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:size-auto sm:min-h-14 sm:px-5 md:bottom-6"
     >
       {isTelegram ? <Image src="/images/telegram-logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6 shrink-0" /> : <Icon aria-hidden="true" className="size-6" />}
       <span className="hidden max-w-48 text-sm font-medium sm:inline">{accessibleLabel}</span>

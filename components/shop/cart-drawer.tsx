@@ -26,7 +26,7 @@ export function CartDrawer({ brandStyle }: { brandStyle: CSSProperties }) {
   return (
     // Панель закрывается через closeCart, открывается через isOpen
     <Sheet open={isOpen} onOpenChange={(open) => open ? undefined : closeCart()}>
-      <SheetContent side="right" style={brandStyle} className="storefront-overlay w-full gap-0 sm:max-w-[440px]">
+      <SheetContent side="right" style={brandStyle} className="w-full gap-0 sm:max-w-[440px]">
         {/* Шапка: заголовок и количество позиций */}
         <SheetHeader className="border-b border-border/70 px-5 py-5">
           <SheetTitle className="font-display text-2xl">Корзина</SheetTitle>
@@ -35,13 +35,13 @@ export function CartDrawer({ brandStyle }: { brandStyle: CSSProperties }) {
         {/* Пустая корзина: приглашение в меню */}
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
-            <span className="flex size-16 items-center justify-center rounded-2xl bg-muted text-primary"><ShoppingBag aria-hidden="true" /></span>
+            <span className="flex size-16 items-center justify-center rounded-full bg-secondary text-secondary-foreground"><ShoppingBag aria-hidden="true" /></span>
             <div>
-              <p className="font-sans text-2xl font-bold tracking-tight">Пока пусто</p>
+              <p className="font-display text-2xl">Пока пусто</p>
               <p className="mt-2 text-sm text-muted-foreground">Выберите роллы — мы бережно соберём их для вас.</p>
             </div>
             {/* Закрываем панель и переходим в каталог */}
-            <Button type="button" onClick={() => { closeCart(); router.push("/catalog") }} className="mt-1 rounded-2xl bg-store-accent px-6 text-accent-foreground hover:bg-store-accent/90">Перейти в меню</Button>
+            <Button type="button" onClick={() => { closeCart(); router.push("/catalog") }} className="mt-1 rounded-full px-6">Перейти в меню</Button>
           </div>
         ) : (
           <>
@@ -78,7 +78,7 @@ export function CartDrawer({ brandStyle }: { brandStyle: CSSProperties }) {
                 <span className="font-semibold tabular-nums">{formatPrice(subtotalCents / 100)}</span>
               </div>
               {/* Закрываем панель и переходим к оформлению */}
-              <Button type="button" className="h-12 w-full rounded-2xl bg-store-accent text-sm font-semibold text-accent-foreground hover:bg-store-accent/90" onClick={() => { closeCart(); router.push("/checkout") }}>
+              <Button type="button" className="h-12 w-full rounded-full text-sm" onClick={() => { closeCart(); router.push("/checkout") }}>
                 Оформить заказ <span className="ml-auto tabular-nums">{formatPrice(subtotalCents / 100)}</span>
               </Button>
               <p className="mt-3 text-center text-[11px] text-muted-foreground">Стоимость доставки рассчитаем при оформлении</p>

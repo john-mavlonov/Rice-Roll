@@ -53,9 +53,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
     // Общий контейнер страницы
     <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-10 lg:pt-16">
       {/* Шапка: заголовок и форма поиска */}
-      <header className="flex flex-col gap-6 rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-6 border-b border-border/70 pb-7 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">МЕНЮ {context.settings.name}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-foreground">МЕНЮ {context.settings.name}</p>
           <h1 className="font-display mt-2 text-4xl leading-tight font-medium tracking-[-0.04em] sm:text-5xl">Выбирайте по настроению</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Фирменные роллы, сеты и суши — каждый заказ собираем перед отправкой.</p>
         </div>
@@ -69,7 +69,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
             <label htmlFor="catalog-search" className="sr-only">Поиск по блюдам и ингредиентам</label>
             {/* Иконка лупы внутри поля */}
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input id="catalog-search" name="q" type="search" defaultValue={query} placeholder="Ролл или ингредиент" className="h-11 rounded-2xl bg-background pl-10" />
+            <Input id="catalog-search" name="q" type="search" defaultValue={query} placeholder="Ролл или ингредиент" className="h-11 rounded-full bg-card pl-10" />
           </div>
           <Button type="submit" className="h-11 rounded-full px-5">Найти</Button>
         </form>

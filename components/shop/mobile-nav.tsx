@@ -2,7 +2,7 @@
 "use client"
 
 // Хук состояния
-import { useState, type CSSProperties } from "react"
+import { useState } from "react"
 // Ссылки между страницами
 import Link from "next/link"
 // Хук с текущим путём страницы
@@ -24,7 +24,7 @@ const navItems = [
 ]
 
 // Нижняя навигация для телефонов (скрыта на md и выше)
-export function MobileNav({ storeName, brandStyle }: { storeName: string; brandStyle: CSSProperties }) {
+export function MobileNav({ storeName }: { storeName: string }) {
   const pathname = usePathname()
   // Открыта ли панель «Ещё»
   const [moreOpen, setMoreOpen] = useState(false)
@@ -33,7 +33,7 @@ export function MobileNav({ storeName, brandStyle }: { storeName: string; brandS
   return (
     <>
       {/* Панель, закреплённая внизу экрана; учитывает «чёлку» iPhone через safe-area */}
-      <nav aria-label="Нижняя навигация" className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-card/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_color-mix(in_oklch,var(--foreground)_10%,transparent)] backdrop-blur-xl md:hidden">
+      <nav aria-label="Нижняя навигация" className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_color-mix(in_oklch,var(--store-primary)_6%,transparent)] backdrop-blur-xl md:hidden">
         <ul className="mx-auto flex max-w-lg items-center justify-around gap-1">
           {navItems.map((item) => {
             // Пункт активен на точном совпадении; для остальных — по началу пути
@@ -41,8 +41,8 @@ export function MobileNav({ storeName, brandStyle }: { storeName: string; brandS
             const Icon = item.icon
             return (
               <li key={item.href} className="flex-1">
-                <Link href={item.href} aria-current={active ? "page" : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl text-[10px] transition-colors ${active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-                  <span className={`flex size-8 items-center justify-center rounded-xl ${active ? "bg-primary text-primary-foreground" : ""}`}><Icon aria-hidden="true" /></span>
+                <Link href={item.href} aria-current={active ? "page" : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] transition-colors ${active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                  <Icon aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
               </li>
@@ -68,7 +68,7 @@ export function MobileNav({ storeName, brandStyle }: { storeName: string; brandS
 
       {/* Панель «Ещё», выезжающая снизу */}
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" style={brandStyle} className="storefront-overlay rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <SheetContent side="bottom" className="rounded-t-3xl pb-[max(1rem,env(safe-area-inset-bottom))]">
           <SheetHeader>
             <SheetTitle className="font-display text-2xl">Ещё от {storeName}</SheetTitle>
             <SheetDescription>Всё важное — рядом.</SheetDescription>

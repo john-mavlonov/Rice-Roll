@@ -55,7 +55,7 @@ export function ProductDetail({ product }: { product: ProductCardData }) {
       <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
         <div>
           {/* Крупное фото; priority загружает его в первую очередь */}
-          <div className="relative aspect-square overflow-hidden rounded-[1.75rem] bg-muted shadow-sm sm:rounded-[2rem]">
+          <div className="relative aspect-[1.08/0.92] overflow-hidden rounded-[1.8rem] bg-secondary">
             <Image src={images[activeImage]?.url ?? product.imageUrl} alt={images[activeImage]?.alt ?? product.imageAlt} fill priority sizes="(max-width: 1024px) 100vw, 55vw" className="object-cover" />
             {discount > 0 && <Badge className="absolute left-4 top-4 rounded-full bg-store-accent text-accent-foreground">−{discount}%</Badge>}
           </div>
@@ -71,7 +71,7 @@ export function ProductDetail({ product }: { product: ProductCardData }) {
           )}
         </div>
 
-        <div className="flex flex-col rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-8 lg:p-10">
+        <div className="flex flex-col pt-1 lg:pt-5">
           {/* Название категории */}
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">{product.categoryName}</p>
           <div className="mt-3 flex items-start justify-between gap-4">
@@ -106,7 +106,7 @@ export function ProductDetail({ product }: { product: ProductCardData }) {
               <div>
                 {/* Старая цена зачёркнута, если она выше текущей */}
                 {product.oldPrice && Number(product.oldPrice) > Number(product.price) && <p className="mb-1 text-sm text-muted-foreground line-through">{formatPrice(product.oldPrice)}</p>}
-                <p className="font-sans text-3xl font-bold tabular-nums">{formatPrice(product.price)}</p>
+                <p className="font-display text-3xl font-semibold tabular-nums">{formatPrice(product.price)}</p>
               </div>
               {/* Выбор количества: от 1 до 50 */}
               <div className="flex items-center gap-1 rounded-full border border-border p-1">
@@ -116,7 +116,7 @@ export function ProductDetail({ product }: { product: ProductCardData }) {
               </div>
             </div>
             {/* Кнопка покупки с суммой за выбранное количество */}
-            <Button type="button" className="mt-5 h-12 w-full rounded-2xl bg-store-accent font-semibold text-accent-foreground hover:bg-store-accent/90" disabled={product.status !== "ACTIVE"} onClick={() => addItem(product, quantity)}>
+            <Button type="button" className="mt-5 h-12 w-full rounded-full" disabled={product.status !== "ACTIVE"} onClick={() => addItem(product, quantity)}>
               <ShoppingBag data-icon="inline-start" aria-hidden="true" />{product.status === "ACTIVE" ? "Добавить в корзину" : "Нет в наличии"}<span className="ml-auto tabular-nums">{formatPrice((toCents(product.price) * quantity) / 100)}</span>
             </Button>
             <p className="mt-3 text-center text-[11px] text-muted-foreground">Соберём после оформления и уточним время доставки</p>
