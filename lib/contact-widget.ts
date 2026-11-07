@@ -19,11 +19,14 @@ export function sanitizeContactWidgetSvg(value: string): string | null {
   const source = value.trim()
   if (!source || new TextEncoder().encode(source).byteLength > CONTACT_WIDGET_SVG_MAX_BYTES) return null
 
+  // SVG data URIs are XML-parsed, so restore the case-sensitive viewBox and required namespace after sanitization.
   const sanitized = sanitizeHtml(source, {
     allowedTags: allowedSvgTags,
     allowedAttributes: allowedSvgAttributes,
     disallowedTagsMode: "discard",
   }).trim()
+    .replace(/\bviewbox(?=\s*=)/gi, "viewBox")
+    .replace(/^<svg(?=[\s>])/i, '<svg xmlns="http://www.w3.org/2000/svg"')
 
   if (!/^<svg(?:\s|>)/i.test(sanitized) || !/<\/svg>$/i.test(sanitized)) return null
   if ((sanitized.match(/<svg\b/gi)?.length ?? 0) !== 1) return null
