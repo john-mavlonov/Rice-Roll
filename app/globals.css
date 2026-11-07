@@ -145,6 +145,24 @@
   --chart-5: oklch(0.269 0 0);
 }
 
+/* Тон и контраст hero выводятся из фирменного цвета магазина и палитры фотографии */
+.storefront-hero {
+  --hero-depth: color-mix(in srgb, var(--store-primary) 46%, oklch(0.12 0.03 42));
+  --hero-copy: oklch(0.97 0.025 76);
+}
+
+.storefront-hero-image {
+  background-size: cover;
+  background-position: 58% 50%;
+}
+
+@media (max-width: 639px) {
+  .storefront-hero-image {
+    background-size: auto 170%;
+    background-position: 100% center;
+  }
+}
+
 /* Базовые стили всего сайта */
 @layer base {
   /* Всем элементам: цвет рамки из темы и мягкая обводка при фокусе */
