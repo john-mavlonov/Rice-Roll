@@ -16,8 +16,6 @@ import { MobileNav } from "@/components/shop/mobile-nav"
 import { ContactWidget } from "@/components/shop/contact-widget"
 // Всплывающие уведомления
 import { Toaster } from "@/components/ui/sonner"
-// Цвета бренда в виде CSS-переменных
-import { getBrandStyle } from "@/lib/brand-style"
 // Настройки магазина и страницы для футера
 import { getFooterInfoPages, getStoreContext } from "@/lib/storefront"
 // Статус ресторана и часы работы на сегодня
@@ -30,8 +28,6 @@ export const dynamic = "force-dynamic"
 export default async function StoreLayout({ children }: { children: ReactNode }) {
   // Параллельно загружаем настройки магазина и страницы для футера
   const [context, footerPages] = await Promise.all([getStoreContext(), getFooterInfoPages()])
-  // Цвета бренда из настроек
-  const brandStyle = getBrandStyle(context.settings)
   // Статус ресторана; если база не готова — запасной текст
   const status = context.databaseReady
     ? getRestaurantStatus(context.settings, context.workingHours)
@@ -47,9 +43,9 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     || (context.databaseReady ? status.label : "Готовим после заказа · самовывоз")
 
   return (
-    // Корневой блок: применяем цвета бренда и фон
-    <div id="store-brand-root" style={brandStyle} className="min-h-dvh bg-background text-foreground">
-      <ShopProviders brandStyle={brandStyle}>
+    // Корневой блок наследует глобальную палитру сайта
+    <div id="store-brand-root" className="min-h-dvh bg-background text-foreground">
+      <ShopProviders>
         {/* Верхняя плашка со статусом, адресом и часами */}
         {showStatusBanner && (
           <div className="bg-primary text-primary-foreground">
@@ -81,7 +77,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
         <ContactWidget enabled={context.settings.contactWidgetEnabled} url={context.settings.contactWidgetUrl} icon={context.settings.contactWidgetIcon} label={context.settings.contactWidgetLabel} />
       </ShopProviders>
       {/* Всплывающие уведомления в цветах бренда */}
-      <Toaster position="top-right" richColors style={brandStyle} />
+      <Toaster position="top-right" richColors />
     </div>
   )
 }

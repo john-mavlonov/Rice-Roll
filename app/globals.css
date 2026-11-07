@@ -48,6 +48,8 @@
   --color-store-primary: var(--store-primary);
   --color-store-secondary: var(--store-secondary);
   --color-store-accent: var(--store-accent);
+  --color-hero-overlay: var(--hero-overlay);
+  --color-hero-foreground: var(--hero-foreground);
   /* Шрифты: основной (текст) и с засечками (заголовки) */
   --font-sans: var(--font-body);
   --font-serif: var(--font-display);
@@ -61,88 +63,94 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Светлая тема: значения по умолчанию */
+/* Базовая геометрия; все цветовые значения приходят из палитры корневого layout */
 :root {
-  /* Подсказка браузеру: схема светлая (влияет на полосы прокрутки и поля) */
   color-scheme: light;
-  /* Фон страницы и основной цвет текста */
-  --background: oklch(0.975 0.014 84);
-  --foreground: oklch(0.245 0.045 163);
-  /* Карточки и всплывающие окна */
-  --card: oklch(0.995 0.005 86);
-  --card-foreground: oklch(0.245 0.045 163);
-  --popover: oklch(0.995 0.005 86);
-  --popover-foreground: oklch(0.245 0.045 163);
-  /* Главный цвет бренда (тёмно-зелёный) и цвет текста на нём */
-  --primary: oklch(0.335 0.065 163);
-  --primary-foreground: oklch(0.975 0.014 84);
-  /* Второстепенные поверхности */
-  --secondary: oklch(0.922 0.025 84);
-  --secondary-foreground: oklch(0.26 0.045 163);
-  /* Приглушённые блоки и серый текст */
-  --muted: oklch(0.945 0.018 84);
-  --muted-foreground: oklch(0.51 0.03 163);
-  /* Акцентный цвет (тёплый, для кнопок и меток) */
-  --accent: oklch(0.72 0.14 42);
-  --accent-foreground: oklch(0.24 0.05 42);
-  /* Цвет ошибок и опасных действий */
-  --destructive: oklch(0.577 0.245 27.325);
-  /* Рамки, поля ввода и обводка при фокусе */
-  --border: oklch(0.88 0.018 84);
-  --input: oklch(0.88 0.018 84);
-  --ring: oklch(0.45 0.07 163);
-  /* Цвета магазина по умолчанию; в рантайме их подменяют настройки из админки */
-  --store-primary: #183b32;
-  --store-secondary: #f3eee5;
-  --store-accent: #d87958;
-  /* Цвета графиков */
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  /* Базовый радиус скругления */
   --radius: 0.625rem;
-  /* Боковая панель наследует цвета карточек и бренда */
-  --sidebar: var(--card);
-  --sidebar-foreground: var(--card-foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--secondary);
-  --sidebar-accent-foreground: var(--secondary-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
 }
 
-/* Тёмная тема: переопределяет те же переменные */
 .dark {
   color-scheme: dark;
-  /* Тёмный зелёный фон и светлый текст */
-  --background: oklch(0.19 0.025 163);
-  --foreground: oklch(0.945 0.015 84);
-  --card: oklch(0.235 0.025 163);
-  --card-foreground: oklch(0.945 0.015 84);
-  --popover: oklch(0.235 0.025 163);
-  --popover-foreground: oklch(0.945 0.015 84);
-  /* В тёмной теме главный цвет светлее, чтобы читаться на тёмном фоне */
-  --primary: oklch(0.75 0.09 163);
-  --primary-foreground: oklch(0.19 0.03 163);
-  --secondary: oklch(0.29 0.025 163);
-  --secondary-foreground: oklch(0.945 0.015 84);
-  --muted: oklch(0.28 0.025 163);
-  --muted-foreground: oklch(0.7 0.025 163);
-  --accent: oklch(0.73 0.13 42);
-  --accent-foreground: oklch(0.18 0.03 42);
-  --destructive: oklch(0.704 0.191 22.216);
-  /* Рамки задаются полупрозрачным белым */
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.68 0.09 163);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+}
+
+:root.theme-palette-root {
+  color-scheme: light;
+  --background: var(--palette-light-background, #F9E6A8);
+  --foreground: var(--palette-light-foreground, #4D2A00);
+  --card: var(--palette-light-card, #F9E6A8);
+  --card-foreground: var(--palette-light-card-foreground, #4D2A00);
+  --popover: var(--palette-light-popover, #F9E6A8);
+  --popover-foreground: var(--palette-light-popover-foreground, #4D2A00);
+  --primary: var(--palette-light-primary, #4D2A00);
+  --primary-foreground: var(--palette-light-primary-foreground, #F9E6A8);
+  --secondary: var(--palette-light-secondary, #F2A900);
+  --secondary-foreground: var(--palette-light-secondary-foreground, #4D2A00);
+  --muted: var(--palette-light-muted, #F9E6A8);
+  --muted-foreground: var(--palette-light-muted-foreground, #4D2A00);
+  --accent: var(--palette-light-accent, #F2A900);
+  --accent-foreground: var(--palette-light-accent-foreground, #4D2A00);
+  --destructive: var(--palette-light-destructive, #9F2D20);
+  --border: var(--palette-light-border, #CC6F00);
+  --input: var(--palette-light-input, #CC6F00);
+  --ring: var(--palette-light-ring, #CC6F00);
+  --chart-1: var(--palette-light-chart-1, #CC6F00);
+  --chart-2: var(--palette-light-chart-2, #F2A900);
+  --chart-3: var(--palette-light-chart-3, #4D2A00);
+  --chart-4: var(--palette-light-chart-4, #F9E6A8);
+  --chart-5: var(--palette-light-chart-5, #9F2D20);
+  --sidebar: var(--palette-light-sidebar, #F9E6A8);
+  --sidebar-foreground: var(--palette-light-sidebar-foreground, #4D2A00);
+  --sidebar-primary: var(--palette-light-sidebar-primary, #4D2A00);
+  --sidebar-primary-foreground: var(--palette-light-sidebar-primary-foreground, #F9E6A8);
+  --sidebar-accent: var(--palette-light-sidebar-accent, #F2A900);
+  --sidebar-accent-foreground: var(--palette-light-sidebar-accent-foreground, #4D2A00);
+  --sidebar-border: var(--palette-light-sidebar-border, #CC6F00);
+  --sidebar-ring: var(--palette-light-sidebar-ring, #CC6F00);
+  --store-primary: var(--palette-light-store-primary, #4D2A00);
+  --store-secondary: var(--palette-light-store-secondary, #F9E6A8);
+  --store-accent: var(--palette-light-store-accent, #F2A900);
+  --hero-overlay: var(--palette-light-hero-overlay, #4D2A00);
+  --hero-foreground: var(--palette-light-hero-foreground, #F9E6A8);
+}
+
+:root.theme-palette-root.dark {
+  color-scheme: dark;
+  --background: var(--palette-dark-background, #4D2A00);
+  --foreground: var(--palette-dark-foreground, #F9E6A8);
+  --card: var(--palette-dark-card, #4D2A00);
+  --card-foreground: var(--palette-dark-card-foreground, #F9E6A8);
+  --popover: var(--palette-dark-popover, #4D2A00);
+  --popover-foreground: var(--palette-dark-popover-foreground, #F9E6A8);
+  --primary: var(--palette-dark-primary, #F2A900);
+  --primary-foreground: var(--palette-dark-primary-foreground, #4D2A00);
+  --secondary: var(--palette-dark-secondary, #F2A900);
+  --secondary-foreground: var(--palette-dark-secondary-foreground, #4D2A00);
+  --muted: var(--palette-dark-muted, #4D2A00);
+  --muted-foreground: var(--palette-dark-muted-foreground, #F9E6A8);
+  --accent: var(--palette-dark-accent, #F2A900);
+  --accent-foreground: var(--palette-dark-accent-foreground, #4D2A00);
+  --destructive: var(--palette-dark-destructive, #F2A900);
+  --border: var(--palette-dark-border, #CC6F00);
+  --input: var(--palette-dark-input, #F2A900);
+  --ring: var(--palette-dark-ring, #F9E6A8);
+  --chart-1: var(--palette-dark-chart-1, #F9E6A8);
+  --chart-2: var(--palette-dark-chart-2, #F2A900);
+  --chart-3: var(--palette-dark-chart-3, #CC6F00);
+  --chart-4: var(--palette-dark-chart-4, #4D2A00);
+  --chart-5: var(--palette-dark-chart-5, #9F2D20);
+  --sidebar: var(--palette-dark-sidebar, #4D2A00);
+  --sidebar-foreground: var(--palette-dark-sidebar-foreground, #F9E6A8);
+  --sidebar-primary: var(--palette-dark-sidebar-primary, #F2A900);
+  --sidebar-primary-foreground: var(--palette-dark-sidebar-primary-foreground, #4D2A00);
+  --sidebar-accent: var(--palette-dark-sidebar-accent, #F2A900);
+  --sidebar-accent-foreground: var(--palette-dark-sidebar-accent-foreground, #4D2A00);
+  --sidebar-border: var(--palette-dark-sidebar-border, #CC6F00);
+  --sidebar-ring: var(--palette-dark-sidebar-ring, #F9E6A8);
+  --store-primary: var(--palette-dark-store-primary, #F2A900);
+  --store-secondary: var(--palette-dark-store-secondary, #4D2A00);
+  --store-accent: var(--palette-dark-store-accent, #F2A900);
+  --hero-overlay: var(--palette-dark-hero-overlay, #4D2A00);
+  --hero-foreground: var(--palette-dark-hero-foreground, #F9E6A8);
 }
 
 /* Базовые стили всего сайта */

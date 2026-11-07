@@ -6,6 +6,8 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { SITE_URL } from "@/lib/site-config"
 // Настраиваемое имя компании для метаданных
 import { getStoreContext } from "@/lib/storefront"
+import { getThemePalettes } from "@/lib/theme-settings"
+import { themePalettesToRootStyle } from "@/lib/theme-palettes"
 // Глобальные стили и цвета
 import "./globals.css"
 
@@ -33,26 +35,28 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-// Настройки экрана: цветовая схема и цвет адресной строки на телефонах
-export const viewport: Viewport = {
-  colorScheme: "light dark",
-  themeColor: [
-    // Цвет для светлой темы
-    { media: "(prefers-color-scheme: light)", color: "#f5f1e9" },
-    // Цвет для тёмной темы
-    { media: "(prefers-color-scheme: dark)", color: "#182c27" },
-  ],
+// Цвет адресной строки следует выбранным цветам темы
+export async function generateViewport(): Promise<Viewport> {
+  const palettes = await getThemePalettes()
+  return {
+    colorScheme: "light dark",
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color: palettes.light.background },
+      { media: "(prefers-color-scheme: dark)", color: palettes.dark.background },
+    ],
+  }
 }
 
 // Корневой макет: оборачивает все страницы сайта
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const palettes = await getThemePalettes()
   return (
-    // Язык страницы — русский; цвет фона задан на самом теге html
-    <html lang="ru" className="bg-background" suppressHydrationWarning>
+    // Язык страницы — русский; палитры обеих тем заданы на корневом элементе
+    <html lang="ru" className="theme-palette-root bg-background" style={themePalettesToRootStyle(palettes)} suppressHydrationWarning>
       {/* Сглаживание шрифтов */}
       <body className="antialiased">
         {/* Тема: по умолчанию светлая, учитывает настройки устройства */}
