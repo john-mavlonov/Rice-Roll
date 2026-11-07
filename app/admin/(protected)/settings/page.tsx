@@ -1,6 +1,6 @@
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
-import { ThemeColorSettings } from "@/components/admin/theme-color-settings"
+import { BrandPaletteControls } from "@/components/admin/brand-palette-controls"
 // Поле загрузки изображения по ссылке или файлом
 import { ImageUrlField } from "@/components/admin/image-fields"
 // Карта с редактируемой зоной доставки
@@ -25,7 +25,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { prisma } from "@/lib/db"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
-import { getThemePalettes } from "@/lib/theme-settings"
 // Настраиваемый адрес панели
 import { getAdminPath } from "@/lib/admin-path"
 // Чтение сохранённых ключей интеграций
@@ -65,12 +64,12 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   // Читаем параметры адреса
   const params = await searchParams
   // Параллельно загружаем настройки, часы работы и интеграции
-  const [context, hours, integrations, adminPath, themePalettes] = await Promise.all([
+  const [context, hours, integrations, adminPath, palettes] = await Promise.all([
     getStoreContext(),
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
     getIntegrationConfig(),
     getAdminPath(),
-    getThemePalettes(),
+    prisma.brandPalette.findMany({ orderBy: { updatedAt: "desc" }, take: 24, select: { id: true, name: true, primaryColor: true, secondaryColor: true, accentColor: true } }),
   ])
   // Часы работы по номеру дня недели для быстрого доступа
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
@@ -150,9 +149,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           </div>
           {/* Логотип */}
           <div><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
-          <input type="hidden" name="primaryColor" value={settings.primaryColor} />
-          <input type="hidden" name="secondaryColor" value={settings.secondaryColor} />
-          <input type="hidden" name="accentColor" value={settings.accentColor} />
+          {/* Цвета бренда и сохранённые комбинации */}
+          <BrandPaletteControls initialColors={{ primaryColor: settings.primaryColor, secondaryColor: settings.secondaryColor, accentColor: settings.accentColor }} palettes={palettes} />
           {/* Раздельное управление обычными заказами и предзаказами */}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время.</span></span></label>
@@ -171,8 +169,6 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           <Button type="submit" className="rounded-full">Сохранить оформление</Button>
         </form>
       </section>
-
-      <ThemeColorSettings initialPalettes={themePalettes} />
 
       {/* Раздел 2: отображение футера на страницах */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">

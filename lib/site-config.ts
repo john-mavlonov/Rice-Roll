@@ -35,11 +35,11 @@ export const DEFAULT_STORE_SETTINGS = {
   // Логотип (пока не загружен)
   logoUrl: null,
   // Основной цвет бренда
-  primaryColor: "#4D2A00",
+  primaryColor: "#183B32",
   // Вторичный цвет бренда
-  secondaryColor: "#F9E6A8",
+  secondaryColor: "#F3EEE5",
   // Акцентный цвет бренда
-  accentColor: "#F2A900",
+  accentColor: "#D87958",
   // Принимает ли магазин заказы сейчас
   acceptingOrders: true,
   // Часовой пояс магазина

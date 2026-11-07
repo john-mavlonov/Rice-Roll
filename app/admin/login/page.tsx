@@ -10,6 +10,8 @@ import { LoginForm } from "@/components/admin/login-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
+// Цвета бренда в виде CSS-переменных
+import { getBrandStyle } from "@/lib/brand-style"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
 // Проверки базы данных
@@ -47,7 +49,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
   const [{ settings }, adminPath] = await Promise.all([getStoreContext(), getAdminPath()])
   return (
     // Две колонки на больших экранах: фирменная панель слева, форма справа
-    <main className="grid min-h-dvh bg-background lg:grid-cols-[1fr_0.9fr]">
+    <main style={getBrandStyle(settings)} className="grid min-h-dvh bg-background lg:grid-cols-[1fr_0.9fr]">
       {/* Фирменная панель (скрыта на мобильных) */}
       <section className="relative hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12">
         {/* Логотип и название */}

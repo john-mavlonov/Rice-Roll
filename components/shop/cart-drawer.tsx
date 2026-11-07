@@ -1,6 +1,8 @@
 // Компонент интерактивный: работает в браузере
 "use client"
 
+// Тип для встроенных стилей (цвета бренда)
+import type { CSSProperties } from "react"
 // Оптимизированные изображения
 import Image from "next/image"
 // Хук навигации
@@ -16,15 +18,15 @@ import { useCart } from "@/components/shop/cart-context"
 // Форматирование цены
 import { formatPrice } from "@/lib/format"
 
-// Боковая панель корзины наследует переменные темы из корневого layout
-export function CartDrawer() {
+// Боковая панель корзины; brandStyle передаёт цвета бренда, потому что панель рисуется вне основной разметки
+export function CartDrawer({ brandStyle }: { brandStyle: CSSProperties }) {
   const router = useRouter()
   const { items, itemCount, subtotalCents, isOpen, closeCart, updateQuantity, removeItem } = useCart()
 
   return (
     // Панель закрывается через closeCart, открывается через isOpen
     <Sheet open={isOpen} onOpenChange={(open) => open ? undefined : closeCart()}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-[440px]">
+      <SheetContent side="right" style={brandStyle} className="w-full gap-0 sm:max-w-[440px]">
         {/* Шапка: заголовок и количество позиций */}
         <SheetHeader className="border-b border-border/70 px-5 py-5">
           <SheetTitle className="font-display text-2xl">Корзина</SheetTitle>
