@@ -58,6 +58,14 @@ export const DEFAULT_STORE_SETTINGS = {
   contactWidgetIcon: "message-circle",
   // Пользовательская SVG-иконка плавающей кнопки
   contactWidgetCustomSvg: null,
+  // Цвет SVG-иконки чата
+  contactWidgetCustomSvgColor: "#ffffff",
+  // Размер SVG-иконки чата
+  contactWidgetCustomSvgSize: 24,
+  // Смещение SVG-иконки чата по горизонтали
+  contactWidgetCustomSvgOffsetX: 0,
+  // Смещение SVG-иконки чата по вертикали
+  contactWidgetCustomSvgOffsetY: 0,
   // Подпись плавающей кнопки связи
   contactWidgetLabel: "",
   // Предзаказы выключены, пока владелец их не включит

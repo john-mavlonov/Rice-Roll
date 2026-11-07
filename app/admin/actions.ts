@@ -463,6 +463,10 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const contactWidgetIcon = field(formData, "contactWidgetIcon")
   const contactWidgetLabel = field(formData, "contactWidgetLabel")
   const contactWidgetSvgFile = formData.get("contactWidgetSvgFile")
+  const contactWidgetCustomSvgColor = field(formData, "contactWidgetCustomSvgColor")
+  const contactWidgetCustomSvgSize = Number(field(formData, "contactWidgetCustomSvgSize"))
+  const contactWidgetCustomSvgOffsetX = Number(field(formData, "contactWidgetCustomSvgOffsetX"))
+  const contactWidgetCustomSvgOffsetY = Number(field(formData, "contactWidgetCustomSvgOffsetY"))
   if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect("/admin/settings?error=contact-widget-svg")
   if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect("/admin/settings?error=contact-widget-svg")
   const preordersEnabled = formData.get("preordersEnabled") === "on"
@@ -483,10 +487,13 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const validContactWidgetUrl = contactWidgetUrl.length <= 2048 && (!contactWidgetUrl || (() => { try { const url = new URL(contactWidgetUrl); return url.protocol === "https:" || url.protocol === "http:" } catch { return false } })()) && (!contactWidgetEnabled || Boolean(contactWidgetUrl))
   const validContactWidgetIcon = isContactWidgetIcon(contactWidgetIcon)
   const validContactWidgetLabel = contactWidgetLabel.length <= 60
+  const maxSvgOffset = Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 ? Math.max(0, Math.floor(56 / (2 * Math.SQRT2) - contactWidgetCustomSvgSize / 2)) : -1
+  const validContactWidgetSvgAppearance = /^#[0-9a-f]{6}$/i.test(contactWidgetCustomSvgColor) && Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 && Number.isInteger(contactWidgetCustomSvgOffsetX) && Number.isInteger(contactWidgetCustomSvgOffsetY) && Math.abs(contactWidgetCustomSvgOffsetX) <= maxSvgOffset && Math.abs(contactWidgetCustomSvgOffsetY) <= maxSvgOffset
   // Проверка часового пояса
   let validTimeZone = false
   // Если браузерный API принимает пояс — он существует
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
+  if (!validContactWidgetSvgAppearance) redirect("/admin/settings?error=contact-widget-appearance")
   // Если хоть одна проверка не пройдена (включая цвета и логотип) — ошибка
   if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !validPreorderInterval || !validPreorderLeadTimes || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
@@ -528,6 +535,10 @@ export async function updateStoreSettingsAction(formData: FormData) {
     contactWidgetUrl,
     contactWidgetIcon,
     contactWidgetCustomSvg,
+    contactWidgetCustomSvgColor,
+    contactWidgetCustomSvgSize,
+    contactWidgetCustomSvgOffsetX,
+    contactWidgetCustomSvgOffsetY,
     contactWidgetLabel,
     preordersEnabled,
     preorderIntervalMinutes,

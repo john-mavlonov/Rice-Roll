@@ -16,12 +16,20 @@ export function ContactWidget({
   url,
   icon,
   customSvg,
+  customSvgColor,
+  customSvgSize,
+  customSvgOffsetX,
+  customSvgOffsetY,
   label,
 }: {
   enabled: boolean
   url: string
   icon: string
   customSvg: string | null
+  customSvgColor: string
+  customSvgSize: number
+  customSvgOffsetX: number
+  customSvgOffsetY: number
   label: string
 }) {
   if (!enabled || !url) return null
@@ -39,6 +47,12 @@ export function ContactWidget({
   const isTelegram = icon === "telegram"
   const Icon = isContactWidgetIcon(icon) && !isTelegram ? icons[icon] : MessageCircle
   const accessibleLabel = label.trim() || "Написать нам"
+  const safeColor = /^#[0-9a-f]{6}$/i.test(customSvgColor) ? customSvgColor : "#ffffff"
+  const safeSize = Number.isInteger(customSvgSize) && customSvgSize >= 12 && customSvgSize <= 40 ? customSvgSize : 24
+  const maxOffset = Math.max(0, Math.floor(56 / (2 * Math.SQRT2) - safeSize / 2))
+  const safeOffsetX = Number.isInteger(customSvgOffsetX) ? Math.max(-maxOffset, Math.min(maxOffset, customSvgOffsetX)) : 0
+  const safeOffsetY = Number.isInteger(customSvgOffsetY) ? Math.max(-maxOffset, Math.min(maxOffset, customSvgOffsetY)) : 0
+  const svgMaskImage = safeCustomSvg ? `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(safeCustomSvg)}")` : undefined
 
   return (
     <a
@@ -50,7 +64,24 @@ export function ContactWidget({
       className="fixed right-4 bottom-20 z-50 flex size-14 items-center justify-center gap-2 rounded-full bg-primary px-3 text-primary-foreground shadow-lg transition-all hover:scale-[1.03] hover:bg-primary/90 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:size-auto sm:min-h-14 sm:px-5 md:bottom-6"
     >
       {safeCustomSvg ? (
-        <span aria-hidden="true" className="size-6 shrink-0 [&>svg]:block [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: safeCustomSvg }} />
+        <span
+          aria-hidden="true"
+          className="block shrink-0"
+          style={{
+            width: `${safeSize}px`,
+            height: `${safeSize}px`,
+            backgroundColor: safeColor,
+            transform: `translate(${safeOffsetX}px, ${safeOffsetY}px)`,
+            maskImage: svgMaskImage,
+            WebkitMaskImage: svgMaskImage,
+            maskRepeat: "no-repeat",
+            WebkitMaskRepeat: "no-repeat",
+            maskPosition: "center",
+            WebkitMaskPosition: "center",
+            maskSize: "contain",
+            WebkitMaskSize: "contain",
+          }}
+        />
       ) : isTelegram ? (
         <Image src="/images/telegram-logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6 shrink-0" />
       ) : (

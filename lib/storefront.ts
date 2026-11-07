@@ -71,7 +71,7 @@ export type ProductCardData = {
 // Публичные настройки магазина (без секретов)
 export type PublicStoreSettings = Pick<StoreSettings,
   "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "telegramUrl" | "whatsappUrl" | "youtubeUrl" | "email" | "footerNote" | "logoUrl" |
-  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "preordersEnabled" | "preorderIntervalMinutes" | "deliveryPreorderLeadMinutes" | "pickupPreorderLeadMinutes" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility" | "contactWidgetEnabled" | "contactWidgetUrl" | "contactWidgetIcon" | "contactWidgetCustomSvg" | "contactWidgetLabel"
+  "primaryColor" | "secondaryColor" | "accentColor" | "acceptingOrders" | "preordersEnabled" | "preorderIntervalMinutes" | "deliveryPreorderLeadMinutes" | "pickupPreorderLeadMinutes" | "timeZone" | "statusBannerMode" | "statusBannerText" | "footerVisibility" | "contactWidgetEnabled" | "contactWidgetUrl" | "contactWidgetIcon" | "contactWidgetCustomSvg" | "contactWidgetCustomSvgColor" | "contactWidgetCustomSvgSize" | "contactWidgetCustomSvgOffsetX" | "contactWidgetCustomSvgOffsetY" | "contactWidgetLabel"
 >
 
 // Публичные настройки доставки; денежные поля превращены в строки
@@ -231,7 +231,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Основные настройки магазина
     prisma.storeSettings.findUnique({
       where: { id: "default" },
-      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true, contactWidgetEnabled: true, contactWidgetUrl: true, contactWidgetIcon: true, contactWidgetCustomSvg: true, contactWidgetLabel: true, preordersEnabled: true, preorderIntervalMinutes: true, deliveryPreorderLeadMinutes: true, pickupPreorderLeadMinutes: true },
+      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, acceptingOrders: true, timeZone: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true, contactWidgetEnabled: true, contactWidgetUrl: true, contactWidgetIcon: true, contactWidgetCustomSvg: true, contactWidgetCustomSvgColor: true, contactWidgetCustomSvgSize: true, contactWidgetCustomSvgOffsetX: true, contactWidgetCustomSvgOffsetY: true, contactWidgetLabel: true, preordersEnabled: true, preorderIntervalMinutes: true, deliveryPreorderLeadMinutes: true, pickupPreorderLeadMinutes: true },
     }),
     // Настройки доставки
     prisma.deliverySettings.findUnique({

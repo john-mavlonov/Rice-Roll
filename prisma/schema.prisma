@@ -262,6 +262,14 @@ model StoreSettings {
   contactWidgetIcon           String   @default("message-circle")
   // Пользовательская SVG-иконка плавающей кнопки
   contactWidgetCustomSvg      String?
+  // Цвет пользовательской SVG-иконки
+  contactWidgetCustomSvgColor String   @default("#ffffff")
+  // Размер пользовательской SVG-иконки в пикселях
+  contactWidgetCustomSvgSize  Int      @default(24)
+  // Смещение пользовательской SVG-иконки по горизонтали
+  contactWidgetCustomSvgOffsetX Int    @default(0)
+  // Смещение пользовательской SVG-иконки по вертикали
+  contactWidgetCustomSvgOffsetY Int    @default(0)
   // Подпись плавающей кнопки связи
   contactWidgetLabel          String   @default("")
   // Разрешены ли клиентам предзаказы к выбранному времени
