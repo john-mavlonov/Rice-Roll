@@ -56,8 +56,8 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
       {/* Карточка заказа */}
       <section className="overflow-hidden rounded-[2rem] border border-border/70 bg-card">
         {/* Цветная шапка с галочкой и номером заказа */}
-        <div className="bg-primary px-6 py-10 text-primary-foreground sm:px-10 sm:py-12">
-          <span className="flex size-12 items-center justify-center rounded-full bg-primary-foreground/15"><Check aria-hidden="true" /></span>
+        <div className="bg-primary px-6 py-9 text-primary-foreground sm:px-10 sm:py-11">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary-foreground/15"><Check aria-hidden="true" /></span>
           <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.2em] opacity-75">{order.scheduledFor ? "ПРЕДЗАКАЗ ПРИНЯТ" : "ЗАКАЗ ПРИНЯТ"}</p>
           <h1 className="font-display mt-2 text-4xl font-medium tracking-[-0.04em] sm:text-5xl">{order.scheduledFor ? "Предзаказ принят" : "Спасибо, мы уже готовим"}</h1>
           <p className="mt-4 text-sm opacity-80">Номер заказа <span className="font-semibold">{order.orderNumber}</span></p>

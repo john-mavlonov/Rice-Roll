@@ -24,24 +24,24 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
 
   return (
     // sticky: шапка остаётся наверху при прокрутке; blur размывает фон под ней
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-[72px] max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:h-20 lg:px-10">
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-card/95 shadow-sm backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:h-[72px] sm:gap-4 sm:px-6 lg:px-10">
         {/* Логотип и название ведут на главную */}
         <Link href="/" className="group flex min-w-0 items-center gap-2.5" aria-label={`${settings.name} — на главную`}>
           {settings.logoUrl ? (
-            <Image src={settings.logoUrl} alt="" width={42} height={42} className="size-10 rounded-full object-cover" />
+            <Image src={settings.logoUrl} alt="" width={44} height={44} className="size-10 rounded-2xl object-cover shadow-sm sm:size-11" />
           ) : null}
           <span className="flex min-w-0 flex-col leading-none">
-            <span className="font-display truncate text-[23px] font-semibold tracking-[0.13em]">{settings.name}</span>
-            {settings.brandSubtitle && <span className="mt-1.5 truncate text-[8px] font-medium tracking-[0.16em] text-muted-foreground sm:text-[9px] sm:tracking-[0.24em]">{settings.brandSubtitle}</span>}
+            <span className="font-sans truncate text-base font-bold tracking-[-0.04em] sm:text-xl">{settings.name}</span>
+            {settings.brandSubtitle && <span className="mt-1 truncate text-[9px] font-medium tracking-[0.12em] text-muted-foreground sm:tracking-[0.18em]">{settings.brandSubtitle}</span>}
           </span>
         </Link>
 
         {/* Основное меню только на компьютере (lg и выше) */}
-        <nav className="ml-5 hidden items-center gap-7 text-[13px] font-medium lg:flex" aria-label="Основная навигация">
-          <Link className="nav-link" href="/catalog">Меню</Link>
-          <Link className="nav-link" href="/catalog?sort=popular">Любимое</Link>
-          <Link className="nav-link" href="/history">Мои заказы</Link>
+        <nav className="ml-3 hidden items-center gap-1 text-sm font-medium lg:flex" aria-label="Основная навигация">
+          <Link className="rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" href="/catalog">Меню</Link>
+          <Link className="rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" href="/catalog?sort=popular">Любимое</Link>
+          <Link className="rounded-full px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" href="/history">Мои заказы</Link>
         </nav>
 
         {/* Поиск по меню: отправляет запрос в каталог через параметр q */}
@@ -49,7 +49,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           <label htmlFor="header-search" className="sr-only">Поиск по меню</label>
           <div className="relative w-full">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input id="header-search" name="q" type="search" placeholder="Найти блюдо" className="h-10 rounded-full border-border/70 bg-card pl-10 focus-visible:border-ring" />
+            <Input id="header-search" name="q" type="search" placeholder="Найти блюдо" className="h-10 rounded-2xl border-border/70 bg-background pl-10 focus-visible:border-ring" />
           </div>
         </form>
 

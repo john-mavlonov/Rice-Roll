@@ -33,8 +33,8 @@ export function ProductCard({ product }: { product: ProductCardData }) {
 
   return (
     // group нужен для эффектов при наведении на всю карточку
-    <article className="group flex h-full flex-col overflow-hidden rounded-[1.4rem] border border-border/70 bg-card transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_45px_color-mix(in_oklch,var(--store-primary)_10%,transparent)]">
-      <div className="relative aspect-[1.08/1] overflow-hidden bg-secondary/50">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-border/70 bg-card shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg sm:rounded-[1.75rem]">
+      <div className="relative aspect-square overflow-hidden bg-muted">
         {/* Фото — ссылка на страницу товара */}
         <Link href={`/product/${product.slug}`} className="absolute inset-0" aria-label={`Подробнее: ${product.name}`}>
           <Image
@@ -67,7 +67,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
         {/* Название категории */}
         <p className="line-clamp-1 break-words text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{product.categoryName}</p>
         {/* Название товара — тоже ссылка */}
@@ -79,7 +79,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <div className="mt-auto pt-4">
           <div className="flex items-end justify-between gap-2">
             <div>
-              <p className="font-semibold tabular-nums">{formatPrice(product.price)}</p>
+              <p className="font-sans text-base font-bold tabular-nums">{formatPrice(product.price)}</p>
               {/* Старая цена зачёркнута; показываем только если она выше текущей */}
               {product.oldPrice && Number(product.oldPrice) > Number(product.price) && <p className="mt-0.5 text-xs text-muted-foreground line-through">{formatPrice(product.oldPrice)}</p>}
               {/* Вес и количество штук через « · » */}
@@ -88,7 +88,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           </div>
           {/* Кнопка покупки; для недоступного товара — плашка «Нет в наличии» */}
           {product.status === "ACTIVE" ? (
-            <Button type="button" size="sm" className="mt-4 h-10 w-full rounded-full text-xs sm:text-sm" aria-label={`Добавить ${product.name} в корзину`} onClick={() => addItem(product)}>
+            <Button type="button" size="sm" className="mt-4 h-10 w-full rounded-2xl bg-store-accent text-xs font-semibold text-accent-foreground hover:bg-store-accent/90 sm:text-sm" aria-label={`Добавить ${product.name} в корзину`} onClick={() => addItem(product)}>
               <Plus data-icon="inline-start" aria-hidden="true" />В корзину
             </Button>
           ) : (

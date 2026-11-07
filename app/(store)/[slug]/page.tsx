@@ -52,14 +52,14 @@ export default async function InfoPage({ params }: { params: Params }) {
 
   return (
     // Узкая колонка для комфортного чтения
-    <article className="mx-auto max-w-3xl px-4 pb-20 pt-10 sm:px-6 sm:pt-16">
+    <article className="mx-auto max-w-4xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
       {/* Шапка статьи: подпись и заголовок */}
-      <header className="mb-8 border-b border-border/70 pb-8">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ИНФОРМАЦИЯ</p>
+      <header className="mb-8 rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-8">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">ИНФОРМАЦИЯ</p>
         <h1 className="font-display mt-2 text-balance text-4xl font-medium tracking-[-0.04em] sm:text-5xl">{page.title}</h1>
       </header>
       {/* Текст страницы */}
-      <div>{renderContent(page.content)}</div>
+      <div className="rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-8">{renderContent(page.content)}</div>
     </article>
   )
 }

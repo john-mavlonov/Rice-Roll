@@ -48,11 +48,11 @@ export default async function StoreLayout({ children }: { children: ReactNode })
 
   return (
     // Корневой блок: применяем цвета бренда и фон
-    <div id="store-brand-root" style={brandStyle} className="min-h-dvh bg-background text-foreground">
+    <div id="store-brand-root" style={brandStyle} className="storefront-theme min-h-dvh bg-background text-foreground">
       <ShopProviders brandStyle={brandStyle}>
         {/* Верхняя плашка со статусом, адресом и часами */}
         {showStatusBanner && (
-          <div className="bg-primary text-primary-foreground">
+          <div className="border-b border-border/70 bg-card text-muted-foreground">
             <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2 text-[11px] sm:px-6 lg:px-10">
               <p className="flex items-center gap-2 tracking-[0.02em]">
                 {/* Цветная точка статуса */}
@@ -60,7 +60,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
                 <span>{statusBannerText}</span>
               </p>
               {/* Адрес и часы работы (скрыты на телефонах) */}
-              <div className="hidden items-center gap-5 text-primary-foreground/75 sm:flex">
+              <div className="hidden items-center gap-5 text-muted-foreground sm:flex">
                 {context.settings.address && <span className="flex items-center gap-1.5"><MapPin aria-hidden="true" />{context.settings.address}</span>}
                 <span className="flex items-center gap-1.5"><Clock3 aria-hidden="true" />{context.databaseReady ? getTodayHoursLabel(context.settings, context.workingHours) : "Часы работы настраиваются"}</span>
               </div>
@@ -76,12 +76,12 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           <SiteFooter settings={context.settings} pages={footerPages} />
         </StoreFooter>
         {/* Нижняя навигация для телефонов */}
-        <MobileNav storeName={context.settings.name} />
+        <MobileNav storeName={context.settings.name} brandStyle={brandStyle} />
         {/* Настраиваемая ссылка на внешний чат */}
         <ContactWidget enabled={context.settings.contactWidgetEnabled} url={context.settings.contactWidgetUrl} icon={context.settings.contactWidgetIcon} label={context.settings.contactWidgetLabel} />
       </ShopProviders>
       {/* Всплывающие уведомления в цветах бренда */}
-      <Toaster position="top-right" richColors style={brandStyle} />
+      <Toaster position="top-right" richColors className="toaster storefront-overlay group" style={brandStyle} />
     </div>
   )
 }

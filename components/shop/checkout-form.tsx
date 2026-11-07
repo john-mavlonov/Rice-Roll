@@ -275,8 +275,8 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
         {/* Предупреждение, если ресторан сейчас закрыт */}
         {!status.isOpen && <Alert><AlertCircle aria-hidden="true" /><AlertTitle>{preordersEnabled ? "Ресторан сейчас закрыт" : "Сейчас заказы не принимаются"}</AlertTitle><AlertDescription>{preordersEnabled ? "Можно оформить предзаказ на дату и время в рабочем графике." : status.label}{!preordersEnabled && status.nextOpening ? ` · ${status.nextOpening}` : ""}</AlertDescription></Alert>}
         {/* Шаг 1: способ получения */}
-        <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
-          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">01</span><div><h2 className="font-display text-2xl">Как получить заказ</h2><p className="mt-1 text-xs text-muted-foreground">Выберите удобный вариант</p></div></div>
+        <section className="rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7">
+          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-xl bg-muted font-semibold text-foreground">01</span><div><h2 className="font-display text-2xl">Как получить заказ</h2><p className="mt-1 text-xs text-muted-foreground">Выберите удобный вариант</p></div></div>
           <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ получения</legend>
             {/* Вариант «Доставка» */}
             <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "DELIVERY" ? "border-primary bg-primary/5" : "border-border"} ${!canDeliver ? "cursor-not-allowed opacity-55" : ""}`}>
@@ -352,8 +352,8 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
         </section>
 
         {/* Шаг 2: контактные данные */}
-        <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
-          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">02</span><div><h2 className="font-display text-2xl">Контактные данные</h2><p className="mt-1 text-xs text-muted-foreground">Чтобы подтвердить детали заказа</p></div></div>
+        <section className="rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7">
+          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-xl bg-muted font-semibold text-foreground">02</span><div><h2 className="font-display text-2xl">Контактные данные</h2><p className="mt-1 text-xs text-muted-foreground">Чтобы подтвердить детали заказа</p></div></div>
           {customerDataCookieEnabled && <p className="mb-4 rounded-xl bg-secondary/35 p-3 text-xs leading-5 text-muted-foreground">Выбранные администратором поля сохраняются в зашифрованной cookie этого браузера и будут подставлены при следующем заказе.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="customerName">Ваше имя</Label><Input id="customerName" autoComplete="name" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} onBlur={(event) => saveCustomerProfileField({ customerName: event.currentTarget.value })} className="mt-2" placeholder="Например, Анна" /></div>
@@ -365,8 +365,8 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
         </section>
 
         {/* Шаг 3: оплата */}
-        <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
-          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Без онлайн-эквайринга</p></div></div>
+        <section className="rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-7">
+          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-xl bg-muted font-semibold text-foreground">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Без онлайн-эквайринга</p></div></div>
           {/* Для доставки выбора нет: только перевод; для самовывоза — перевод или наличные */}
           {fulfillment === "DELIVERY" ? <div className="rounded-2xl bg-secondary/20 p-4"><p className="text-sm font-semibold">Перевод на карту или по QR</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Реквизиты появятся на следующем шаге. Сначала проверим ваш заказ.</p></div> : (
             <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ оплаты</legend>
@@ -380,7 +380,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
       </div>
 
       {/* Правая колонка: сводка заказа; на широких экранах прилипает при прокрутке */}
-      <aside className="sticky top-6 rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-6">
+      <aside className="sticky top-6 rounded-[1.75rem] border border-border/70 bg-card p-5 shadow-sm sm:p-6">
         <h2 className="font-display text-2xl">Ваш заказ</h2>
         {/* Список позиций корзины */}
         <ul className="mt-5 max-h-72 space-y-3 overflow-auto pr-1">
@@ -401,7 +401,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
         {/* Итоговая сумма */}
         <div className="mt-5 flex items-end justify-between border-t border-border/70 pt-4"><span className="text-sm font-medium">Итого</span><span className="font-display text-3xl font-semibold tabular-nums">{formatPrice(fromCents(totalCents))}</span></div>
         {/* Маленький заказ не блокируется: сервер добавит стоимость доставки по километражу */}
-        <Button type="submit" disabled={pending || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "DELIVERY" && yandexGoDelivery && (!verifiedEstimate || estimateLoading))} className="mt-5 h-12 w-full rounded-full">
+        <Button type="submit" disabled={pending || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "DELIVERY" && yandexGoDelivery && (!verifiedEstimate || estimateLoading))} className="mt-5 h-12 w-full rounded-2xl bg-store-accent font-semibold text-accent-foreground hover:bg-store-accent/90">
           {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : null}{pending ? "Оформляем…" : "Подтвердить заказ"}
         </Button>
         <p className="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Нажимая кнопку, вы соглашаетесь на обработку данных для выполнения заказа.</p>
