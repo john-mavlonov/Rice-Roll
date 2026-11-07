@@ -4,7 +4,6 @@ import Image from "next/image"
 import Link from "next/link"
 // Иконка стрелки
 import { ArrowUpRight } from "lucide-react"
-import { HOME_CATEGORY_LAYOUTS, paginateHomeCategoryItems } from "@/lib/home-category-layout"
 
 // Данные категории для карточки
 export type CategoryCardData = {
@@ -23,7 +22,7 @@ export function CategoryCard({ category, preview = false }: { category: Category
   const cardContent = (
     <>
       {/* Фото категории; при наведении слегка увеличивается */}
-      {category.imageUrl && <Image src={category.imageUrl} alt="" fill sizes="(max-width: 639px) 46vw, (max-width: 1023px) 30vw, 23vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />}
+      {category.imageUrl && <Image src={category.imageUrl} alt="" fill sizes="(max-width: 640px) 80vw, 384px" className="object-cover transition-transform duration-700 group-hover:scale-105" />}
       {/* Тёмный градиент снизу, чтобы белый текст читался на любом фото */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
       <div className="relative mt-auto flex w-full items-end justify-between gap-3 p-4 text-white sm:p-5">
@@ -38,7 +37,7 @@ export function CategoryCard({ category, preview = false }: { category: Category
       </div>
     </>
   )
-  const cardClassName = "home-category-card group relative flex overflow-hidden rounded-[1.4rem] bg-secondary"
+  const cardClassName = "home-category-card group relative flex snap-start overflow-hidden rounded-[1.4rem] bg-secondary"
 
   if (preview) return <div className={cardClassName}>{cardContent}</div>
   return <Link href={`/catalog/${category.slug}`} className={cardClassName}>{cardContent}</Link>
@@ -50,35 +49,20 @@ export function CategoryCarousel({ categories, rows, shape }: { categories: Cate
   const rowCount = Number.isInteger(rows) ? Math.min(3, Math.max(1, rows)) : 1
 
   return (
-    <>
-      {HOME_CATEGORY_LAYOUTS.map((layout) => (
-        <div
-          key={layout.key}
-          role="region"
-          aria-label="Категории товаров"
-          aria-roledescription="карусель"
-          tabIndex={0}
-          data-category-shape={shape}
-          className={`home-category-carousel mt-7 w-full gap-3 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${layout.visibilityClass}`}
-        >
-          {paginateHomeCategoryItems(categories, layout.columns, rowCount).map((page, pageIndex) => (
-            <div
-              key={`${layout.key}-${pageIndex}`}
-              className="home-category-page grid w-full shrink-0 snap-start gap-3"
-              style={{
-                gridTemplateColumns: `repeat(${page.columns}, minmax(0, 1fr))`,
-                gridTemplateRows: `repeat(${page.rows}, minmax(0, 1fr))`,
-              }}
-            >
-              {page.items.map((category) => (
-                <div key={category.id} className="min-w-0">
-                  <CategoryCard category={category} />
-                </div>
-              ))}
-            </div>
-          ))}
+    <div
+      role="region"
+      aria-label="Категории товаров"
+      aria-roledescription="карусель"
+      tabIndex={0}
+      data-category-shape={shape}
+      className="mt-7 grid grid-flow-col gap-3 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={{ gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))`, gridAutoColumns: "min(80vw, 24rem)" }}
+    >
+      {categories.map((category) => (
+        <div key={category.id} className="min-w-0 snap-start">
+          <CategoryCard category={category} />
         </div>
       ))}
-    </>
+    </div>
   )
 }

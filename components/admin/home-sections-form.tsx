@@ -2,8 +2,7 @@
 "use client"
 
 // Хук состояния и тип дочернего RSC-контента
-import { Children, useState, type ReactNode } from "react"
-import { HOME_CATEGORY_LAYOUTS, paginateHomeCategoryItems } from "@/lib/home-category-layout"
+import { useState, type ReactNode } from "react"
 // Группы переключателей для числа строк и формы карточек
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 // Иконки стрелок
@@ -22,12 +21,10 @@ type Section = { key: string; label: string; isActive: boolean; sortOrder: numbe
 export function HomeSectionsForm({ initialSections, initialCategoryRows, initialCategoryShape, children }: { initialSections: Section[]; initialCategoryRows: number; initialCategoryShape: string; children: ReactNode }) {
   // Список блоков, отсортированный по порядку
   const [sections, setSections] = useState(() => [...initialSections].sort((a, b) => a.sortOrder - b.sortOrder))
-  // Максимальное число рядов в горизонтальных страницах категорий
+  // Число рядов в горизонтальной ленте категорий
   const [categoryRows, setCategoryRows] = useState(initialCategoryRows)
   // Форма карточек в горизонтальной ленте категорий
   const [categoryShape, setCategoryShape] = useState<"rectangle" | "square">(initialCategoryShape === "square" ? "square" : "rectangle")
-  const childCards = Children.toArray(children)
-  const previewCards: ReactNode[] = childCards.length ? childCards : [<div className="home-category-card flex items-end rounded-[1.4rem] bg-secondary p-4 text-sm text-secondary-foreground">Здесь появится категория после её добавления в каталог.</div>]
 
   // Сдвигает блок на одну позицию вверх (-1) или вниз (1)
   const move = (index: number, direction: -1 | 1) => {
@@ -53,8 +50,8 @@ export function HomeSectionsForm({ initialSections, initialCategoryRows, initial
       <input type="hidden" name="categoryShape" value={categoryShape} />
       <div className="grid gap-4 rounded-2xl border border-border/70 bg-background p-4 sm:grid-cols-2">
         <fieldset className="min-w-0">
-          <legend className="text-sm font-medium">Максимум рядов</legend>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Количество колонок подстраивается под экран; карточки листаются страницами.</p>
+          <legend className="text-sm font-medium">Количество строк</legend>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Категории прокручиваются горизонтально.</p>
           <ToggleGroup aria-label="Количество строк категорий" value={[String(categoryRows)]} onValueChange={(value) => { const selected = Number(value[0]); if (selected >= 1 && selected <= 3) setCategoryRows(selected) }} variant="outline" size="sm" spacing={1} className="mt-3 w-full">
             <ToggleGroupItem value="1" className="flex-1">1 ряд</ToggleGroupItem>
             <ToggleGroupItem value="2" className="flex-1">2 ряда</ToggleGroupItem>
@@ -73,18 +70,12 @@ export function HomeSectionsForm({ initialSections, initialCategoryRows, initial
       <section aria-labelledby="home-category-preview-title" className="rounded-2xl border border-border/70 bg-background p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПРЕДПРОСМОТР</p><h3 id="home-category-preview-title" className="mt-1 text-sm font-medium">Категории на главной</h3></div>
-          <span className="rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground">до {categoryRows} {categoryRows === 1 ? "ряда" : "рядов"} · {categoryShape === "square" ? "квадратные" : "прямоугольные"}</span>
+          <span className="rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground">{categoryRows} {categoryRows === 1 ? "ряд" : "ряда"} · {categoryShape === "square" ? "квадратные" : "прямоугольные"}</span>
         </div>
         <div className="mt-4 rounded-xl border border-border/70 bg-card p-3">
-          {HOME_CATEGORY_LAYOUTS.map((layout) => (
-            <div key={layout.key} role="region" aria-label="Предпросмотр карточек категорий" aria-roledescription="карусель" tabIndex={0} data-category-shape={categoryShape} className={`home-category-carousel w-full gap-3 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${layout.visibilityClass}`}>
-              {paginateHomeCategoryItems(previewCards, layout.columns, categoryRows).map((page, pageIndex) => (
-                <div key={`${layout.key}-${pageIndex}`} className="home-category-page grid w-full shrink-0 snap-start gap-3" style={{ gridTemplateColumns: `repeat(${page.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${page.rows}, minmax(0, 1fr))` }}>
-                  {page.items.map((item, itemIndex) => <div key={`${pageIndex}-${itemIndex}`} className="min-w-0">{item}</div>)}
-                </div>
-              ))}
-            </div>
-          ))}
+          <div role="region" aria-label="Предпросмотр карточек категорий" aria-roledescription="карусель" tabIndex={0} data-category-shape={categoryShape} className="grid grid-flow-col gap-3 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ gridTemplateRows: `repeat(${categoryRows}, minmax(0, 1fr))`, gridAutoColumns: "min(64vw, 18rem)" }}>
+            {children ?? <div className="home-category-card flex snap-start items-end rounded-[1.4rem] bg-secondary p-4 text-sm text-secondary-foreground">Здесь появится категория после её добавления в каталог.</div>}
+          </div>
         </div>
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Предпросмотр обновляется сразу. Чтобы применить изменения на витрине, нажмите «Сохранить изменения».</p>
       </section>
