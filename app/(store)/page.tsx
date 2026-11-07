@@ -4,8 +4,8 @@ import type { Metadata } from "next"
 import Link from "next/link"
 // Иконки интерфейса
 import { ArrowRight, Check, Clock3, HeartHandshake, Leaf, MapPin, PackageCheck, Truck } from "lucide-react"
-// Горизонтальная карусель категорий
-import { CategoryCarousel } from "@/components/shop/category-card"
+// Карточка категории
+import { CategoryCard } from "@/components/shop/category-card"
 // Сетка карточек товаров
 import { ProductGrid } from "@/components/shop/product-grid"
 // Большой баннер главной
@@ -74,7 +74,10 @@ export default async function HomePage() {
     sections.set("categories", (
       <section id="categories" key="categories" className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-16 lg:px-10 lg:py-20">
         <SectionHeading eyebrow="НАЙДИТЕ СВОЁ" title={sectionLabel("categories", "С чего начнём?")} href="/catalog" linkLabel="Всё меню" />
-        <CategoryCarousel categories={categoryResult.categories} rows={context.settings.homeCategoryRows} />
+        {/* Сетка: 2 колонки на телефоне, 4 на большом экране */}
+        <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {categoryResult.categories.map((category) => <CategoryCard key={category.id} category={category} />)}
+        </div>
       </section>
     ))
   }

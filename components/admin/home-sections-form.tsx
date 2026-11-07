@@ -16,11 +16,9 @@ import { saveHomeSectionsAction } from "@/app/admin/actions"
 type Section = { key: string; label: string; isActive: boolean; sortOrder: number }
 
 // Форма, где блоки главной переставляются стрелками, переименовываются и скрываются
-export function HomeSectionsForm({ initialSections, initialCategoryRows }: { initialSections: Section[]; initialCategoryRows: number }) {
+export function HomeSectionsForm({ initialSections }: { initialSections: Section[] }) {
   // Список блоков, отсортированный по порядку
   const [sections, setSections] = useState(() => [...initialSections].sort((a, b) => a.sortOrder - b.sortOrder))
-  // Число рядов в горизонтальной ленте категорий
-  const [categoryRows, setCategoryRows] = useState(initialCategoryRows)
 
   // Сдвигает блок на одну позицию вверх (-1) или вниз (1)
   const move = (index: number, direction: -1 | 1) => {
@@ -42,17 +40,6 @@ export function HomeSectionsForm({ initialSections, initialCategoryRows }: { ini
     <form action={saveHomeSectionsAction} className="space-y-4">
       {/* Весь список уходит на сервер одним скрытым полем в формате JSON */}
       <input type="hidden" name="sections" value={JSON.stringify(sections.map((section, sortOrder) => ({ ...section, sortOrder })))} />
-      <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <label htmlFor="home-category-rows" className="text-sm font-medium">Количество строк категорий</label>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Карточки будут прокручиваться по горизонтали.</p>
-        </div>
-        <select id="home-category-rows" name="categoryRows" value={categoryRows} onChange={(event) => setCategoryRows(Number(event.target.value))} className="h-10 rounded-xl border border-input bg-background px-3 text-sm text-foreground sm:w-40">
-          <option value={1}>1 ряд</option>
-          <option value={2}>2 ряда</option>
-          <option value={3}>3 ряда</option>
-        </select>
-      </div>
       <div className="space-y-2">
         {sections.map((section, index) => (
           <div key={section.key} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/70 bg-background p-3">
@@ -65,7 +52,7 @@ export function HomeSectionsForm({ initialSections, initialCategoryRows }: { ini
           </div>
         ))}
       </div>
-      <Button type="submit" className="rounded-full">Сохранить изменения</Button>
+      <Button type="submit" className="rounded-full">Сохранить блоки</Button>
     </form>
   )
 }

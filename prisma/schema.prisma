@@ -218,8 +218,6 @@ model StoreSettings {
   aboutTitle                  String   @default("Маленький повод сделать вечер лучше.")
   // Текст блока «О нас»
   aboutText                   String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
-  // Количество строк категорий в горизонтальной ленте главной страницы
-  homeCategoryRows            Int      @default(1)
   // Телефон
   phone                       String   @default("")
   // Адрес ресторана
