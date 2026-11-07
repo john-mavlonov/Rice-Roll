@@ -4,14 +4,14 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { requireAdmin } from "@/lib/admin-auth"
 import { createSupabaseAdminClient } from "@/lib/supabase-admin"
-import { THEME_COLOR_TOKENS } from "@/lib/theme-palettes"
+import { normalizeThemeColor, THEME_COLOR_TOKENS } from "@/lib/theme-palettes"
 
 export type ThemePaletteActionState = {
   status: "idle" | "success" | "error"
   message: string
 }
 
-const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+const colorSchema = z.string().refine((color) => normalizeThemeColor(color) !== null).transform((color) => normalizeThemeColor(color)!)
 const paletteSchema = z.record(z.enum(THEME_COLOR_TOKENS), colorSchema)
 const palettesSchema = z.object({ light: paletteSchema, dark: paletteSchema }).strict()
 
@@ -35,7 +35,7 @@ export async function saveThemePalettesAction(
 
   const parsedPalettes = palettesSchema.safeParse(submittedPalettes)
   if (!parsedPalettes.success) {
-    return { status: "error", message: "Проверьте все цвета: используйте шестизначный HEX-код." }
+    return { status: "error", message: "Проверьте цвета: укажите HEX (#RGB или #RRGGBB) либо RGB(r, g, b)." }
   }
 
   try {

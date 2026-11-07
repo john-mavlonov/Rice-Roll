@@ -190,7 +190,39 @@ export const DEFAULT_THEME_PALETTES: ThemePalettes = {
   },
 }
 
-const hexColorPattern = /^#[0-9a-f]{6}$/i
+const hexColorPattern = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i
+const rgbColorPattern = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i
+
+export function normalizeThemeColor(value: string): string | null {
+  const trimmedValue = value.trim()
+  const hexMatch = trimmedValue.match(hexColorPattern)
+
+  if (hexMatch) {
+    const digits = hexMatch[1].length === 3
+      ? [...hexMatch[1]].map((digit) => `${digit}${digit}`).join("")
+      : hexMatch[1]
+    return `#${digits.toUpperCase()}`
+  }
+
+  const rgbMatch = trimmedValue.match(rgbColorPattern)
+  if (!rgbMatch) return null
+
+  const channels = rgbMatch.slice(1).map(Number)
+  if (channels.some((channel) => channel < 0 || channel > 255)) return null
+  return `rgb(${channels.join(", ")})`
+}
+
+export function themeColorToPickerValue(value: string): string {
+  const normalizedColor = normalizeThemeColor(value)
+  if (!normalizedColor) return "#000000"
+  if (normalizedColor.startsWith("#")) return normalizedColor
+
+  const rgbMatch = normalizedColor.match(rgbColorPattern)
+  if (!rgbMatch) return "#000000"
+
+  const hexChannels = rgbMatch.slice(1).map((channel) => Number(channel).toString(16).padStart(2, "0"))
+  return `#${hexChannels.join("")}`.toUpperCase()
+}
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -203,7 +235,7 @@ function normalizePalette(value: unknown, fallback: ThemePalette): ThemePalette 
   return Object.fromEntries(
     THEME_COLOR_TOKENS.map((token) => {
       const color = record[token]
-      return [token, typeof color === "string" && hexColorPattern.test(color) ? color.toUpperCase() : fallback[token]]
+      return [token, typeof color === "string" ? normalizeThemeColor(color) ?? fallback[token] : fallback[token]]
     }),
   ) as ThemePalette
 }
