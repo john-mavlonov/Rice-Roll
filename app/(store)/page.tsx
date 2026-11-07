@@ -34,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   // Параллельно загружаем все данные: настройки, категории и три подборки товаров
   const [context, categoryResult, popular, fresh, promotions] = await Promise.all([
-    getStoreContext(),
+    getStoreContext({ includeIntegrationConfig: true }),
     getPublicCategories(),
     // Популярные
     getProductsByFlag("isPopular", 4),

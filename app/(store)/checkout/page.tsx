@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic"
 // Страница оформления заказа
 export default async function CheckoutPage() {
   // Загружаем настройки магазина и сохранённые данные браузера
-  const [context, customerData] = await Promise.all([getStoreContext(), getCustomerDataCookieState()])
+  const [context, customerData] = await Promise.all([getStoreContext({ includeIntegrationConfig: true }), getCustomerDataCookieState()])
   // Если база не готова — оформить заказ нельзя, показываем подсказку
   if (!context.databaseReady) return <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10"><DatabaseNotice /></div>
   // Текущий статус ресторана (открыт или закрыт)

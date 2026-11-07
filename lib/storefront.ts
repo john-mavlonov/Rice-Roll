@@ -6,7 +6,7 @@ import { unstable_cache } from "next/cache"
 import { prisma, isDatabaseConfigured } from "@/lib/db"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
-// Настройки интеграций (нужны, чтобы узнать, подключён ли геокодер)
+// Настройки интеграций загружаются только для страниц, которым нужен геокодер
 import { getIntegrationConfig } from "@/lib/integrations"
 // Значения по умолчанию на случай пустой базы
 import { DEFAULT_BANNER, DEFAULT_DELIVERY_SETTINGS, DEFAULT_HOME_SECTIONS, DEFAULT_PAYMENT_SETTINGS, DEFAULT_STORE_SETTINGS } from "@/lib/site-config"
@@ -226,8 +226,8 @@ function defaultContext(databaseReady = false): StoreContext {
 
 // Загружает контекст магазина из базы и кэширует его на 120 секунд
 const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => {
-  // Параллельно загружаем все нужные данные
-  const [settings, delivery, payment, workingHours, banners, homeSections, integrations] = await Promise.all([
+  // Параллельно загружаем публичные настройки магазина
+  const [settings, delivery, payment, workingHours, banners, homeSections] = await Promise.all([
     // Основные настройки магазина
     prisma.storeSettings.findUnique({
       where: { id: "default" },
@@ -249,16 +249,14 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
     // Секции главной страницы
     prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" }, select: { key: true, label: true, isActive: true, sortOrder: true } }),
-    // Настройки интеграций
-    getIntegrationConfig(),
   ])
 
   // Собираем итоговый контекст
   return {
     // База работает
     databaseReady: true,
-    // Геокодер подключён, если ключ найден
-    geocoderConfigured: Boolean(integrations.yandexGeocoderApiKey),
+    // По умолчанию учитываем только ключ из окружения; сохранённые ключи загружаются отдельно по запросу
+    geocoderConfigured: Boolean(process.env.YANDEX_GEOCODER_API_KEY),
     // Настройки из базы поверх значений по умолчанию
     settings: { ...DEFAULT_STORE_SETTINGS, ...settings },
     // Доставка: значения по умолчанию, затем из базы
@@ -288,18 +286,21 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       : DEFAULT_HOME_SECTIONS,
   }
   // Ключ кэша и параметры обновления
-}, ["nami-store-context-v9"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v10"], { revalidate: 120, tags: ["nami-storefront"] })
 
 // Публичная функция получения контекста магазина
-export async function getStoreContext(): Promise<StoreContext> {
+export async function getStoreContext(options: { includeIntegrationConfig?: boolean } = {}): Promise<StoreContext> {
   // Если база не настроена — отдаём значения по умолчанию
   if (!isDatabaseConfigured()) return defaultContext()
-  // Пробуем получить данные из кэша или базы
+  // Пробуем получить публичные настройки из кэша или базы
   try {
-    // Возвращаем кэшированный контекст
-    return await getCachedStoreContext()
+    const context = await getCachedStoreContext()
+    if (!options.includeIntegrationConfig) return context
+
+    const integrations = await getIntegrationConfig()
+    return { ...context, geocoderConfigured: Boolean(integrations.yandexGeocoderApiKey) }
   } catch (error) {
-    // Записываем ошибку в журнал
+    // Записываем ошибку
     await logAppEvent({ level: "ERROR", category: "database", event: "store.settings_load_failed", message: "Store settings could not be loaded.", route: "store.context", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     // Показываем витрину в резервном режиме
     return defaultContext(false)
