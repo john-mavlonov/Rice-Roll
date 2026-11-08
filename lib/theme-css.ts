@@ -87,7 +87,7 @@ function themeDeclarations(input: ThemeInput) {
     `--accent-foreground:${readableForeground(accent)}`,
     `--ring:${primary}`,
     `--footer-bg:${footerBg}`,
-    `--footer-fg:${readableForeground(footerBg)}`,
+    `--footer-fg:${dark ? "#ffffff" : readableForeground(footerBg)}`,
   ]
 
   if (input.backgroundMode !== "DEFAULT") {
