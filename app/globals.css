@@ -122,7 +122,7 @@
   --foreground: oklch(0.945 0.015 84);
   --card: lab(28 7.7 14.46);
   --card-foreground: oklch(0.945 0.015 84);
-  --popover: oklch(0.235 0.025 163);
+  --popover: lab(39 8.23 17.15);
   --popover-foreground: oklch(0.945 0.015 84);
   /* В тёмной теме главный цвет светлее, чтобы читаться на тёмном фоне */
   --primary: oklch(0.75 0.09 163);
