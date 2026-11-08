@@ -32,8 +32,12 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
           <Link href="/" className="inline-flex items-center gap-4" aria-label={`${settings.name} — на главную`}>
             {/* Логотип показываем, только если он задан */}
             {settings.logoUrl ? <Image src={settings.logoUrl} alt="" width={64} height={64} className="size-14 rounded-full object-cover ring-1 ring-primary-foreground/25 sm:size-16" /> : null}
+            <span className="flex min-w-0 flex-col">
               <span className="font-display text-5xl font-semibold leading-none tracking-[0.08em] sm:text-6xl lg:text-7xl">{settings.name}</span>
-            </Link>
+              {settings.brandSubtitle && <span className="mt-3 text-[10px] font-medium uppercase tracking-[0.28em] text-primary-foreground/65">{settings.brandSubtitle}</span>}
+            </span>
+          </Link>
+          {settings.tagline && <p className="max-w-md text-pretty text-sm leading-6 text-primary-foreground/75 lg:text-right">{settings.tagline}</p>}
         </div>
 
         {/* Колонки: меню, о компании, контакты, соцсети */}
