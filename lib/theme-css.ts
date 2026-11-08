@@ -80,7 +80,7 @@ function themeDeclarations(input: ThemeInput) {
     `--store-secondary:${secondary}`,
     `--store-accent:${accent}`,
     `--primary:${primary}`,
-    `--primary-foreground:${readableForeground(primary)}`,
+    `--primary-foreground:${dark ? "#ffffff" : readableForeground(primary)}`,
     `--secondary:${secondary}`,
     `--secondary-foreground:${readableForeground(secondary)}`,
     `--accent:${accent}`,
