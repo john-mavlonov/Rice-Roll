@@ -2,7 +2,7 @@
 "use client"
 
 // Типы: встроенные стили и содержимое
-import type { CSSProperties, ReactNode } from "react"
+import type { ReactNode } from "react"
 // Провайдер корзины
 import { CartProvider } from "@/components/shop/cart-context"
 // Провайдер избранного
@@ -13,15 +13,15 @@ import { RecentlyViewedProvider } from "@/components/shop/recently-viewed-contex
 import { CartDrawer } from "@/components/shop/cart-drawer"
 
 // Обёртка витрины: подключает все провайдеры и панель корзины
-export function ShopProviders({ children, brandStyle }: { children: ReactNode; brandStyle: CSSProperties }) {
+export function ShopProviders({ children }: { children: ReactNode }) {
   return (
     // Провайдеры вложены друг в друга: любой компонент внутри видит корзину, избранное и историю просмотров
     <CartProvider>
       <FavoritesProvider>
         <RecentlyViewedProvider>
           {children}
-          {/* Панель корзины одна на весь сайт; цвета бренда передаём явно */}
-          <CartDrawer brandStyle={brandStyle} />
+          {/* Панель корзины одна на весь сайт; цвета темы приходят через переменные на :root */}
+          <CartDrawer />
         </RecentlyViewedProvider>
       </FavoritesProvider>
     </CartProvider>

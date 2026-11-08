@@ -25,7 +25,7 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
   ].filter((item): item is { label: string; href: string } => Boolean(item.href))
 
   return (
-    <footer className="relative overflow-hidden bg-primary text-primary-foreground">
+    <footer className="relative overflow-hidden bg-[var(--footer-bg,var(--primary))] text-[var(--footer-fg,var(--primary-foreground))]">
       <div className="mx-auto max-w-[1440px] px-5 pt-14 sm:px-8 lg:px-12 lg:pt-20">
         {/* Верхняя часть: крупное название и слоган */}
         <div className="flex flex-col gap-8 border-b border-primary-foreground/15 pb-10 lg:flex-row lg:items-end lg:justify-between">

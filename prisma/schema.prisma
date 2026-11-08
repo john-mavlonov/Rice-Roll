@@ -255,6 +255,29 @@ model StoreSettings {
   secondaryColor                String   @default("#F3EEE5")
   // Акцентный цвет (кнопки)
   accentColor                   String   @default("#D87958")
+  // Основной цвет бренда для тёмной темы
+  darkPrimaryColor              String   @default("#7DC4A6")
+  // Дополнительный цвет бренда для тёмной темы
+  darkSecondaryColor            String   @default("#2C3D37")
+  // Акцентный цвет бренда для тёмной темы
+  darkAccentColor               String   @default("#E8906F")
+  // Фон светлой темы: DEFAULT, SOLID или GRADIENT
+  lightBackgroundMode           String   @default("DEFAULT")
+  lightBackgroundColor          String   @default("#F5F1E9")
+  lightBackgroundColor2         String   @default("#E8DFD0")
+  lightBackgroundAngle          Int      @default(160)
+  // Фон тёмной темы: DEFAULT, SOLID или GRADIENT
+  darkBackgroundMode            String   @default("DEFAULT")
+  darkBackgroundColor           String   @default("#182C27")
+  darkBackgroundColor2          String   @default("#0F1F1B")
+  darkBackgroundAngle           Int      @default(160)
+  // Цвет футера в светлой и тёмной теме; пустая строка — основной цвет бренда
+  footerColorLight              String   @default("")
+  footerColorDark               String   @default("")
+  // Тема по умолчанию: light, dark или system
+  defaultTheme                  String   @default("light")
+  // Показывать ли переключатель тем
+  themeToggleEnabled            Boolean  @default(true)
   // Принимает ли ресторан заказы
   acceptingOrders               Boolean  @default(true)
   // Часовой пояс ресторана

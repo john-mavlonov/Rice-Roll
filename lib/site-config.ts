@@ -40,6 +40,26 @@ export const DEFAULT_STORE_SETTINGS = {
   secondaryColor: "#F3EEE5",
   // Акцентный цвет бренда
   accentColor: "#D87958",
+  // Цвета бренда для тёмной темы
+  darkPrimaryColor: "#7DC4A6",
+  darkSecondaryColor: "#2C3D37",
+  darkAccentColor: "#E8906F",
+  // Фон светлой темы
+  lightBackgroundMode: "DEFAULT",
+  lightBackgroundColor: "#F5F1E9",
+  lightBackgroundColor2: "#E8DFD0",
+  lightBackgroundAngle: 160,
+  // Фон тёмной темы
+  darkBackgroundMode: "DEFAULT",
+  darkBackgroundColor: "#182C27",
+  darkBackgroundColor2: "#0F1F1B",
+  darkBackgroundAngle: 160,
+  // Цвет футера по темам (пусто — основной цвет бренда)
+  footerColorLight: "",
+  footerColorDark: "",
+  // Тема по умолчанию и переключатель
+  defaultTheme: "light",
+  themeToggleEnabled: true,
   // Принимает ли магазин заказы сейчас
   acceptingOrders: true,
   // Часовой пояс магазина

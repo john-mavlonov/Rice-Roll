@@ -58,7 +58,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           <Link href="/favorites" className="hidden sm:block" aria-label="Избранное">
             <Button variant="ghost" size="icon" aria-label="Избранное"><Heart aria-hidden="true" /></Button>
           </Link>
-          <ThemeToggle />
+          {settings.themeToggleEnabled && <ThemeToggle />}
           {/* Кнопка корзины со значком количества */}
           <Button type="button" variant="ghost" size="icon" className="relative" aria-label={`Открыть корзину, ${itemCount} товаров`} onClick={openCart}>
             <ShoppingBag aria-hidden="true" />

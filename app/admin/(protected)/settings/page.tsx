@@ -1,6 +1,7 @@
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { BrandPaletteControls } from "@/components/admin/brand-palette-controls"
+import { ThemeAppearanceControls } from "@/components/admin/theme-appearance-controls"
 // Поле загрузки изображения по ссылке или файлом
 import { ImageUrlField } from "@/components/admin/image-fields"
 // Карта с редактируемой зоной доставки
@@ -161,6 +162,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           <div><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
           {/* Цвета бренда и сохранённые комбинации */}
           <BrandPaletteControls initialColors={{ primaryColor: settings.primaryColor, secondaryColor: settings.secondaryColor, accentColor: settings.accentColor }} palettes={palettes} />
+          {/* Тёмная тема, фон, футер и переключатель тем */}
+          <ThemeAppearanceControls values={{ darkPrimaryColor: settings.darkPrimaryColor, darkSecondaryColor: settings.darkSecondaryColor, darkAccentColor: settings.darkAccentColor, lightBackgroundMode: settings.lightBackgroundMode, lightBackgroundColor: settings.lightBackgroundColor, lightBackgroundColor2: settings.lightBackgroundColor2, lightBackgroundAngle: settings.lightBackgroundAngle, darkBackgroundMode: settings.darkBackgroundMode, darkBackgroundColor: settings.darkBackgroundColor, darkBackgroundColor2: settings.darkBackgroundColor2, darkBackgroundAngle: settings.darkBackgroundAngle, footerColorLight: settings.footerColorLight, footerColorDark: settings.footerColorDark, defaultTheme: settings.defaultTheme, themeToggleEnabled: settings.themeToggleEnabled }} />
           {/* Раздельное управление обычными заказами и предзаказами */}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время.</span></span></label>

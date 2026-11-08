@@ -4,6 +4,10 @@ import type { Metadata, Viewport } from "next"
 import { ThemeProvider } from "@/components/theme-provider"
 // Адрес сайта из настроек
 import { SITE_URL } from "@/lib/site-config"
+// Путь админ-панели
+import { getAdminPath } from "@/lib/admin-path"
+// Безопасное значение темы по умолчанию
+import { safeDefaultTheme } from "@/lib/theme-css"
 // Настраиваемое имя компании для метаданных
 import { getStoreContext } from "@/lib/storefront"
 // Глобальные стили и цвета
@@ -45,18 +49,20 @@ export const viewport: Viewport = {
 }
 
 // Корневой макет: оборачивает все страницы сайта
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const [{ settings }, adminPath] = await Promise.all([getStoreContext(), getAdminPath()])
+
   return (
     // Язык страницы — русский; цвет фона задан на самом теге html
     <html lang="ru" className="bg-background" suppressHydrationWarning>
       {/* Сглаживание шрифтов */}
       <body className="antialiased">
-        {/* Тема: по умолчанию светлая, учитывает настройки устройства */}
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+        {/* Тема по умолчанию и наличие переключателя задаются в админке */}
+        <ThemeProvider defaultTheme={safeDefaultTheme(settings.defaultTheme)} toggleEnabled={settings.themeToggleEnabled} adminPath={adminPath}>
           {children}
         </ThemeProvider>
       </body>

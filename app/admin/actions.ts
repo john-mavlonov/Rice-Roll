@@ -450,6 +450,21 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const primaryColor = field(formData, "primaryColor")
   const secondaryColor = field(formData, "secondaryColor")
   const accentColor = field(formData, "accentColor")
+  const darkPrimaryColor = field(formData, "darkPrimaryColor")
+  const darkSecondaryColor = field(formData, "darkSecondaryColor")
+  const darkAccentColor = field(formData, "darkAccentColor")
+  const lightBackgroundMode = field(formData, "lightBackgroundMode")
+  const lightBackgroundColor = field(formData, "lightBackgroundColor")
+  const lightBackgroundColor2 = field(formData, "lightBackgroundColor2")
+  const lightBackgroundAngle = Number(field(formData, "lightBackgroundAngle"))
+  const darkBackgroundMode = field(formData, "darkBackgroundMode")
+  const darkBackgroundColor = field(formData, "darkBackgroundColor")
+  const darkBackgroundColor2 = field(formData, "darkBackgroundColor2")
+  const darkBackgroundAngle = Number(field(formData, "darkBackgroundAngle"))
+  const footerColorLight = field(formData, "footerColorLight")
+  const footerColorDark = field(formData, "footerColorDark")
+  const defaultTheme = field(formData, "defaultTheme")
+  const themeToggleEnabled = formData.get("themeToggleEnabled") === "on"
   const timeZone = field(formData, "timeZone")
   const statusBannerMode = field(formData, "statusBannerMode")
   const statusBannerText = field(formData, "statusBannerText")
@@ -488,6 +503,12 @@ export async function updateStoreSettingsAction(formData: FormData) {
   let validTimeZone = false
   // Если браузерный API принимает пояс — он существует
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
+  // Проверка тёмной палитры, фона, футера и темы по умолчанию
+  const validThemeColors = [darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
+  const validFooterColors = [footerColorLight, footerColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
+  const validBackgrounds = ["DEFAULT", "SOLID", "GRADIENT"].includes(lightBackgroundMode) && ["DEFAULT", "SOLID", "GRADIENT"].includes(darkBackgroundMode) && [lightBackgroundAngle, darkBackgroundAngle].every((angle) => Number.isInteger(angle) && angle >= 0 && angle <= 360)
+  const validDefaultTheme = ["light", "dark", "system"].includes(defaultTheme)
+  if (!validThemeColors || !validFooterColors || !validBackgrounds || !validDefaultTheme) redirect("/admin/settings?error=check-fields")
   if (!validContactWidgetSvgAppearance) redirect("/admin/settings?error=contact-widget-appearance")
   // Если хоть одна проверка не пройдена (включая цвета и логотип) — ошибка
   if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !validPreorderInterval || !validPreorderLeadTimes || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
@@ -522,6 +543,21 @@ export async function updateStoreSettingsAction(formData: FormData) {
     primaryColor,
     secondaryColor,
     accentColor,
+    darkPrimaryColor,
+    darkSecondaryColor,
+    darkAccentColor,
+    lightBackgroundMode,
+    lightBackgroundColor,
+    lightBackgroundColor2,
+    lightBackgroundAngle,
+    darkBackgroundMode,
+    darkBackgroundColor,
+    darkBackgroundColor2,
+    darkBackgroundAngle,
+    footerColorLight,
+    footerColorDark,
+    defaultTheme,
+    themeToggleEnabled,
     acceptingOrders: formData.get("acceptingOrders") === "on",
     timeZone,
     statusBannerMode,

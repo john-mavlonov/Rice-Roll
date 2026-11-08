@@ -50,7 +50,7 @@ export function MobileNav({ storeName }: { storeName: string }) {
           })}
           {/* Кнопка корзины со значком количества */}
           <li className="flex-1">
-            <Button variant="ghost" className="relative flex h-12 w-full flex-col gap-1 rounded-xl px-1 text-[10px] text-muted-foreground" onClick={openCart} aria-label={`Корзина, ${itemCount} товаров`}>
+            <Button variant="ghost" className="relative flex h-12 w-full flex-col gap-1 rounded-xl px-1 text-[10px] text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent" onClick={openCart} aria-label={`Корзина, ${itemCount} товаров`}>
               <ShoppingBag aria-hidden="true" />
               <span>Корзина</span>
               {itemCount > 0 && <span className="absolute right-3 top-1 flex size-4 items-center justify-center rounded-full bg-store-accent text-[9px] text-accent-foreground">{itemCount}</span>}
@@ -58,7 +58,7 @@ export function MobileNav({ storeName }: { storeName: string }) {
           </li>
           {/* Кнопка «Ещё» открывает дополнительное меню */}
           <li className="flex-1">
-            <Button variant="ghost" className="flex h-12 w-full flex-col gap-1 rounded-xl px-1 text-[10px] text-muted-foreground" onClick={() => setMoreOpen(true)} aria-label="Открыть дополнительное меню">
+            <Button variant="ghost" className="flex h-12 w-full flex-col gap-1 rounded-xl px-1 text-[10px] text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent" onClick={() => setMoreOpen(true)} aria-label="Открыть дополнительное меню">
               <Menu aria-hidden="true" />
               <span>Ещё</span>
             </Button>

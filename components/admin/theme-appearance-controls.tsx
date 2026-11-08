@@ -1,0 +1,154 @@
+// Компонент работает в браузере: показывает предпросмотр цветов до сохранения
+"use client"
+
+import { useState } from "react"
+import { Label } from "@/components/ui/label"
+
+type Mode = "DEFAULT" | "SOLID" | "GRADIENT"
+
+export type ThemeAppearanceValues = {
+  darkPrimaryColor: string
+  darkSecondaryColor: string
+  darkAccentColor: string
+  lightBackgroundMode: string
+  lightBackgroundColor: string
+  lightBackgroundColor2: string
+  lightBackgroundAngle: number
+  darkBackgroundMode: string
+  darkBackgroundColor: string
+  darkBackgroundColor2: string
+  darkBackgroundAngle: number
+  footerColorLight: string
+  footerColorDark: string
+  defaultTheme: string
+  themeToggleEnabled: boolean
+}
+
+const colorInputClass = "mt-2 h-12 w-full cursor-pointer rounded-lg border border-input bg-background p-1"
+const selectClass = "mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+
+function toMode(value: string): Mode {
+  return value === "SOLID" || value === "GRADIENT" ? value : "DEFAULT"
+}
+
+// Поле цвета с подписью
+function ColorField({ id, name, label, value, onChange }: { id: string; name: string; label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <input id={id} type="color" name={name} value={value} onChange={(event) => onChange(event.target.value)} className={colorInputClass} />
+    </div>
+  )
+}
+
+// Блок настройки заднего фона одной темы: обычный, сплошной цвет или градиент
+function BackgroundFields({ prefix, title, initial }: { prefix: "light" | "dark"; title: string; initial: { mode: string; color: string; color2: string; angle: number } }) {
+  const [mode, setMode] = useState<Mode>(toMode(initial.mode))
+  const [color, setColor] = useState(initial.color)
+  const [color2, setColor2] = useState(initial.color2)
+  const [angle, setAngle] = useState(initial.angle)
+  const preview = mode === "GRADIENT" ? `linear-gradient(${angle}deg, ${color}, ${color2})` : mode === "SOLID" ? color : undefined
+
+  return (
+    <fieldset className="grid gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
+      <legend className="px-1 text-xs font-semibold">{title}</legend>
+      <div>
+        <Label htmlFor={`${prefix}-bg-mode`}>Тип фона</Label>
+        <select id={`${prefix}-bg-mode`} name={`${prefix}BackgroundMode`} value={mode} onChange={(event) => setMode(toMode(event.target.value))} className={selectClass}>
+          <option value="DEFAULT">Стандартный фон темы</option>
+          <option value="SOLID">Сплошной цвет</option>
+          <option value="GRADIENT">Градиент</option>
+        </select>
+      </div>
+      {/* Значения всегда отправляются, чтобы они сохранялись при переключении типа */}
+      <div className={mode === "DEFAULT" ? "hidden" : "grid gap-4 sm:grid-cols-2"}>
+        <ColorField id={`${prefix}-bg-color`} name={`${prefix}BackgroundColor`} label={mode === "GRADIENT" ? "Начальный цвет" : "Цвет фона"} value={color} onChange={setColor} />
+        <div className={mode === "GRADIENT" ? "" : "hidden"}>
+          <ColorField id={`${prefix}-bg-color2`} name={`${prefix}BackgroundColor2`} label="Конечный цвет" value={color2} onChange={setColor2} />
+        </div>
+        {mode !== "GRADIENT" && <input type="hidden" name={`${prefix}BackgroundColor2`} value={color2} />}
+        <div className={mode === "GRADIENT" ? "sm:col-span-2" : "hidden"}>
+          <Label htmlFor={`${prefix}-bg-angle`}>Направление градиента: {angle}°</Label>
+          <input id={`${prefix}-bg-angle`} type="range" name={`${prefix}BackgroundAngle`} min={0} max={360} step={5} value={angle} onChange={(event) => setAngle(Number(event.target.value))} className="mt-3 w-full accent-[var(--store-primary)]" />
+        </div>
+        {mode !== "GRADIENT" && <input type="hidden" name={`${prefix}BackgroundAngle`} value={angle} />}
+      </div>
+      {preview && <div aria-hidden="true" className="h-10 rounded-lg border border-border/70" style={{ background: preview }} />}
+    </fieldset>
+  )
+}
+
+// Поле цвета футера: пустое значение означает основной цвет бренда
+function FooterColorField({ id, name, label, initial }: { id: string; name: string; label: string; initial: string }) {
+  const [custom, setCustom] = useState(Boolean(initial))
+  const [value, setValue] = useState(initial || "#183b32")
+
+  return (
+    <div className="rounded-xl border border-border/70 bg-background/60 p-4">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.target.checked)} className="size-4 accent-[var(--store-primary)]" />
+        {label}
+      </label>
+      <input type="hidden" name={name} value={custom ? value : ""} />
+      {custom ? (
+        <div className="mt-3">
+          <Label htmlFor={id} className="sr-only">{label}</Label>
+          <input id={id} type="color" value={value} onChange={(event) => setValue(event.target.value)} className={colorInputClass} />
+        </div>
+      ) : <p className="mt-2 text-xs leading-5 text-muted-foreground">Используется основной цвет бренда для этой темы.</p>}
+    </div>
+  )
+}
+
+export function ThemeAppearanceControls({ values }: { values: ThemeAppearanceValues }) {
+  const [darkColors, setDarkColors] = useState({ primary: values.darkPrimaryColor, secondary: values.darkSecondaryColor, accent: values.darkAccentColor })
+
+  return (
+    <div className="grid gap-5">
+      {/* Тема витрины */}
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-2">
+        <legend className="px-1 text-xs font-semibold">Тема сайта</legend>
+        <div>
+          <Label htmlFor="default-theme">Тема по умолчанию</Label>
+          <select id="default-theme" name="defaultTheme" defaultValue={values.defaultTheme} className={selectClass}>
+            <option value="light">Светлая</option>
+            <option value="dark">Тёмная</option>
+            <option value="system">Как в настройках устройства</option>
+          </select>
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">Эту тему увидит посетитель при первом заходе.</p>
+        </div>
+        <label className="flex items-start gap-3 rounded-xl border border-border/70 bg-background/60 p-4 text-sm">
+          <input type="checkbox" name="themeToggleEnabled" defaultChecked={values.themeToggleEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" />
+          <span>
+            <strong>Показывать переключатель тем</strong>
+            <span className="mt-1 block text-xs leading-5 text-muted-foreground">Выключите — сайт будет всегда показываться только в теме по умолчанию, без переключателя.</span>
+          </span>
+        </label>
+      </fieldset>
+
+      {/* Цвета бренда для тёмной темы */}
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4">
+        <legend className="px-1 text-xs font-semibold">Палитра бренда для тёмной темы</legend>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <ColorField id="dark-primary-color" name="darkPrimaryColor" label="Основной цвет" value={darkColors.primary} onChange={(value) => setDarkColors((current) => ({ ...current, primary: value }))} />
+          <ColorField id="dark-secondary-color" name="darkSecondaryColor" label="Дополнительный цвет" value={darkColors.secondary} onChange={(value) => setDarkColors((current) => ({ ...current, secondary: value }))} />
+          <ColorField id="dark-accent-color" name="darkAccentColor" label="Акцентный цвет" value={darkColors.accent} onChange={(value) => setDarkColors((current) => ({ ...current, accent: value }))} />
+        </div>
+      </fieldset>
+
+      {/* Задний фон */}
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 lg:grid-cols-2">
+        <legend className="px-1 text-xs font-semibold">Задний фон сайта</legend>
+        <BackgroundFields prefix="light" title="Светлая тема" initial={{ mode: values.lightBackgroundMode, color: values.lightBackgroundColor, color2: values.lightBackgroundColor2, angle: values.lightBackgroundAngle }} />
+        <BackgroundFields prefix="dark" title="Тёмная тема" initial={{ mode: values.darkBackgroundMode, color: values.darkBackgroundColor, color2: values.darkBackgroundColor2, angle: values.darkBackgroundAngle }} />
+      </fieldset>
+
+      {/* Футер */}
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-2">
+        <legend className="px-1 text-xs font-semibold">Цвет футера</legend>
+        <FooterColorField id="footer-color-light" name="footerColorLight" label="Свой цвет для светлой темы" initial={values.footerColorLight} />
+        <FooterColorField id="footer-color-dark" name="footerColorDark" label="Свой цвет для тёмной темы" initial={values.footerColorDark} />
+      </fieldset>
+    </div>
+  )
+}
