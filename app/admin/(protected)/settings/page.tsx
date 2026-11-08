@@ -1,17 +1,14 @@
 // Сообщения об успехе и ошибках
+import Link from "next/link"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { BrandPaletteControls } from "@/components/admin/brand-palette-controls"
 import { ThemeAppearanceControls } from "@/components/admin/theme-appearance-controls"
 // Поле загрузки изображения по ссылке или файлом
 import { ImageUrlField } from "@/components/admin/image-fields"
-// Карта с редактируемой зоной доставки
-import { DeliveryZoneMap } from "@/components/admin/delivery-zone-map"
 // Кнопка проверки Telegram
 import { TelegramTestButton } from "@/components/admin/telegram-test-button"
 // Редактор шаблона сообщения о заказе
 import { TelegramTemplateEditor } from "@/components/admin/telegram-template-editor"
-// Кнопка проверки Яндекс Карт
-import { YandexTestButton } from "@/components/admin/yandex-test-button"
 // Кнопка
 import { Button } from "@/components/ui/button"
 // Доступное поле формы и его подпись
@@ -32,14 +29,13 @@ import { getAdminPath } from "@/lib/admin-path"
 import { getIntegrationConfig } from "@/lib/integrations"
 // Список часовых поясов для выпадающего списка
 import { getTimeZoneOptions } from "@/lib/time-zones"
-import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 // Допустимые варианты иконки кнопки внешнего чата
 import { CONTACT_WIDGET_ICON_OPTIONS, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
 import { ContactWidgetSvgControls } from "@/components/admin/contact-widget-svg-controls"
 // Страницы, на которых можно скрыть футер, и разбор настройки
 import { parseStoreFooterVisibility, STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 // Серверные действия: сохранение каждого раздела настроек
-import { updateAdminPathAction, updateDeliverySettingsAction, updateFooterVisibilityAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
+import { updateAdminPathAction, updateFooterVisibilityAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -75,12 +71,10 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   ])
   // Часы работы по номеру дня недели для быстрого доступа
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
-  // Подключены ли геокодер Яндекса и Telegram
-  const geocoderConfigured = Boolean(integrations.yandexGeocoderApiKey)
-  const yandexGoConfigured = Boolean(integrations.yandexGoOAuthToken)
+  // Подключён ли Telegram
   const telegramConfigured = Boolean(integrations.telegramBotToken && integrations.telegramChatId)
   // Основные настройки
-  const { settings, delivery, payment } = context
+  const { settings, payment } = context
   // Варианты часовых поясов; если сохранённого нет в списке — берём Москву
   const timeZoneOptions = getTimeZoneOptions(settings.timeZone)
   const selectedTimeZone = timeZoneOptions.some((option) => option.value === settings.timeZone) ? settings.timeZone : "Europe/Moscow"
@@ -91,7 +85,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   return (
     <div>
       {/* Заголовок страницы */}
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, доставка, график и оплата.</p></header>
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, расписание и оплата. Доставка, самовывоз и предзаказы настраиваются в разделе «Плагины».</p></header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
 
@@ -119,9 +113,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <div><Label htmlFor="store-phone">Телефон</Label><Input id="store-phone" name="phone" type="tel" maxLength={32} defaultValue={settings.phone} className="mt-2" placeholder="+7 900 000-00-00" /></div>
             {/* Подпись под названием */}
             <div className="md:col-span-2"><Label htmlFor="store-brand-subtitle">Подпись под названием</Label><Input id="store-brand-subtitle" name="brandSubtitle" maxLength={80} defaultValue={settings.brandSubtitle} className="mt-2" placeholder="SUSHI ATELIER" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Показывается под названием в шапке и футере; на обложке баннера не отображается.</p></div>
-            {/* Слоган и адрес */}
+            {/* Слоган */}
             <div className="md:col-span-2"><Label htmlFor="store-tagline">Короткий слоган</Label><Input id="store-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} className="mt-2" /></div>
-            <div className="md:col-span-2"><Label htmlFor="store-address">Адрес для витрины</Label><Input id="store-address" name="address" maxLength={240} defaultValue={settings.address} className="mt-2" /></div>
             {/* Ссылки на соцсети */}
             <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
             <div><Label htmlFor="store-vk">VK URL</Label><Input id="store-vk" name="vkUrl" type="url" defaultValue={settings.vkUrl ?? ""} className="mt-2" placeholder="https://vk.com/…" /></div>
@@ -164,16 +157,10 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           <BrandPaletteControls initialColors={{ primaryColor: settings.primaryColor, secondaryColor: settings.secondaryColor, accentColor: settings.accentColor }} palettes={palettes} />
           {/* Тёмная тема, фон, футер и переключатель тем */}
           <ThemeAppearanceControls values={{ darkPrimaryColor: settings.darkPrimaryColor, darkSecondaryColor: settings.darkSecondaryColor, darkAccentColor: settings.darkAccentColor, lightBackgroundMode: settings.lightBackgroundMode, lightBackgroundColor: settings.lightBackgroundColor, lightBackgroundColor2: settings.lightBackgroundColor2, lightBackgroundAngle: settings.lightBackgroundAngle, darkBackgroundMode: settings.darkBackgroundMode, darkBackgroundColor: settings.darkBackgroundColor, darkBackgroundColor2: settings.darkBackgroundColor2, darkBackgroundAngle: settings.darkBackgroundAngle, footerColorLight: settings.footerColorLight, footerColorDark: settings.footerColorDark, defaultTheme: settings.defaultTheme, themeToggleEnabled: settings.themeToggleEnabled }} />
-          {/* Раздельное управление обычными заказами и предзаказами */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время.</span></span></label>
-            <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm"><input type="checkbox" name="preordersEnabled" defaultChecked={settings.preordersEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Разрешить предзаказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Клиенты смогут выбрать свободное время в графике — в том числе когда ресторан закрыт.</span></span></label>
-          </div>
-          <div className="max-w-sm"><Label htmlFor="preorder-interval-minutes">Шаг времени предзаказа</Label><select id="preorder-interval-minutes" name="preorderIntervalMinutes" defaultValue={settings.preorderIntervalMinutes} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value={10}>Каждые 10 минут</option><option value={15}>Каждые 15 минут</option><option value={30}>Каждые 30 минут</option></select><p className="mt-2 text-xs leading-relaxed text-muted-foreground">С этим шагом покупатель сможет выбрать время в прокручиваемом колесе.</p></div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div><Label htmlFor="delivery-preorder-lead">Минимум до доставки</Label><select id="delivery-preorder-lead" name="deliveryPreorderLeadMinutes" required defaultValue={settings.deliveryPreorderLeadMinutes} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{PREORDER_LEAD_TIME_OPTIONS.map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Без дополнительного ожидания" : `${minutes} минут`}</option>)}</select><p className="mt-2 text-xs leading-5 text-muted-foreground">Ближайший слот будет с учётом приготовления и доставки.</p></div>
-            <div><Label htmlFor="pickup-preorder-lead">Минимум до самовывоза</Label><select id="pickup-preorder-lead" name="pickupPreorderLeadMinutes" required defaultValue={settings.pickupPreorderLeadMinutes} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{PREORDER_LEAD_TIME_OPTIONS.map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? "Без дополнительного ожидания" : `${minutes} минут`}</option>)}</select><p className="mt-2 text-xs leading-5 text-muted-foreground">Для самовывоза можно задать отдельный минимальный срок.</p></div>
-          </div>
+          <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm">
+            <input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" />
+            <span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время. Предзаказы настраиваются отдельно в разделе «Плагины».</span></span>
+          </label>
           {/* Настройка верхней плашки со статусом */}
           <fieldset className="grid gap-4 rounded-2xl border border-border/70 p-4 md:grid-cols-2"><legend className="px-1 text-xs font-semibold">Плашка режима работы</legend>
             <div><Label htmlFor="status-banner-mode">Когда показывать</Label><select id="status-banner-mode" name="statusBannerMode" required defaultValue={settings.statusBannerMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="ALWAYS">Показывать всегда</option><option value="OPEN">Только во время работы</option><option value="CLOSED">Только в нерабочее время</option><option value="HIDDEN">Не показывать</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">Режим учитывает расписание и состояние приёма заказов.</p></div>
@@ -205,64 +192,14 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         </form>
       </section>
 
-      {/* Раздел 3: доставка, зона и самовывоз */}
+      {/* Логистика и способы получения вынесены в отдельные плагины */}
       <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЛОГИСТИКА</p><h2 className="font-display mt-2 text-2xl">Доставка и самовывоз</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Все способы получения, зона, правила расчёта и параметры Yandex Go управляются здесь. Отключите доставку, чтобы оставить для клиентов только самовывоз.</p></div>
-        <form action={updateDeliverySettingsAction} className="flex flex-col gap-5">
-          <fieldset className="grid gap-3 rounded-2xl border border-border/70 p-4 sm:grid-cols-2">
-            <legend className="px-1 text-xs font-semibold">Способы получения</legend>
-            <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="deliveryEnabled" defaultChecked={delivery.deliveryEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Включить доставку</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Показывать доставку при оформлении заказа.</span></span></label>
-            <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="pickupEnabled" defaultChecked={delivery.pickupEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Включить самовывоз</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Оставить получение заказа в ресторане.</span></span></label>
-          </fieldset>
-
-          <fieldset className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
-            <legend className="px-1 text-xs font-semibold">Адрес ресторана и зона доставки</legend>
-            <div><Label htmlFor="restaurant-address">Адрес ресторана</Label><Input id="restaurant-address" name="restaurantAddress" defaultValue={delivery.restaurantAddress} className="mt-2" placeholder="Город, улица, дом" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Нужен для маршрута Яндекс Go. Укажите город, улицу и дом; квартиру добавлять не нужно.</p></div>
-            <DeliveryZoneMap initialLatitude={delivery.latitude} initialLongitude={delivery.longitude} initialRadiusKm={Number(delivery.radiusKm)} />
-          </fieldset>
-
-          <fieldset className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
-            <legend className="px-1 text-xs font-semibold">Способ расчёта стоимости</legend>
-            <div><Label htmlFor="delivery-calculation-mode">Тариф доставки</Label><select id="delivery-calculation-mode" name="calculationMode" required defaultValue={delivery.calculationMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm sm:max-w-xl"><option value="DISTANCE">Ручной тариф по километражу</option><option value="YANDEX_GO">Яндекс Go — цена через API</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">В режиме Яндекс Go доставка внутри указанного радиуса бесплатная. За его пределами стоимость рассчитывается сервисом Яндекс Доставки.</p></div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div><Label htmlFor="extra-km-fee">Цена за километр, ₽</Label><Input id="extra-km-fee" name="extraKmFee" type="number" min={0} step="0.01" required defaultValue={delivery.extraKmFee} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Используется только при ручном расчёте.</p></div>
-              <div><Label htmlFor="minimum-order">Порог бесплатной доставки вручную, ₽</Label><Input id="minimum-order" name="minimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.minimumOrder} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Для ручного тарифа доставка станет бесплатной от этой суммы.</p></div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="deliveryPerKmEnabled" defaultChecked={delivery.deliveryPerKmEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Включить ручной тариф</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Выключенный ручной тариф делает доставку бесплатной при любом расстоянии.</span></span></label>
-              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="freeDeliveryThresholdEnabled" defaultChecked={delivery.freeDeliveryThresholdEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Применять ручной порог бесплатной доставки</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Используется только при ручном тарифе.</span></span></label>
-            </div>
-          </fieldset>
-
-          <fieldset className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
-            <legend className="px-1 text-xs font-semibold">Плагин Яндекс Go</legend>
-            <div className="flex flex-col gap-2"><Label htmlFor="yandex-go-token">OAuth-токен Яндекс Доставки</Label><Input id="yandex-go-token" name="yandexGoOAuthToken" type="password" autoComplete="new-password" maxLength={2048} placeholder={yandexGoConfigured ? "Токен сохранён — оставьте пустым, чтобы не менять" : "Вставьте OAuth-токен из кабинета Яндекс Доставки"} /><p className="text-xs leading-5 text-muted-foreground">Токен шифруется и остаётся на сервере. Получите его в кабинете Яндекс Доставки в разделе интеграций; после сохранения значение не показывается.</p><label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearYandexGoOAuthToken" className="size-4" />Удалить сохранённый токен</label><p className={`text-xs ${yandexGoConfigured ? "text-foreground" : "text-muted-foreground"}`}>{yandexGoConfigured ? "Токен Яндекс Go подключён." : "Токен пока не задан; за пределами зоны API-расчёт недоступен."}</p></div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div><Label htmlFor="yandex-go-pricing-mode">Кто оплачивает тариф за пределами зоны</Label><select id="yandex-go-pricing-mode" name="yandexGoPricingMode" required defaultValue={delivery.yandexGoPricingMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="PASS_THROUGH">Покупатель оплачивает всю цену Яндекс Go</option><option value="PERCENT_SUBSIDY">Магазин покрывает процент от суммы заказа</option></select></div>
-              <div><Label htmlFor="yandex-go-subsidy-percent">Доля магазина, %</Label><Input id="yandex-go-subsidy-percent" name="yandexGoSubsidyPercent" type="number" min={0} max={100} step={1} required defaultValue={delivery.yandexGoSubsidyPercent} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Например, 5% от заказа 10&nbsp;000 ₽ — 500 ₽ покрывает магазин; остаток оплачивает покупатель. Компенсация не может превышать цену доставки.</p></div>
-              <div><Label htmlFor="yandex-go-subsidy-minimum">Минимальная сумма заказа для компенсации, ₽</Label><Input id="yandex-go-subsidy-minimum" name="yandexGoSubsidyMinimumOrder" type="number" min={0} step="0.01" required defaultValue={delivery.yandexGoSubsidyMinimumOrder} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">0 ₽ — применять компенсацию при любой сумме. Ниже порога покупатель оплачивает полную цену Яндекс Go.</p></div>
-              <div><Label htmlFor="yandex-go-taxi-class">Класс доставки</Label><select id="yandex-go-taxi-class" name="yandexGoTaxiClass" required defaultValue={delivery.yandexGoTaxiClass} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="courier">Курьер</option><option value="express">Экспресс</option><option value="cargo">Грузовой тариф</option></select></div>
-              <div><Label htmlFor="yandex-go-cargo-type">Тип кузова для грузового тарифа</Label><select id="yandex-go-cargo-type" name="yandexGoCargoType" required defaultValue={delivery.yandexGoCargoType} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="van">Малый (van)</option><option value="lcv_m">Средний (lcv_m)</option><option value="lcv_l">Большой (lcv_l)</option><option value="lcv_xl">XL (lcv_xl)</option></select></div>
-              <div><Label htmlFor="yandex-go-cargo-loaders">Грузчики</Label><select id="yandex-go-cargo-loaders" name="yandexGoCargoLoaders" required defaultValue={delivery.yandexGoCargoLoaders} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value={0}>Без грузчиков</option><option value={1}>1 грузчик</option><option value={2}>2 грузчика</option></select></div>
-            </div>
-            <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Дополнительные требования Яндекс Go</legend>
-              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoProCourier" defaultChecked={delivery.yandexGoProCourier} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Опытный курьер</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Параметр для тарифов «Курьер» и «Экспресс».</span></span></label>
-              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoThermobag" defaultChecked={delivery.yandexGoThermobag} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Термосумка</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Передать опцию термосумки в API.</span></span></label>
-              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoAutoCourier" defaultChecked={delivery.yandexGoAutoCourier} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Курьер на автомобиле</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Передать опцию auto_courier в API.</span></span></label>
-              <label className="flex items-start gap-3 rounded-xl bg-secondary/35 p-4 text-sm"><input type="checkbox" name="yandexGoSkipDoorToDoor" defaultChecked={delivery.yandexGoSkipDoorToDoor} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong>Доставка только до подъезда</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Отключить опцию «до двери» в запросе тарифа.</span></span></label>
-            </fieldset>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div><Label htmlFor="yandex-go-length">Упаковка: длина, м</Label><Input id="yandex-go-length" name="yandexGoPackageLength" type="number" min={0.01} max={5} step="0.01" required defaultValue={delivery.yandexGoPackageLength} className="mt-2" /></div>
-              <div><Label htmlFor="yandex-go-width">Ширина, м</Label><Input id="yandex-go-width" name="yandexGoPackageWidth" type="number" min={0.01} max={5} step="0.01" required defaultValue={delivery.yandexGoPackageWidth} className="mt-2" /></div>
-              <div><Label htmlFor="yandex-go-height">Высота, м</Label><Input id="yandex-go-height" name="yandexGoPackageHeight" type="number" min={0.01} max={5} step="0.01" required defaultValue={delivery.yandexGoPackageHeight} className="mt-2" /></div>
-              <div><Label htmlFor="yandex-go-weight">Вес упаковки, кг</Label><Input id="yandex-go-weight" name="yandexGoPackageWeight" type="number" min={0.01} max={200} step="0.01" required defaultValue={delivery.yandexGoPackageWeight} className="mt-2" /></div>
-            </div>
-            <p className="text-xs leading-5 text-muted-foreground">Параметры груза передаются в API как одна упаковка. Убедитесь, что указанные габариты соответствуют выбранному тарифу.</p>
-          </fieldset>
-
-          <p className={`rounded-xl px-4 py-3 text-xs leading-5 ${geocoderConfigured ? "bg-primary/5 text-foreground" : "bg-accent/10 text-foreground"}`}>{geocoderConfigured ? `Геокодер Яндекса подключён. Для определения зоны нужны адрес ресторана и координаты центра.${delivery.latitude === null || delivery.longitude === null ? " Центр зоны ещё не задан." : ""}` : "Для проверки зоны нужен отдельный API-ключ Яндекс Геокодера в разделе интеграций. Если он не настроен, адреса нельзя автоматически проверять по радиусу."}</p>
-          <Button type="submit" className="w-fit rounded-full">Сохранить настройки доставки</Button>
-        </form>
+        <div className="mb-5"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЛОГИСТИКА</p><h2 className="font-display mt-2 text-2xl">Получение заказов</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Зона и тариф доставки, адрес самовывоза и предзаказы настраиваются независимо в разделе «Плагины».</p></div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${adminPath}/plugins/delivery`} className="rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-secondary">Плагин «Доставка»</Link>
+          <Link href={`${adminPath}/plugins/pickup`} className="rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-secondary">Плагин «Самовывоз»</Link>
+          <Link href={`${adminPath}/plugins/preorders`} className="rounded-full border border-border px-4 py-2 text-sm transition-colors hover:bg-secondary">Плагин «Предзаказ»</Link>
+        </div>
       </section>
 
       {/* Раздел 4: часы работы по дням недели */}
@@ -289,9 +226,9 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
 
       {/* Раздел 6: интеграции (Telegram и Яндекс Карты) */}
       <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПОДКЛЮЧЕНИЯ</p><h2 className="font-display mt-2 text-2xl">Интеграции</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Ключи шифруются перед сохранением в SQLite и не показываются после сохранения. Для Telegram укажите токен бота и chat ID; ключ Яндекса используется для подсказок и расчёта расстояния.</p></div>
+        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПОДКЛЮЧЕНИЯ</p><h2 className="font-display mt-2 text-2xl">Telegram</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Токен шифруется перед сохранением в SQLite и не показывается после сохранения. Геокодер адресов настраивается в плагине «Доставка».</p></div>
         <form action={updateIntegrationSettingsAction} className="flex flex-col gap-6">
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5">
             {/* Карточка Telegram */}
             <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
               <div><h3 className="font-semibold">Telegram Bot API</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Тестовое сообщение отправится в указанный чат.</p></div>
@@ -304,15 +241,6 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <label className="flex items-start gap-3 rounded-xl bg-secondary/40 p-4"><input type="checkbox" name="telegramOrderNotificationsEnabled" defaultChecked={integrations.telegramOrderNotificationsEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong className="text-sm">Отправлять уведомления о новых заказах</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Владелец получит подробное сообщение по сохранённому шаблону. Тестовое сообщение можно отправить отдельно.</span></span></label>
               {/* Статус подключения и кнопка тестового сообщения */}
               <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${telegramConfigured ? "text-foreground" : "text-muted-foreground"}`}>{telegramConfigured ? "Бот настроен." : "Бот пока не подключён."}</p><TelegramTestButton configured={telegramConfigured} /></div>
-            </section>
-            {/* Карточка Яндекс Карт */}
-            <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
-              <div><h3 className="font-semibold">Яндекс Карты</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Доступ Geosuggest и Geocoder проверяется отдельно: ключ может разрешать подсказки, но отклонять геокодирование. Заказы при сбое не блокируются и отмечаются для ручной проверки.</p></div>
-              {/* API-ключ: сохранённое значение не показывается */}
-              <div className="flex flex-col gap-2"><Label htmlFor="yandex-geocoder-api-key">API-ключ Яндекса</Label><Input id="yandex-geocoder-api-key" name="yandexGeocoderApiKey" type="password" autoComplete="new-password" maxLength={256} placeholder={geocoderConfigured ? "Ключ сохранён — оставьте пустым, чтобы не менять" : "Вставьте API-ключ"} /><p className="text-[11px] text-muted-foreground">{geocoderConfigured ? "Ключ сохранён и скрыт." : "Ключ используется только на сервере."}</p></div>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearYandexGeocoderApiKey" className="size-4" />Удалить сохранённый ключ</label>
-              {/* Статус подключения и кнопка проверки */}
-              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${geocoderConfigured ? "text-foreground" : "text-muted-foreground"}`}>{geocoderConfigured ? "Подсказки адреса настроены." : "Ключ Яндекса не задан."}</p><YandexTestButton configured={geocoderConfigured} /></div>
             </section>
           </div>
           {/* Редактор шаблона сообщения о новом заказе */}

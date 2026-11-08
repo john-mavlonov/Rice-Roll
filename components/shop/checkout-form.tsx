@@ -35,13 +35,14 @@ import { PreorderWheelPicker } from "@/components/shop/preorder-wheel-picker"
 import type { RestaurantStatus } from "@/lib/schedule"
 // Тип настроек доставки
 import type { PublicDeliverySettings, PublicWorkingHours } from "@/lib/storefront"
+import { getTwoGisSearchUrl } from "@/lib/map-links"
 
 // Ответ сервера с расчётом доставки
- type DeliveryEstimate = { databaseReady: boolean; configured: boolean; calculationMode?: string; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; extraKm?: number; chargedKm?: number; freeDeliveryByThreshold?: boolean; freeDeliveryByZone?: boolean; remainingToFree?: string; providerFee?: string; storeSubsidy?: string; subsidyPercent?: number; deliveryFee?: string; eta?: string | null; error?: string }
+ type DeliveryEstimate = { databaseReady: boolean; configured: boolean; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; freeDeliveryByThreshold?: boolean; remainingToFree?: string; deliveryFee?: string; error?: string }
 
 // Ответ сервера на создание заказа
 type OrderResult = { orderNumber?: string; total?: string; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
-type SavedCustomerProfile = { customerName?: string; phone?: string; address?: string; comment?: string }
+type SavedCustomerProfile = { customerName?: string; phone?: string; address?: string; comment?: string; fulfillment?: "DELIVERY" | "PICKUP" }
 // Загрузчик расчёта доставки для SWR
 const fetcher = async (url: string): Promise<DeliveryEstimate> => {
   const response = await fetch(url, { cache: "no-store" })
@@ -72,9 +73,10 @@ function findFirstPreorderSlot(
 }
 
 // Форма оформления заказа: способ получения, контакты, оплата и сводка
-export function CheckoutForm({ status, delivery, geocoderConfigured, customerDataCookieEnabled, customerProfile, preordersEnabled, preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes, timeZone, nowIso, workingHours, minPreorderDate, maxPreorderDate }: {
+export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConfigured, customerDataCookieEnabled, customerProfile, preordersEnabled, preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes, timeZone, nowIso, workingHours, minPreorderDate, maxPreorderDate }: {
   status: RestaurantStatus
   delivery: PublicDeliverySettings
+  restaurantAddress: string
   geocoderConfigured: boolean
   customerDataCookieEnabled: boolean
   customerProfile: SavedCustomerProfile | null
@@ -92,8 +94,11 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
   const { items, subtotalCents, clearCart, isHydrated } = useCart()
   // За основу берём время сервера, чтобы локальные слоты совпадали с проверкой заказа.
   const preorderNow = useMemo(() => new Date(nowIso), [nowIso])
-  // Способ получения: по умолчанию доставка, если доступны оба варианта; иначе тот, что включён.
-  const [fulfillment, setFulfillment] = useState<"DELIVERY" | "PICKUP">(delivery.deliveryEnabled && delivery.pickupEnabled ? "DELIVERY" : delivery.pickupEnabled ? "PICKUP" : "DELIVERY")
+  // Берём сохранённый способ, только если соответствующий плагин всё ещё включён.
+  const savedFulfillment = customerDataCookieEnabled ? customerProfile?.fulfillment : undefined
+  const savedMethodAvailable = savedFulfillment === "DELIVERY" ? delivery.deliveryEnabled : savedFulfillment === "PICKUP" ? delivery.pickupEnabled : false
+  const initialFulfillment = savedMethodAvailable ? savedFulfillment! : delivery.deliveryEnabled ? "DELIVERY" : "PICKUP"
+  const [fulfillment, setFulfillment] = useState<"DELIVERY" | "PICKUP">(initialFulfillment)
   const preorderLeadTimeMinutes = fulfillment === "DELIVERY" ? deliveryPreorderLeadMinutes : pickupPreorderLeadMinutes
   const initialPreorderSelection = useMemo(
     () => findFirstPreorderSlot(minPreorderDate, maxPreorderDate, workingHours, preorderIntervalMinutes, timeZone, preorderNow, preorderLeadTimeMinutes),
@@ -158,10 +163,9 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
   const subtotal = fromCents(subtotalCents)
   // Расчёт считается достоверным, только если сервер вернул расстояние
   const verifiedEstimate = estimate?.configured && typeof estimate.distanceKm === "number" ? estimate : null
-  const yandexGoDelivery = delivery.calculationMode === "YANDEX_GO"
   const minimumCents = Math.round(Number(delivery.minimumOrder) * 100)
-  const freeDeliveryThresholdMet = !yandexGoDelivery && delivery.freeDeliveryThresholdEnabled && subtotalCents >= minimumCents
-  const remainingToFreeCents = !yandexGoDelivery && delivery.freeDeliveryThresholdEnabled ? Math.max(0, minimumCents - subtotalCents) : 0
+  const freeDeliveryThresholdMet = Boolean(verifiedEstimate && !verifiedEstimate.outOfZone && delivery.freeDeliveryThresholdEnabled && subtotalCents >= minimumCents)
+  const remainingToFreeCents = verifiedEstimate && !verifiedEstimate.outOfZone && delivery.freeDeliveryThresholdEnabled ? Math.max(0, minimumCents - subtotalCents) : 0
   const estimatedDeliveryFee = Number(verifiedEstimate?.deliveryFee ?? "0")
   const deliveryFeeCents = fulfillment === "DELIVERY" && verifiedEstimate && Number.isFinite(estimatedDeliveryFee)
     ? Math.max(0, Math.round(estimatedDeliveryFee * 100))
@@ -191,12 +195,16 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
       setError("Выберите дату и время предзаказа")
       return
     }
-    if (fulfillment === "DELIVERY" && !canDeliver) {
-      setError("Доставка временно отключена. Выберите самовывоз или свяжитесь с магазином.")
+    if (!canDeliver && !canPickup) {
+      setError("Сейчас нет доступных способов получения заказа.")
       return
     }
-    if (fulfillment === "DELIVERY" && yandexGoDelivery && (!verifiedEstimate || estimateLoading)) {
-      setError("Сначала дождитесь расчёта цены Яндекс Go по адресу доставки.")
+    if (fulfillment === "DELIVERY" && !canDeliver) {
+      setError("Доставка отключена. Обновите страницу и выберите доступный способ получения.")
+      return
+    }
+    if (fulfillment === "PICKUP" && !canPickup) {
+      setError("Самовывоз отключён. Обновите страницу и выберите доступный способ получения.")
       return
     }
 
@@ -220,7 +228,7 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
           // Для самовывоза адрес не нужен
           address: fulfillment === "DELIVERY" ? address : "",
           comment,
-          customerProfile: customerDataCookieEnabled ? { customerName, phone, address, comment } : undefined,
+          customerProfile: customerDataCookieEnabled ? { customerName, phone, address, comment, fulfillment } : undefined,
           website,
           scheduledDate: preorderSelected ? scheduledDate : "",
           scheduledTime: preorderSelected ? scheduledTime : "",
@@ -278,46 +286,53 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
           <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">01</span><div><h2 className="font-display text-2xl">Как получить заказ</h2><p className="mt-1 text-xs text-muted-foreground">Выберите удобный вариант</p></div></div>
           <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ получения</legend>
-            {/* Вариант «Доставка» */}
-            <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "DELIVERY" ? "border-primary bg-primary/5" : "border-border"} ${!canDeliver ? "cursor-not-allowed opacity-55" : ""}`}>
-              {/* При выборе доставки оплата принудительно переводом */}
-              <input type="radio" name="fulfillment" value="DELIVERY" checked={fulfillment === "DELIVERY"} disabled={!canDeliver} onChange={() => { setFulfillment("DELIVERY"); setPaymentMethod("TRANSFER"); updatePreorderSelection("DELIVERY") }} className="mt-1 accent-[var(--store-primary)]" />
-              <span><span className="flex items-center gap-2 text-sm font-semibold"><MapPin aria-hidden="true" />Доставка</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{canDeliver ? yandexGoDelivery ? `Бесплатно в радиусе ${delivery.radiusKm} км · за пределами — по тарифу Яндекс Go` : delivery.deliveryPerKmEnabled ? `Тариф ${formatPrice(delivery.extraKmFee)} за км${delivery.freeDeliveryThresholdEnabled ? ` · бесплатно от ${formatPrice(delivery.minimumOrder)}` : ""}` : "Доставка бесплатная" : "Сервис доставки настраивается"}</span></span>
-            </label>
-            {/* Вариант «Самовывоз» */}
-            <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "PICKUP" ? "border-primary bg-primary/5" : "border-border"} ${!canPickup ? "cursor-not-allowed opacity-55" : ""}`}>
-              <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} disabled={!canPickup} onChange={() => { setFulfillment("PICKUP"); updatePreorderSelection("PICKUP") }} className="mt-1 accent-[var(--store-primary)]" />
-              <span><span className="flex items-center gap-2 text-sm font-semibold"><Store aria-hidden="true" />Самовывоз</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Без платы за доставку</span></span>
-            </label>
+            {canDeliver && (
+              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "DELIVERY" ? "border-primary bg-primary/5" : "border-border"}`}>
+                <input type="radio" name="fulfillment" value="DELIVERY" checked={fulfillment === "DELIVERY"} onChange={() => { setFulfillment("DELIVERY"); setPaymentMethod("TRANSFER"); updatePreorderSelection("DELIVERY"); saveCustomerProfileField({ fulfillment: "DELIVERY" }) }} className="mt-1 accent-[var(--store-primary)]" />
+                <span><span className="flex items-center gap-2 text-sm font-semibold"><MapPin aria-hidden="true" />Доставка</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">В пределах {delivery.radiusKm} км · {formatPrice(delivery.deliveryFee)}; вне зоны — курьер за ваш счёт</span></span>
+              </label>
+            )}
+            {canPickup && (
+              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "PICKUP" ? "border-primary bg-primary/5" : "border-border"}`}>
+                <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} onChange={() => { setFulfillment("PICKUP"); updatePreorderSelection("PICKUP"); saveCustomerProfileField({ fulfillment: "PICKUP" }) }} className="mt-1 accent-[var(--store-primary)]" />
+                <span><span className="flex items-center gap-2 text-sm font-semibold"><Store aria-hidden="true" />Самовывоз</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Получение в ресторане без платы за доставку</span></span>
+              </label>
+            )}
+            {!canDeliver && !canPickup && <Alert className="sm:col-span-2"><AlertCircle aria-hidden="true" /><AlertTitle>Способы получения временно недоступны</AlertTitle><AlertDescription>Владелец магазина ещё не включил доставку или самовывоз.</AlertDescription></Alert>}
           </fieldset>
+          {fulfillment === "PICKUP" && restaurantAddress && (
+            <p className="mt-5 text-sm leading-6 text-muted-foreground">Самовывоз: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">{restaurantAddress}</a></p>
+          )}
           {/* Блок адреса показываем только для доставки */}
           {fulfillment === "DELIVERY" && (
             <div className="mt-5">
               <Label htmlFor="address">Адрес доставки</Label>
               <div className="mt-2"><AddressAutocomplete id="address" value={address} onChange={setAddress} onBlur={(value) => saveCustomerProfileField({ address: value })} /></div>
-              <p className="mt-2 text-[11px] text-muted-foreground">Выберите вариант из подсказок — адрес проверится относительно зоны ресторана{yandexGoDelivery ? ", а вне зоны тариф рассчитает Яндекс Go." : "."}</p>
+              <p className="mt-2 text-[11px] text-muted-foreground">Адрес проверяется по радиусу доставки. Вне зоны вы сами заказываете курьера на адрес ресторана.</p>
               {estimateLoading && <p className="mt-2 text-xs text-muted-foreground">Проверяем расстояние…</p>}
-              {/* Результат расчёта: в зоне бесплатной доставки или за её пределами */}
               {estimate?.configured && typeof estimate.distanceKm === "number" && (
                 <Alert className={`mt-3 ${estimate.outOfZone ? "border-store-accent/50 bg-store-accent/10" : "border-primary/25 bg-secondary/40"}`}>
                   {estimate.outOfZone ? <AlertCircle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
-                  <AlertTitle>{yandexGoDelivery ? estimate.outOfZone ? Number(estimate.storeSubsidy ?? "0") > 0 ? "Яндекс Go с компенсацией магазина" : "Цена Яндекс Go" : "Бесплатная доставка в зоне" : deliveryFeeCents > 0 ? "Доставка рассчитана по расстоянию" : freeDeliveryThresholdMet ? "Бесплатно от суммы заказа" : !delivery.deliveryPerKmEnabled ? "Доставка бесплатная" : "Доставка без доплаты"}</AlertTitle>
-                  <AlertDescription>{yandexGoDelivery
-                    ? `${estimate.distanceKm.toFixed(1)} км от ресторана${estimate.outOfZone ? ` · за пределами радиуса ${estimate.radiusKm} км · тариф Яндекс Go ${formatPrice(estimate.providerFee ?? "0")}${Number(estimate.storeSubsidy ?? "0") > 0 ? ` · магазин покрывает ${formatPrice(estimate.storeSubsidy ?? "0")}` : ""} · доставка для вас ${formatPrice(estimate.deliveryFee ?? "0")}` : ` · внутри зоны ${estimate.radiusKm} км доставка бесплатная`}`
-                    : `${estimate.distanceKm.toFixed(1)} км от ресторана${estimate.outOfZone ? ` · за пределами базового радиуса ${estimate.radiusKm} км` : ` · в базовом радиусе ${estimate.radiusKm} км`}${deliveryFeeCents > 0 ? ` · ${estimate.chargedKm ?? Math.ceil(estimate.distanceKm)} км × ${formatPrice(delivery.extraKmFee)} = ${formatPrice(estimate.deliveryFee ?? "0")}.` : freeDeliveryThresholdMet ? " · порог бесплатной доставки достигнут, даже если адрес дальше радиуса." : delivery.deliveryPerKmEnabled ? " · выбранный тариф за километр равен 0 ₽." : " · расчёт по километражу отключён."}`}</AlertDescription>
+                  <AlertTitle>{estimate.outOfZone ? "Адрес вне зоны доставки" : freeDeliveryThresholdMet ? "Бесплатная доставка от суммы" : deliveryFeeCents > 0 ? "Фиксированная стоимость в зоне" : "Доставка в зоне бесплатная"}</AlertTitle>
+                  <AlertDescription>
+                    {estimate.outOfZone ? (
+                      <>Адрес находится в {estimate.distanceKm.toFixed(1)} км от ресторана, за пределами радиуса {estimate.radiusKm} км. Закажите курьера самостоятельно{restaurantAddress ? <> на адрес ресторана: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">{restaurantAddress}</a></> : "; адрес ресторана нужно уточнить у магазина"}. Стоимость курьера оплачивается отдельно.</>
+                    ) : (
+                      <>{estimate.distanceKm.toFixed(1)} км от ресторана · в радиусе {estimate.radiusKm} км{freeDeliveryThresholdMet ? " · бесплатная доставка по сумме заказа" : deliveryFeeCents > 0 ? ` · доставка ${formatPrice(estimate.deliveryFee ?? "0")}` : " · доставка бесплатная"}.</>
+                    )}
+                  </AlertDescription>
                 </Alert>
               )}
-              {/* Если автоматический расчёт недоступен — адрес проверит менеджер */}
               {(!geocoderConfigured || estimate?.configured === false) && (
                 <Alert className="mt-3 border-accent/40 bg-accent/10">
                   <AlertCircle aria-hidden="true" />
-                  <AlertTitle>{yandexGoDelivery ? "Не удалось рассчитать доставку" : "Адрес проверим вручную"}</AlertTitle>
-                  <AlertDescription>{estimate?.error ?? (yandexGoDelivery ? "Для тарифа Яндекс Go требуются ключ геокодера и токен доставки." : "Автоматическая проверка сейчас недоступна. Заказ можно оформить, менеджер уточнит доставку.")}</AlertDescription>
+                  <AlertTitle>Адрес проверим вручную</AlertTitle>
+                  <AlertDescription>{estimate?.error ?? "Автоматическая проверка зоны недоступна. Сотрудник уточнит адрес при подтверждении заказа."}</AlertDescription>
                 </Alert>
               )}
             </div>
           )}
-          {preordersEnabled && (
+          {preordersEnabled && (canDeliver || canPickup) && (
             <fieldset className="mt-5 rounded-2xl border border-border/70 p-4 sm:p-5">
               <legend className="px-1 text-sm font-semibold">Время получения заказа</legend>
               {preorderRequired ? (
@@ -389,19 +404,18 @@ export function CheckoutForm({ status, delivery, geocoderConfigured, customerDat
         {/* Блюда и доставка */}
         <div className="mt-5 space-y-3 border-t border-border/70 pt-4 text-sm">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">Блюда</span><span className="tabular-nums">{formatPrice(subtotal)}</span></div>
-          <div className="flex justify-between gap-3"><span className="text-muted-foreground">Доставка</span><span className="tabular-nums">{fulfillment === "PICKUP" || (!yandexGoDelivery && (!delivery.deliveryPerKmEnabled || freeDeliveryThresholdMet)) ? "Бесплатно" : verifiedEstimate ? (deliveryFeeCents === 0 ? "Бесплатно" : formatPrice(verifiedEstimate.deliveryFee ?? "0")) : estimate?.configured === false ? yandexGoDelivery ? "Тариф не получен" : "Уточним вручную" : "Рассчитаем по адресу"}</span></div>
-          {fulfillment === "DELIVERY" && <p className="text-[11px] leading-5 text-muted-foreground">{yandexGoDelivery ? `В радиусе ${delivery.radiusKm} км бесплатно; дальше — тариф Яндекс Go${delivery.yandexGoPricingMode === "PERCENT_SUBSIDY" ? `, магазин покрывает ${delivery.yandexGoSubsidyPercent}% от суммы заказа от ${formatPrice(delivery.yandexGoSubsidyMinimumOrder)}.` : "."}` : delivery.deliveryPerKmEnabled ? `Тариф ${formatPrice(delivery.extraKmFee)} за полный километр${delivery.freeDeliveryThresholdEnabled ? ` · от ${formatPrice(delivery.minimumOrder)} бесплатно даже за пределами радиуса` : ""}.` : "Расчёт платы за километраж отключён — доставка бесплатная."}</p>}
-          {fulfillment === "DELIVERY" && !yandexGoDelivery && delivery.freeDeliveryThresholdEnabled && remainingToFreeCents > 0 && (
+          <div className="flex justify-between gap-3"><span className="text-muted-foreground">Доставка</span><span className="text-right tabular-nums">{fulfillment === "PICKUP" ? "Самовывоз" : verifiedEstimate?.outOfZone ? "Курьер оплачивается отдельно" : verifiedEstimate ? (deliveryFeeCents === 0 ? "Бесплатно" : formatPrice(verifiedEstimate.deliveryFee ?? "0")) : estimate?.configured === false || !geocoderConfigured ? "Уточним вручную" : "Рассчитаем по адресу"}</span></div>
+          {fulfillment === "DELIVERY" && <p className="text-[11px] leading-5 text-muted-foreground">В пределах {delivery.radiusKm} км действует фиксированная стоимость {formatPrice(delivery.deliveryFee)}{delivery.freeDeliveryThresholdEnabled ? ` · бесплатно от ${formatPrice(delivery.minimumOrder)}` : ""}. Вне зоны курьера заказываете и оплачиваете самостоятельно; его цена не входит в этот заказ.</p>}
+          {fulfillment === "DELIVERY" && delivery.freeDeliveryThresholdEnabled && remainingToFreeCents > 0 && (
             <div className="rounded-xl border border-primary/15 bg-secondary/35 p-3 text-xs leading-relaxed">
-              <p className="font-semibold">До бесплатной доставки осталось {formatPrice(fromCents(remainingToFreeCents))}</p>
-              <p className="mt-1 text-muted-foreground">Добавьте блюда на эту сумму — доставка станет бесплатной даже за пределами базового радиуса.</p>
+              <p className="font-semibold">До бесплатной доставки в зоне осталось {formatPrice(fromCents(remainingToFreeCents))}</p>
+              <p className="mt-1 text-muted-foreground">Добавьте блюда на эту сумму — фиксированная доставка в радиусе станет бесплатной.</p>
             </div>
           )}
         </div>
         {/* Итоговая сумма */}
         <div className="mt-5 flex items-end justify-between border-t border-border/70 pt-4"><span className="text-sm font-medium">Итого</span><span className="font-display text-3xl font-semibold tabular-nums">{formatPrice(fromCents(totalCents))}</span></div>
-        {/* Маленький заказ не блокируется: сервер добавит стоимость доставки по километражу */}
-        <Button type="submit" disabled={pending || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "DELIVERY" && yandexGoDelivery && (!verifiedEstimate || estimateLoading))} className="mt-5 h-12 w-full rounded-full">
+        <Button type="submit" disabled={pending || (!canDeliver && !canPickup) || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "PICKUP" && !canPickup)} className="mt-5 h-12 w-full rounded-full">
           {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : null}{pending ? "Оформляем…" : "Подтвердить заказ"}
         </Button>
         <p className="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Нажимая кнопку, вы соглашаетесь на обработку данных для выполнения заказа.</p>

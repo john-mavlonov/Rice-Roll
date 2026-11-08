@@ -6,6 +6,7 @@ import Image from "next/image"
 import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react"
 // Тип настроек магазина
 import type { PublicStoreSettings } from "@/lib/storefront"
+import { getTwoGisSearchUrl } from "@/lib/map-links"
 
 // Страница, ссылку на которую показываем в подвале
 type FooterPage = { slug: string; title: string }
@@ -63,7 +64,7 @@ export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings;
               <p className="text-[10px] font-semibold tracking-[0.22em] text-primary-foreground/55">КОНТАКТЫ</p>
               {settings.phone && <a className={`${linkClass} inline-flex items-center gap-2`} href={`tel:${settings.phone}`}><Phone aria-hidden="true" />{settings.phone}</a>}
               {settings.email && <a className={`${linkClass} inline-flex items-center gap-2 break-all`} href={`mailto:${settings.email}`}><Mail aria-hidden="true" />{settings.email}</a>}
-              {settings.address && <p className="flex items-start gap-2 text-sm text-primary-foreground/80"><MapPin aria-hidden="true" className="mt-0.5 shrink-0" />{settings.address}</p>}
+              {settings.address && <a href={getTwoGisSearchUrl(settings.address)} target="_blank" rel="noopener noreferrer" aria-label={`Открыть адрес ресторана в 2ГИС: ${settings.address}`} className={`${linkClass} inline-flex items-start gap-2`}><MapPin aria-hidden="true" className="mt-0.5 shrink-0" />{settings.address}</a>}
             </div>
           )}
 

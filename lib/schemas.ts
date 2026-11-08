@@ -29,6 +29,7 @@ export const orderSchema = z.object({
     phone: z.string().trim().max(32).optional(),
     address: z.string().trim().max(400).optional(),
     comment: z.string().trim().max(600).optional(),
+    fulfillment: z.enum(["DELIVERY", "PICKUP"]).optional(),
   }).strict().optional(),
   // Скрытое поле-ловушка для ботов: у человека всегда пустое
   website: z.string().max(0).optional().default(""),

@@ -12,6 +12,7 @@ export const customerDataProfileSchema = z.object({
   phone: z.string().trim().max(32).optional(),
   address: z.string().trim().max(400).optional(),
   comment: z.string().trim().max(600).optional(),
+  fulfillment: z.enum(["DELIVERY", "PICKUP"]).optional(),
 }).strict()
 
 export type CustomerDataProfile = z.infer<typeof customerDataProfileSchema>
@@ -22,6 +23,7 @@ export type CustomerDataCookiePluginSettings = {
   savePhone: boolean
   saveAddress: boolean
   saveComment: boolean
+  saveFulfillment: boolean
   cookieMaxAgeDays: number | null
 }
 
@@ -31,6 +33,7 @@ export const DEFAULT_CUSTOMER_DATA_COOKIE_PLUGIN_SETTINGS: CustomerDataCookiePlu
   savePhone: true,
   saveAddress: true,
   saveComment: false,
+  saveFulfillment: true,
   cookieMaxAgeDays: 30,
 }
 
@@ -49,6 +52,7 @@ async function loadCustomerDataCookiePluginSettings() {
         savePhone: settings.savePhone,
         saveAddress: settings.saveAddress,
         saveComment: settings.saveComment,
+        saveFulfillment: settings.saveFulfillment,
         cookieMaxAgeDays: settings.cookieMaxAgeDays,
       },
     }
@@ -116,6 +120,7 @@ function fitProfileToCookie(profile: CustomerDataProfile): CustomerDataProfile {
   if (profile.phone) fitted.phone = truncateUtf8(profile.phone, cookieFieldByteLimits.phone)
   if (profile.address) fitted.address = truncateUtf8(profile.address, cookieFieldByteLimits.address)
   if (profile.comment) fitted.comment = truncateUtf8(profile.comment, cookieFieldByteLimits.comment)
+  if (profile.fulfillment) fitted.fulfillment = profile.fulfillment
   return fitted
 }
 
@@ -125,6 +130,7 @@ function selectedProfile(profile: CustomerDataProfile, settings: CustomerDataCoo
   if (settings.savePhone && profile.phone) selected.phone = profile.phone
   if (settings.saveAddress && profile.address) selected.address = profile.address
   if (settings.saveComment && profile.comment) selected.comment = profile.comment
+  if (settings.saveFulfillment && profile.fulfillment) selected.fulfillment = profile.fulfillment
   return fitProfileToCookie(selected)
 }
 
@@ -172,6 +178,13 @@ export async function persistCustomerDataProfile(input: unknown) {
         if (value) next[field] = value
         else delete next[field]
       }
+    }
+
+    if (!settings.saveFulfillment) {
+      delete next.fulfillment
+    } else if (Object.prototype.hasOwnProperty.call(parsed.data, "fulfillment")) {
+      if (parsed.data.fulfillment) next.fulfillment = parsed.data.fulfillment
+      else delete next.fulfillment
     }
 
     const fittedProfile = fitProfileToCookie(next)

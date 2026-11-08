@@ -78,7 +78,7 @@ export function DeliveryZoneMap({ initialLatitude, initialLongitude, initialRadi
           <DeliveryZoneMapCanvas center={center} position={position} radiusKm={radiusKm} onPick={selectPoint} />
         </div>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          В режиме Яндекс Go доставка внутри радиуса бесплатная, а за его пределами действует тариф API. В ручном режиме применяется настроенный тариф по километражу.
+          Внутри радиуса применяется фиксированная стоимость. Если адрес вне зоны, покупатель сам вызывает курьера на адрес ресторана; стоимость курьера в заказ не входит.
         </p>
       </div>
       <FieldGroup className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-4 sm:p-5">

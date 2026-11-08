@@ -16,6 +16,7 @@ import { prisma, isDatabaseConfigured } from "@/lib/db"
 import { formatDateTime, formatPrice } from "@/lib/format"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+import { getTwoGisSearchUrl } from "@/lib/map-links"
 
 // Заголовок вкладки браузера
 export const metadata: Metadata = { title: "Заказ оформлен" }
@@ -48,7 +49,8 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
   // Такого заказа нет — 404
   if (!order) notFound()
   // Настройки магазина (нужен часовой пояс)
-  const { settings } = await getStoreContext()
+  const { settings, delivery } = await getStoreContext()
+  const restaurantAddress = settings.address || delivery.restaurantAddress
 
   return (
     // Узкий контейнер по центру
@@ -66,8 +68,8 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
           {/* Способ получения и сумма к оплате */}
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/20 p-4"><div className="flex items-center gap-3">{order.fulfillment === "PICKUP" ? <Store aria-hidden="true" /> : <MapPin aria-hidden="true" />}<span className="text-sm font-medium">{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</span></div><div className="text-right"><p className="text-xs text-foreground">К оплате</p><p className="font-display text-2xl font-semibold tabular-nums">{formatPrice(order.total.toString())}</p></div></div>
           {order.scheduledFor && <p className="rounded-2xl border border-primary/20 bg-secondary/30 p-4 text-sm leading-6"><span className="font-semibold">Время получения: </span>{formatDateTime(order.scheduledFor, settings.timeZone)}</p>}
-          {/* Предупреждение: адрес вне зоны доставки */}
-          {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес оказался за пределами обычной зоны. Менеджер свяжется с вами и подтвердит возможность доставки.</div>}
+          {/* Вне зоны покупатель самостоятельно заказывает курьера к ресторану */}
+          {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес вне зоны доставки. Закажите курьера самостоятельно на адрес ресторана{restaurantAddress ? <>: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{restaurantAddress}</a></> : "; адрес нужно уточнить у ресторана"}. Стоимость курьера оплачивается отдельно и не входит в сумму заказа.</div>}
           {/* Предупреждение: адрес не удалось проверить автоматически */}
           {order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm leading-6">Не удалось проверить адрес автоматически. Заказ принят; менеджер уточнит детали доставки перед подтверждением.</div>}
           {/* Блок оплаты: перевод с реквизитами или наличные */}

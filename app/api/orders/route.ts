@@ -13,12 +13,11 @@ import { orderSchema } from "@/lib/schemas"
 // Расстояние, геокодирование и тип ошибки Яндекса
 import { distanceInKm, geocodeAddress, YandexApiError } from "@/lib/geo"
 // Ключи Яндекса
-import { getYandexGeocoderApiKey, getYandexGoOAuthToken } from "@/lib/integrations"
+import { getYandexGeocoderApiKey } from "@/lib/integrations"
 // Перевод между рублями и копейками
 import { fromCents, toCents } from "@/lib/format"
 // Расчёт стоимости доставки
-import { quoteDelivery, quoteYandexGoDelivery } from "@/lib/delivery"
-import { requestYandexGoPrice, YandexGoApiError } from "@/lib/yandex-go"
+import { quoteDelivery } from "@/lib/delivery"
 import { persistCustomerDataProfile } from "@/lib/customer-data-cookie"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
@@ -177,71 +176,31 @@ export async function POST(request: Request) {
       const apiKey = await getYandexGeocoderApiKey()
       const hasRestaurantCoordinates = delivery.latitude !== null && delivery.longitude !== null
 
-      if (delivery.calculationMode === "YANDEX_GO") {
-        if (!apiKey || !hasRestaurantCoordinates || !delivery.restaurantAddress.trim()) {
-          await logAppEvent({ level: "WARN", category: "orders", event: "order.yandex_go_unconfigured", message: "Yandex Go delivery cannot be priced because the geocoder, restaurant address, coordinates, or quote token is missing.", route: "/api/orders", statusCode: 503, metadata: { hasGeocoderKey: Boolean(apiKey), hasRestaurantCoordinates, hasRestaurantAddress: Boolean(delivery.restaurantAddress.trim()) } })
-          return errorResponse("Расчёт Яндекс Go пока не настроен. Проверьте адрес ресторана, центр зоны и ключи API.", 503)
-        }
-
-        try {
-          const destination = await geocodeAddress(input.address, apiKey)
-          if (!destination) return errorResponse("Не удалось определить адрес доставки. Проверьте город, улицу и номер дома.", 400)
-          distanceKm = distanceInKm({ latitude: delivery.latitude!, longitude: delivery.longitude! }, destination)
-          const quoteInput = {
-            distanceKm,
-            radiusKm: delivery.radiusKm.toString(),
-            subtotalCents,
-            pricingMode: delivery.yandexGoPricingMode as "PASS_THROUGH" | "PERCENT_SUBSIDY",
-            subsidyPercent: delivery.yandexGoSubsidyPercent,
-            subsidyMinimumOrder: delivery.yandexGoSubsidyMinimumOrder.toString(),
-          }
-
-          if (distanceKm <= Number(delivery.radiusKm)) {
-            const quote = quoteYandexGoDelivery({ ...quoteInput, providerFeeCents: 0 })
-            feeCents = quote.feeCents
-            outOfZone = false
-            addressVerificationStatus = "VERIFIED"
-            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Yandex Go delivery address is inside the free zone.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { provider: "yandex_go", outOfZone: false, deliveryFeeCents: feeCents } })
-          } else {
-            const yandexGoToken = await getYandexGoOAuthToken()
-            if (!yandexGoToken) throw new YandexGoApiError("missing_token")
-            const apiQuote = await requestYandexGoPrice({
-              token: yandexGoToken,
-              delivery,
-              origin: { latitude: delivery.latitude!, longitude: delivery.longitude! },
-              destination,
-              pickupAddress: delivery.restaurantAddress,
-              dropoffAddress: input.address,
-            })
-            const quote = quoteYandexGoDelivery({ ...quoteInput, providerFeeCents: apiQuote.priceCents })
-            feeCents = quote.feeCents
-            outOfZone = !quote.inZone
-            addressVerificationStatus = "VERIFIED"
-            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Yandex Go price was confirmed for the delivery address.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { provider: "yandex_go", outOfZone, providerFeeCents: quote.providerFeeCents, storeSubsidyCents: quote.storeSubsidyCents, deliveryFeeCents: quote.feeCents } })
-          }
-        } catch (error) {
-          const statusCode = error instanceof YandexGoApiError ? error.statusCode : error instanceof YandexApiError ? error.statusCode : 503
-          await logAppEvent({ level: "WARN", category: "orders", event: "order.yandex_go_quote_failed", message: "The order was not created because the delivery price could not be confirmed.", route: "/api/orders", statusCode, durationMs: Date.now() - startedAt, metadata: { provider: error instanceof YandexGoApiError ? "yandex_go" : "yandex_geocoder", errorType: error instanceof Error ? error.name : "UnknownError", errorCode: error instanceof YandexGoApiError ? error.code : error instanceof YandexApiError ? error.code : "unknown_error" } })
-          return errorResponse("Не удалось подтвердить стоимость доставки Яндекс Go. Попробуйте ещё раз позже.", 503)
-        }
-      } else if (!apiKey || !hasRestaurantCoordinates) {
+      if (!apiKey || !hasRestaurantCoordinates) {
         const reason = !apiKey ? "missing_api_key" : "restaurant_coordinates_missing"
-        await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Delivery order accepted without automatic address verification.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { reason, hasRestaurantCoordinates } })
+        await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Delivery order accepted without automatic zone verification.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { reason, hasRestaurantCoordinates } })
       } else {
         try {
           const destination = await geocodeAddress(input.address, apiKey)
           if (destination) {
             distanceKm = distanceInKm({ latitude: delivery.latitude!, longitude: delivery.longitude! }, destination)
-            const quote = quoteDelivery({ distanceKm, radiusKm: delivery.radiusKm.toString(), extraKmFee: delivery.extraKmFee.toString(), subtotalCents, minimumOrder: delivery.minimumOrder.toString(), deliveryPerKmEnabled: delivery.deliveryPerKmEnabled, freeDeliveryThresholdEnabled: delivery.freeDeliveryThresholdEnabled })
+            const quote = quoteDelivery({
+              distanceKm,
+              radiusKm: delivery.radiusKm.toString(),
+              deliveryFee: delivery.deliveryFee.toString(),
+              subtotalCents,
+              minimumOrder: delivery.minimumOrder.toString(),
+              freeDeliveryThresholdEnabled: delivery.freeDeliveryThresholdEnabled,
+            })
             outOfZone = !quote.inZone
             feeCents = quote.feeCents
             addressVerificationStatus = "VERIFIED"
-            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Delivery address was verified by the geocoder.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone, extraKm: quote.extraKm, chargedKm: quote.chargedKm, freeDeliveryByThreshold: quote.freeDeliveryByThreshold, deliveryFeeCents: quote.feeCents } })
+            await logAppEvent({ level: "INFO", category: "orders", event: "order.address_verified", message: "Delivery address was checked against the restaurant zone.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone, freeDeliveryByThreshold: quote.freeDeliveryByThreshold, deliveryFeeCents: quote.feeCents } })
           } else {
             await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder returned no coordinates; delivery order accepted for manual review.", route: "/api/orders", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { reason: "address_unresolved" } })
           }
         } catch (error) {
-          await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder was unavailable; delivery order accepted for manual review.", route: "/api/orders", statusCode: error instanceof YandexApiError ? error.statusCode : 503, durationMs: Date.now() - startedAt, metadata: { provider: "yandex", reason: error instanceof YandexApiError ? error.code : "unknown_error" } })
+          await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder was unavailable; delivery order accepted for manual review.", route: "/api/orders", statusCode: error instanceof YandexApiError ? error.statusCode : 503, durationMs: Date.now() - startedAt, metadata: { provider: "yandex_geocoder", reason: error instanceof YandexApiError ? error.code : "unknown_error" } })
         }
       }
     }

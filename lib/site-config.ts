@@ -112,29 +112,10 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   radiusKm: "5.00",
   // Базовая стоимость доставки
   deliveryFee: "250.00",
-  // Цена за каждый километр полного расстояния
-  extraKmFee: "50.00",
-  // Порог суммы для бесплатной доставки
+  // Порог суммы для бесплатной доставки в зоне
   minimumOrder: "1000.00",
-  // Включён ли тариф по километражу
-  deliveryPerKmEnabled: true,
-  // Включена ли бесплатная доставка от суммы
+  // Включена ли бесплатная доставка от суммы в зоне
   freeDeliveryThresholdEnabled: true,
-  calculationMode: "DISTANCE",
-  yandexGoPricingMode: "PASS_THROUGH",
-  yandexGoSubsidyPercent: 5,
-  yandexGoSubsidyMinimumOrder: "0.00",
-  yandexGoTaxiClass: "courier",
-  yandexGoCargoType: "van",
-  yandexGoCargoLoaders: 0,
-  yandexGoProCourier: false,
-  yandexGoThermobag: false,
-  yandexGoAutoCourier: false,
-  yandexGoSkipDoorToDoor: false,
-  yandexGoPackageLength: "0.30",
-  yandexGoPackageWidth: "0.20",
-  yandexGoPackageHeight: "0.10",
-  yandexGoPackageWeight: "1.00",
   // Включена ли доставка
   deliveryEnabled: true,
   // Включён ли самовывоз

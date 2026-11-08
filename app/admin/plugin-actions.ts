@@ -1,17 +1,26 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { getAdminPath } from "@/lib/admin-path"
 import { requireAdmin } from "@/lib/admin-auth"
 import { prisma } from "@/lib/db"
+import { encryptIntegrationSecret } from "@/lib/integrations"
+import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
+import { logAppEvent } from "@/lib/app-logger"
 
 const retentionOptions = [7, 30, 90, 365] as const
 
 async function refreshPluginPages(adminPath: string) {
+  updateTag("nami-storefront")
   revalidatePath(`${adminPath}/plugins`)
   revalidatePath(`${adminPath}/plugins/customer-data`)
+  revalidatePath(`${adminPath}/plugins/delivery`)
+  revalidatePath(`${adminPath}/plugins/pickup`)
+  revalidatePath(`${adminPath}/plugins/preorders`)
+  revalidatePath(`${adminPath}/settings`)
+  revalidatePath("/", "layout")
   revalidatePath("/checkout")
   revalidatePath("/history")
 }
@@ -44,12 +53,14 @@ export async function saveCustomerDataCookiePluginSettingsAction(formData: FormD
     savePhone: z.boolean(),
     saveAddress: z.boolean(),
     saveComment: z.boolean(),
+    saveFulfillment: z.boolean(),
     cookieMaxAgeDays: z.number().int().nullable(),
   }).safeParse({
     saveName: formData.get("saveName") === "on",
     savePhone: formData.get("savePhone") === "on",
     saveAddress: formData.get("saveAddress") === "on",
     saveComment: formData.get("saveComment") === "on",
+    saveFulfillment: formData.get("saveFulfillment") === "on",
     cookieMaxAgeDays,
   })
 
@@ -67,4 +78,206 @@ export async function saveCustomerDataCookiePluginSettingsAction(formData: FormD
   const adminPath = await getAdminPath()
   await refreshPluginPages(adminPath)
   redirect(`${adminPath}/plugins/customer-data?saved=1`)
+}
+
+function formField(formData: FormData, name: string) {
+  const value = formData.get(name)
+  return typeof value === "string" ? value.trim() : ""
+}
+
+function parsePluginEnabled(formData: FormData, adminPath: string, plugin: "delivery" | "pickup" | "preorders") {
+  const value = formData.get("enabled")
+  if (value !== "true" && value !== "false") redirect(`${adminPath}/plugins/${plugin}?error=plugin-settings`)
+  return value === "true"
+}
+
+export async function toggleDeliveryPluginAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const enabled = parsePluginEnabled(formData, adminPath, "delivery")
+
+  await prisma.deliverySettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", deliveryEnabled: enabled },
+    update: { deliveryEnabled: enabled },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function togglePickupPluginAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const enabled = parsePluginEnabled(formData, adminPath, "pickup")
+
+  if (enabled) {
+    const [settings, delivery] = await Promise.all([
+      prisma.storeSettings.findUnique({ where: { id: "default" }, select: { address: true } }),
+      prisma.deliverySettings.findUnique({ where: { id: "default" }, select: { restaurantAddress: true } }),
+    ])
+    const address = settings?.address.trim() || delivery?.restaurantAddress.trim() || ""
+    if (!address) redirect(`${adminPath}/plugins/pickup?error=restaurant-address`)
+    if (!settings?.address.trim()) {
+      await prisma.storeSettings.upsert({
+        where: { id: "default" },
+        create: { id: "default", address },
+        update: { address },
+      })
+    }
+  }
+
+  await prisma.deliverySettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", pickupEnabled: enabled },
+    update: { pickupEnabled: enabled },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function togglePreordersPluginAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const enabled = parsePluginEnabled(formData, adminPath, "preorders")
+
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", preordersEnabled: enabled },
+    update: { preordersEnabled: enabled },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function savePickupPluginSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const address = formField(formData, "address")
+  const currentDelivery = await prisma.deliverySettings.findUnique({ where: { id: "default" }, select: { pickupEnabled: true } })
+
+  if (address.length > 300 || (currentDelivery?.pickupEnabled && address.length < 6)) {
+    redirect(`${adminPath}/plugins/pickup?error=restaurant-address`)
+  }
+
+  await prisma.$transaction([
+    prisma.storeSettings.upsert({
+      where: { id: "default" },
+      create: { id: "default", address },
+      update: { address },
+    }),
+    prisma.deliverySettings.upsert({
+      where: { id: "default" },
+      create: { id: "default", restaurantAddress: address },
+      update: { restaurantAddress: address },
+    }),
+  ])
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins/pickup?saved=1`)
+}
+
+export async function savePreordersPluginSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const preorderIntervalMinutes = Number(formField(formData, "preorderIntervalMinutes"))
+  const deliveryPreorderLeadMinutes = Number(formField(formData, "deliveryPreorderLeadMinutes"))
+  const pickupPreorderLeadMinutes = Number(formField(formData, "pickupPreorderLeadMinutes"))
+  const validLeadTimes = [deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes].every((minutes) => PREORDER_LEAD_TIME_OPTIONS.some((option) => option === minutes))
+
+  if (![10, 15, 30].includes(preorderIntervalMinutes) || !validLeadTimes) {
+    redirect(`${adminPath}/plugins/preorders?error=plugin-settings`)
+  }
+
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes },
+    update: { preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins/preorders?saved=1`)
+}
+
+export async function saveDeliveryPluginSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const radiusKmRaw = formField(formData, "radiusKm")
+  const deliveryFeeRaw = formField(formData, "deliveryFee")
+  const minimumOrderRaw = formField(formData, "minimumOrder")
+  const latitudeRaw = formField(formData, "latitude")
+  const longitudeRaw = formField(formData, "longitude")
+  const geocoderApiKey = formField(formData, "yandexGeocoderApiKey")
+  const clearGeocoderApiKey = formData.get("clearYandexGeocoderApiKey") === "on"
+  const decimalPattern = /^\d{1,8}(?:[.,]\d{1,2})?$/
+  const latitude = latitudeRaw ? Number(latitudeRaw) : null
+  const longitude = longitudeRaw ? Number(longitudeRaw) : null
+  const radiusKm = Number(radiusKmRaw.replace(",", "."))
+  const deliveryFee = deliveryFeeRaw.replace(",", ".")
+  const minimumOrder = minimumOrderRaw.replace(",", ".")
+
+  if (
+    !decimalPattern.test(radiusKmRaw) || !Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 150
+    || !decimalPattern.test(deliveryFeeRaw) || !decimalPattern.test(minimumOrderRaw)
+    || Boolean(latitudeRaw) !== Boolean(longitudeRaw)
+    || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90))
+    || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
+    || (geocoderApiKey && !/^[A-Za-z0-9_-]{8,256}$/.test(geocoderApiKey))
+    || (geocoderApiKey && clearGeocoderApiKey)
+  ) redirect(`${adminPath}/plugins/delivery?error=plugin-settings`)
+
+  if ((geocoderApiKey || clearGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
+    redirect(`${adminPath}/plugins/delivery?error=auth-secret`)
+  }
+
+  const [currentStore, currentDelivery, currentIntegration] = await Promise.all([
+    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { address: true } }),
+    prisma.deliverySettings.findUnique({ where: { id: "default" }, select: { restaurantAddress: true } }),
+    prisma.integrationSettings.findUnique({ where: { id: "default" }, select: { yandexGeocoderKeyEncrypted: true } }),
+  ])
+  let yandexGeocoderKeyEncrypted = currentIntegration?.yandexGeocoderKeyEncrypted ?? null
+  try {
+    if (clearGeocoderApiKey) yandexGeocoderKeyEncrypted = null
+    else if (geocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(geocoderApiKey)
+  } catch {
+    redirect(`${adminPath}/plugins/delivery?error=auth-secret`)
+  }
+
+  const shouldSaveGeocoderKey = Boolean(geocoderApiKey || clearGeocoderApiKey)
+  await prisma.$transaction(async (tx) => {
+    await tx.deliverySettings.upsert({
+      where: { id: "default" },
+      create: {
+        id: "default",
+        restaurantAddress: currentStore?.address || currentDelivery?.restaurantAddress || "",
+        radiusKm,
+        latitude,
+        longitude,
+        deliveryFee,
+        minimumOrder,
+        freeDeliveryThresholdEnabled: formData.get("freeDeliveryThresholdEnabled") === "on",
+      },
+      update: {
+        radiusKm,
+        latitude,
+        longitude,
+        deliveryFee,
+        minimumOrder,
+        freeDeliveryThresholdEnabled: formData.get("freeDeliveryThresholdEnabled") === "on",
+      },
+    })
+    if (shouldSaveGeocoderKey) {
+      await tx.integrationSettings.upsert({
+        where: { id: "default" },
+        create: { id: "default", yandexGeocoderKeyEncrypted },
+        update: { yandexGeocoderKeyEncrypted },
+      })
+    }
+  })
+
+  await logAppEvent({ level: "INFO", category: "admin", event: "delivery.plugin_settings_updated", message: "Delivery plugin settings were updated without per-kilometer pricing.", route: "admin.plugins.delivery", metadata: { hasRestaurantCoordinates: latitude !== null && longitude !== null, geocoderKeyChanged: shouldSaveGeocoderKey } })
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins/delivery?saved=1`)
 }

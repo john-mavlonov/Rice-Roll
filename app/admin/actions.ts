@@ -39,7 +39,6 @@ import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 import { replaceBrandName } from "@/lib/brand"
 // Разрешённые иконки плавающей кнопки
 import { CONTACT_WIDGET_SVG_MAX_BYTES, isContactWidgetIcon, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
-import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 
 // Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
 function redirect(destination: string): never {
@@ -438,7 +437,6 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const aboutTitle = field(formData, "aboutTitle")
   const aboutText = field(formData, "aboutText")
   const phone = field(formData, "phone")
-  const address = field(formData, "address")
   const instagramUrl = field(formData, "instagramUrl")
   const vkUrl = field(formData, "vkUrl")
   const telegramUrl = field(formData, "telegramUrl")
@@ -479,14 +477,8 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const contactWidgetCustomSvgOffsetY = Number(field(formData, "contactWidgetCustomSvgOffsetY"))
   if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect("/admin/settings?error=contact-widget-svg")
   if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect("/admin/settings?error=contact-widget-svg")
-  const preordersEnabled = formData.get("preordersEnabled") === "on"
-  const preorderIntervalMinutes = Number(field(formData, "preorderIntervalMinutes"))
-  const deliveryPreorderLeadMinutes = Number(field(formData, "deliveryPreorderLeadMinutes"))
-  const pickupPreorderLeadMinutes = Number(field(formData, "pickupPreorderLeadMinutes"))
-  const validPreorderInterval = [10, 15, 30].includes(preorderIntervalMinutes)
-  const validPreorderLeadTimes = [deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes].every((minutes) => PREORDER_LEAD_TIME_OPTIONS.some((option) => option === minutes))
   // Проверка длины текстовых полей
-  const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32 && address.length <= 240
+  const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32
   // Ссылки на соцсети должны быть https или пустыми
   const validUrls = [instagramUrl, vkUrl, telegramUrl, whatsappUrl, youtubeUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
   // Проверка email и текста футера
@@ -511,7 +503,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   if (!validThemeColors || !validFooterColors || !validBackgrounds || !validDefaultTheme) redirect("/admin/settings?error=check-fields")
   if (!validContactWidgetSvgAppearance) redirect("/admin/settings?error=contact-widget-appearance")
   // Если хоть одна проверка не пройдена (включая цвета и логотип) — ошибка
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !validPreorderInterval || !validPreorderLeadTimes || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
 
   // Читаем прежнее название, чтобы синхронно заменить его в сохранённом контенте
   const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, contactWidgetCustomSvg: true } })
@@ -531,7 +523,6 @@ export async function updateStoreSettingsAction(formData: FormData) {
     aboutTitle: updateBrandCopy(aboutTitle),
     aboutText: updateBrandCopy(aboutText),
     phone,
-    address,
     instagramUrl: instagramUrl || null,
     vkUrl: vkUrl || null,
     telegramUrl: telegramUrl || null,
@@ -571,10 +562,6 @@ export async function updateStoreSettingsAction(formData: FormData) {
     contactWidgetCustomSvgOffsetX,
     contactWidgetCustomSvgOffsetY,
     contactWidgetLabel,
-    preordersEnabled,
-    preorderIntervalMinutes,
-    deliveryPreorderLeadMinutes,
-    pickupPreorderLeadMinutes,
   }
   // Сохраняем настройки и связанные тексты атомарно
   await prisma.$transaction(async (tx) => {
@@ -643,133 +630,6 @@ export async function updateFooterVisibilityAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем на страницу настроек
-  redirect("/admin/settings?saved=1")
-}
-
-// Настройки доставки и самовывоза
-export async function updateDeliverySettingsAction(formData: FormData) {
-  await requireAdmin()
-
-  const restaurantAddress = field(formData, "restaurantAddress")
-  const latitudeRaw = field(formData, "latitude")
-  const longitudeRaw = field(formData, "longitude")
-  const radiusRaw = field(formData, "radiusKm")
-  const extraKmFeeRaw = field(formData, "extraKmFee")
-  const minimumRaw = field(formData, "minimumOrder")
-  const calculationMode = field(formData, "calculationMode")
-  const yandexGoPricingMode = field(formData, "yandexGoPricingMode")
-  const yandexGoSubsidyPercentRaw = field(formData, "yandexGoSubsidyPercent")
-  const yandexGoSubsidyMinimumOrderRaw = field(formData, "yandexGoSubsidyMinimumOrder")
-  const yandexGoTaxiClass = field(formData, "yandexGoTaxiClass")
-  const yandexGoCargoType = field(formData, "yandexGoCargoType")
-  const yandexGoCargoLoadersRaw = field(formData, "yandexGoCargoLoaders")
-  const yandexGoPackageLengthRaw = field(formData, "yandexGoPackageLength")
-  const yandexGoPackageWidthRaw = field(formData, "yandexGoPackageWidth")
-  const yandexGoPackageHeightRaw = field(formData, "yandexGoPackageHeight")
-  const yandexGoPackageWeightRaw = field(formData, "yandexGoPackageWeight")
-  const yandexGoOAuthToken = field(formData, "yandexGoOAuthToken")
-  const clearYandexGoOAuthToken = formData.get("clearYandexGoOAuthToken") === "on"
-  const deliveryPerKmEnabled = formData.get("deliveryPerKmEnabled") === "on"
-  const freeDeliveryThresholdEnabled = formData.get("freeDeliveryThresholdEnabled") === "on"
-  const deliveryEnabled = formData.get("deliveryEnabled") === "on"
-  const pickupEnabled = formData.get("pickupEnabled") === "on"
-  const yandexGoSubsidyPercent = Number(yandexGoSubsidyPercentRaw)
-  const yandexGoCargoLoaders = Number(yandexGoCargoLoadersRaw)
-  const latitude = latitudeRaw ? Number(latitudeRaw) : null
-  const longitude = longitudeRaw ? Number(longitudeRaw) : null
-  const radius = Number(radiusRaw)
-  const packageDimensions = [yandexGoPackageLengthRaw, yandexGoPackageWidthRaw, yandexGoPackageHeightRaw].map(Number)
-  const packageWeight = Number(yandexGoPackageWeightRaw)
-  const decimalPattern = /^\d{1,8}(?:[.,]\d{1,2})?$/
-  const validCalculationMode = calculationMode === "DISTANCE" || calculationMode === "YANDEX_GO"
-  const validYandexGoPricingMode = yandexGoPricingMode === "PASS_THROUGH" || yandexGoPricingMode === "PERCENT_SUBSIDY"
-  const validTaxiClass = ["courier", "express", "cargo"].includes(yandexGoTaxiClass)
-  const validCargoType = ["van", "lcv_m", "lcv_l", "lcv_xl"].includes(yandexGoCargoType)
-  const validPackage = packageDimensions.every((value) => Number.isFinite(value) && value > 0 && value <= 5)
-    && Number.isFinite(packageWeight) && packageWeight > 0 && packageWeight <= 200
-  const validToken = !yandexGoOAuthToken || (yandexGoOAuthToken.length <= 2048 && !/\s/.test(yandexGoOAuthToken))
-
-  if (
-    restaurantAddress.length > 300
-    || Boolean(latitudeRaw) !== Boolean(longitudeRaw)
-    || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90))
-    || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
-    || !decimalPattern.test(radiusRaw) || radius <= 0 || radius > 150
-    || !decimalPattern.test(extraKmFeeRaw) || !decimalPattern.test(minimumRaw)
-    || !validCalculationMode || !validYandexGoPricingMode
-    || !decimalPattern.test(yandexGoSubsidyMinimumOrderRaw)
-    || !/^\d{1,3}$/.test(yandexGoSubsidyPercentRaw) || !Number.isInteger(yandexGoSubsidyPercent) || yandexGoSubsidyPercent < 0 || yandexGoSubsidyPercent > 100
-    || !validTaxiClass || !validCargoType
-    || !/^\d$/.test(yandexGoCargoLoadersRaw) || !Number.isInteger(yandexGoCargoLoaders) || yandexGoCargoLoaders < 0 || yandexGoCargoLoaders > 2
-    || ![yandexGoPackageLengthRaw, yandexGoPackageWidthRaw, yandexGoPackageHeightRaw, yandexGoPackageWeightRaw].every((value) => decimalPattern.test(value))
-    || !validPackage || !validToken
-    || (yandexGoOAuthToken && clearYandexGoOAuthToken)
-  ) redirect("/admin/settings?error=delivery")
-
-  if (yandexGoOAuthToken && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
-    redirect("/admin/settings?error=auth-secret")
-  }
-
-  const currentIntegration = await prisma.integrationSettings.findUnique({
-    where: { id: "default" },
-    select: { yandexGoOAuthTokenEncrypted: true },
-  })
-  let yandexGoOAuthTokenEncrypted = currentIntegration?.yandexGoOAuthTokenEncrypted ?? null
-  try {
-    if (clearYandexGoOAuthToken) yandexGoOAuthTokenEncrypted = null
-    else if (yandexGoOAuthToken) yandexGoOAuthTokenEncrypted = encryptIntegrationSecret(yandexGoOAuthToken)
-  } catch {
-    redirect("/admin/settings?error=auth-secret")
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.deliverySettings.upsert({
-      where: { id: "default" },
-      create: {
-        id: "default", restaurantAddress, latitude, longitude,
-        radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw),
-        deliveryPerKmEnabled, freeDeliveryThresholdEnabled, deliveryEnabled, pickupEnabled,
-        calculationMode, yandexGoPricingMode, yandexGoSubsidyPercent,
-        yandexGoSubsidyMinimumOrder: decimal(yandexGoSubsidyMinimumOrderRaw),
-        yandexGoTaxiClass, yandexGoCargoType, yandexGoCargoLoaders,
-        yandexGoProCourier: formData.get("yandexGoProCourier") === "on",
-        yandexGoThermobag: formData.get("yandexGoThermobag") === "on",
-        yandexGoAutoCourier: formData.get("yandexGoAutoCourier") === "on",
-        yandexGoSkipDoorToDoor: formData.get("yandexGoSkipDoorToDoor") === "on",
-        yandexGoPackageLength: decimal(yandexGoPackageLengthRaw),
-        yandexGoPackageWidth: decimal(yandexGoPackageWidthRaw),
-        yandexGoPackageHeight: decimal(yandexGoPackageHeightRaw),
-        yandexGoPackageWeight: decimal(yandexGoPackageWeightRaw),
-      },
-      update: {
-        restaurantAddress, latitude, longitude,
-        radiusKm: decimal(radiusRaw), extraKmFee: decimal(extraKmFeeRaw), minimumOrder: decimal(minimumRaw),
-        deliveryPerKmEnabled, freeDeliveryThresholdEnabled, deliveryEnabled, pickupEnabled,
-        calculationMode, yandexGoPricingMode, yandexGoSubsidyPercent,
-        yandexGoSubsidyMinimumOrder: decimal(yandexGoSubsidyMinimumOrderRaw),
-        yandexGoTaxiClass, yandexGoCargoType, yandexGoCargoLoaders,
-        yandexGoProCourier: formData.get("yandexGoProCourier") === "on",
-        yandexGoThermobag: formData.get("yandexGoThermobag") === "on",
-        yandexGoAutoCourier: formData.get("yandexGoAutoCourier") === "on",
-        yandexGoSkipDoorToDoor: formData.get("yandexGoSkipDoorToDoor") === "on",
-        yandexGoPackageLength: decimal(yandexGoPackageLengthRaw),
-        yandexGoPackageWidth: decimal(yandexGoPackageWidthRaw),
-        yandexGoPackageHeight: decimal(yandexGoPackageHeightRaw),
-        yandexGoPackageWeight: decimal(yandexGoPackageWeightRaw),
-      },
-    })
-
-    if (yandexGoOAuthToken || clearYandexGoOAuthToken) {
-      await tx.integrationSettings.upsert({
-        where: { id: "default" },
-        create: { id: "default", yandexGoOAuthTokenEncrypted },
-        update: { yandexGoOAuthTokenEncrypted },
-      })
-    }
-  })
-
-  await logAppEvent({ level: "INFO", category: "admin", event: "delivery.settings_updated", message: "Delivery and pickup settings were updated.", route: "admin.settings", metadata: { hasRestaurantCoordinates: latitude !== null && longitude !== null, deliveryEnabled, pickupEnabled, calculationMode, yandexGoPricingMode, yandexGoTokenChanged: Boolean(yandexGoOAuthToken || clearYandexGoOAuthToken) } })
-  refreshStorefront()
   redirect("/admin/settings?saved=1")
 }
 

@@ -586,6 +586,7 @@ model CustomerDataCookiePlugin {
   savePhone        Boolean  @default(true)
   saveAddress      Boolean  @default(true)
   saveComment      Boolean  @default(false)
+  saveFulfillment  Boolean  @default(true)
   cookieMaxAgeDays Int?     @default(30)
   updatedAt        DateTime @updatedAt
 }

@@ -16,6 +16,7 @@ const savedFields = [
   { name: "savePhone", id: "savePhone", title: "Телефон", description: "Подставлять номер для связи по заказу.", defaultKey: "savePhone" },
   { name: "saveAddress", id: "saveAddress", title: "Адрес", description: "Подставлять последний адрес доставки.", defaultKey: "saveAddress" },
   { name: "saveComment", id: "saveComment", title: "Комментарий", description: "Подставлять последний комментарий к заказу.", defaultKey: "saveComment" },
+  { name: "saveFulfillment", id: "saveFulfillment", title: "Способ получения", description: "Запоминать доставку или самовывоз и выбирать его при следующем заказе.", defaultKey: "saveFulfillment" },
 ] as const
 
 export default async function CustomerDataPluginSettingsPage({ searchParams }: { searchParams: SearchParams }) {
