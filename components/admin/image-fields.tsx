@@ -17,15 +17,76 @@ type ImageEntry = { url: string; alt: string }
 // Ответ сервера на загрузку: адрес файла или текст ошибки
 type UploadResult = { url?: string; error?: string }
 
+const MAX_SOURCE_FILE_BYTES = 8 * 1024 * 1024
+const MAX_UPLOAD_FILE_BYTES = 3_500_000
+const MAX_IMAGE_EDGE = 2200
+
+async function prepareUploadFile(file: File) {
+  if (file.size > MAX_SOURCE_FILE_BYTES) throw new Error("Исходное изображение не должно превышать 8 МБ.")
+
+  const objectUrl = URL.createObjectURL(file)
+  const image = new window.Image()
+
+  try {
+    image.src = objectUrl
+    try {
+      await image.decode()
+    } catch {
+      throw new Error("Не удалось открыть изображение. Выберите JPEG, PNG, WebP или AVIF.")
+    }
+
+    const width = image.naturalWidth
+    const height = image.naturalHeight
+    if (!width || !height) throw new Error("Не удалось прочитать изображение.")
+
+    const initialScale = Math.min(1, MAX_IMAGE_EDGE / width, MAX_IMAGE_EDGE / height)
+    if (file.size <= MAX_UPLOAD_FILE_BYTES && initialScale === 1) return file
+
+    const canvas = document.createElement("canvas")
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Не удалось подготовить изображение.")
+
+    let scale = initialScale
+    let quality = 0.84
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      canvas.width = Math.max(1, Math.round(width * scale))
+      canvas.height = Math.max(1, Math.round(height * scale))
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+
+      const output = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality))
+      if (!output) throw new Error("Не удалось подготовить изображение.")
+      if (output.size <= MAX_UPLOAD_FILE_BYTES) {
+        const name = file.name.replace(/\.[^.]+$/, "") || "image"
+        return new File([output], `${name}.webp`, { type: output.type || "image/webp" })
+      }
+
+      if (quality > 0.64) quality = Math.max(0.64, quality - 0.08)
+      else {
+        scale *= 0.8
+        quality = 0.84
+      }
+    }
+
+    throw new Error("Не удалось уменьшить изображение до подходящего размера.")
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
 // Отправляет файл на сервер и возвращает адрес сохранённой картинки
 async function uploadImage(file: File) {
-  // Файл отправляется как форма
+  const preparedFile = await prepareUploadFile(file)
   const form = new FormData()
-  form.set("file", file)
+  form.set("file", preparedFile)
   const response = await fetch("/api/admin/upload", { method: "POST", body: form })
-  const result = await response.json() as UploadResult
-  // Если сервер вернул ошибку или адреса нет — выбрасываем понятную ошибку
-  if (!response.ok || !result.url) throw new Error(result.error || "Не удалось загрузить изображение")
+  const result = await response.json().catch(() => null) as UploadResult | null
+
+  if (!response.ok || !result?.url) {
+    if (response.status === 413) throw new Error("Файл слишком большой. Выберите изображение до 8 МБ.")
+    throw new Error(result?.error || "Не удалось загрузить изображение. Попробуйте ещё раз.")
+  }
+
   return result.url
 }
 
@@ -51,10 +112,11 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
       // Сколько ещё фото можно добавить (максимум 8)
       const remaining = Math.max(0, 8 - images.length)
       if (!remaining) throw new Error("Можно добавить не более 8 изображений")
-      // Загружаем файлы параллельно, лишние отбрасываем
-      const urls = await Promise.all(files.slice(0, remaining).map(uploadImage))
-      // Добавляем новые фото с автоматическим описанием
-      setImages((current) => [...current, ...urls.map((url, index) => ({ url, alt: `${productName || "Блюдо"} — фото ${current.length + index + 1}` }))].slice(0, 8))
+      // Загружаем по одному, чтобы не перегружать обработку изображений на сервере
+      for (const file of files.slice(0, remaining)) {
+        const url = await uploadImage(file)
+        setImages((current) => [...current, { url, alt: `${productName || "Блюдо"} — фото ${current.length + 1}` }].slice(0, 8))
+      }
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить изображение")
     } finally {
@@ -86,7 +148,7 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
         </label>}
       </div>
       {/* Подсказка по форматам и размеру */}
-      <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP или AVIF, до 8 МБ за файл. Фотографии автоматически оптимизируются в WebP.</p>
+      <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP или AVIF, исходный файл до 8 МБ. Большие изображения сжимаются перед отправкой; загруженные файлы конвертируются в WebP.</p>
       {/* Ошибка загрузки */}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
@@ -138,6 +200,7 @@ export function ImageUrlField({ name, initialUrl, label, previewAspect = "deskto
         {/* Удалить картинку (очищает адрес) */}
         {url && <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setUrl("")}>Удалить</Button>}
       </div>
+      <p className="text-[10px] text-muted-foreground">Исходный файл — до 8 МБ; большие изображения сжимаются перед отправкой. Формат на сервере автоматически преобразуется в WebP.</p>
       {/* Ошибка загрузки */}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>

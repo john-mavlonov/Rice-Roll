@@ -19,8 +19,8 @@ import { publicUploadDirectory } from "@/lib/media"
 export const runtime = "nodejs"
 // Маршрут всегда выполняется заново
 export const dynamic = "force-dynamic"
-// Максимальный размер файла — 8 МБ
-const MAX_FILE_BYTES = 8 * 1024 * 1024
+// Запас для лимита тела запроса серверной функции
+const MAX_FILE_BYTES = 4 * 1024 * 1024
 
 // POST /api/admin/upload — загрузка изображения из админки
 export async function POST(request: Request) {
@@ -52,8 +52,8 @@ export async function POST(request: Request) {
   const file = formData.get("file")
   // Это должен быть именно файл
   if (!(file instanceof File)) return NextResponse.json({ error: "Выберите изображение." }, { status: 400 })
-  // Проверяем размер: не пустой и не больше 8 МБ
-  if (file.size < 1 || file.size > MAX_FILE_BYTES) return NextResponse.json({ error: "Размер изображения не должен превышать 8 МБ." }, { status: 413 })
+  // Проверяем размер после предварительного сжатия в браузере
+  if (file.size < 1 || file.size > MAX_FILE_BYTES) return NextResponse.json({ error: "Размер изображения после сжатия не должен превышать 4 МБ." }, { status: 413 })
 
   // Обрабатываем изображение
   try {
@@ -80,8 +80,12 @@ export async function POST(request: Request) {
     await writeFile(path.join(uploadDirectory, fileName), output, { flag: "wx", mode: 0o644 })
     // Возвращаем публичный адрес файла
     return NextResponse.json({ url: `${publicPrefix}/${fileName}` }, { status: 201, headers: { "Cache-Control": "no-store" } })
-  } catch {
-    // Любая ошибка обработки — 400
-    return NextResponse.json({ error: "Не удалось обработать изображение." }, { status: 400 })
+  } catch (error) {
+    console.error("[v0] Image upload failed", error)
+    const errorCode = typeof error === "object" && error !== null && "code" in error ? String(error.code) : ""
+    if (["EROFS", "EACCES", "EPERM", "ENOSPC"].includes(errorCode)) {
+      return NextResponse.json({ error: "Серверу недоступно постоянное хранилище изображений." }, { status: 503 })
+    }
+    return NextResponse.json({ error: "Не удалось обработать изображение. Проверьте формат и попробуйте ещё раз." }, { status: 500 })
   }
 }
