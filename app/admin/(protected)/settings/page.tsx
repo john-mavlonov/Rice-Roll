@@ -69,7 +69,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   return (
     <div>
       {/* Заголовок страницы */}
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, расписание и оплата. Цвета, логотип и иконки находятся в разделе «Тема», Telegram и плашка статуса — в «Плагинах».</p></header>
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, логотип, подписи, расписание и оплата. Цвета и фон — в разделе «Тема», уведомления Telegram и плашка статуса — в «Плагинах».</p></header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
 
@@ -95,9 +95,14 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             {/* Название и телефон */}
             <div><Label htmlFor="store-name">Название магазина</Label><Input id="store-name" name="name" required maxLength={100} defaultValue={settings.name} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Название обновится на витрине, в метаданных и сохранённых текстах; новые номера заказов получат его префикс. Номера уже оформленных заказов останутся прежними, чтобы сохранить ссылки и историю.</p></div>
             <div><Label htmlFor="store-phone">Телефон</Label><Input id="store-phone" name="phone" type="tel" maxLength={32} defaultValue={settings.phone} className="mt-2" placeholder="+7 900 000-00-00" /></div>
+            {/* Подписи и логотип магазина */}
+            <div><Label htmlFor="store-brand-subtitle">Подпись под названием</Label><Input id="store-brand-subtitle" name="brandSubtitle" maxLength={80} defaultValue={settings.brandSubtitle} className="mt-2" placeholder="SUSHI ATELIER" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Показывается под названием в шапке и футере.</p></div>
+            <div><Label htmlFor="store-tagline">Короткий слоган</Label><Input id="store-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} className="mt-2" /></div>
+            <div className="md:col-span-2"><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
             {/* Ссылки на соцсети */}
             <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
             <div><Label htmlFor="store-vk">VK URL</Label><Input id="store-vk" name="vkUrl" type="url" defaultValue={settings.vkUrl ?? ""} className="mt-2" placeholder="https://vk.com/…" /></div>
+            <div><Label htmlFor="store-telegram">Telegram URL</Label><Input id="store-telegram" name="telegramUrl" type="url" defaultValue={settings.telegramUrl ?? ""} className="mt-2" placeholder="https://t.me/…" /></div>
             <div><Label htmlFor="store-whatsapp">WhatsApp URL</Label><Input id="store-whatsapp" name="whatsappUrl" type="url" defaultValue={settings.whatsappUrl ?? ""} className="mt-2" placeholder="https://wa.me/…" /></div>
             <div><Label htmlFor="store-youtube">YouTube URL</Label><Input id="store-youtube" name="youtubeUrl" type="url" defaultValue={settings.youtubeUrl ?? ""} className="mt-2" placeholder="https://youtube.com/…" /></div>
             {/* Email для связи */}

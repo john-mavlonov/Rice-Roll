@@ -87,7 +87,7 @@ export function ContactWidget({
       ) : (
         <Icon aria-hidden="true" className="size-6" />
       )}
-      <span className="hidden max-w-48 text-sm font-medium sm:inline">{accessibleLabel}</span>
+      <span className="hidden max-w-48 text-sm font-medium sm:inline" style={{ color: safeCustomSvg ? safeColor : undefined }}>{accessibleLabel}</span>
     </a>
   )
 }

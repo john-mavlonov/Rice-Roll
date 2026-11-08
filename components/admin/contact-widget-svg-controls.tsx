@@ -121,7 +121,7 @@ export function ContactWidgetSvgControls({
             <Input id="contact-widget-svg-color" name="contactWidgetCustomSvgColor" type="color" value={iconColor} onChange={(event) => setIconColor(event.target.value)} className="h-10 w-16 p-1" />
             <span className="text-sm font-mono text-muted-foreground">{previewColor.toUpperCase()}</span>
           </div>
-          <FieldDescription>Иконка станет одноцветной; исходные заливки заменятся выбранным цветом.</FieldDescription>
+          <FieldDescription>Иконка станет одноцветной; исходные заливки и подпись кнопки будут использовать выбранный цвет.</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="contact-widget-svg-size">Размер, px</FieldLabel>

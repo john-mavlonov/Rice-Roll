@@ -434,6 +434,9 @@ export async function updateStoreSettingsAction(formData: FormData) {
   await requireAdmin()
   const adminPath = await getAdminPath()
   const name = field(formData, "name")
+  const brandSubtitle = field(formData, "brandSubtitle")
+  const tagline = field(formData, "tagline")
+  const logoUrl = field(formData, "logoUrl")
   const aboutTitle = field(formData, "aboutTitle")
   const aboutText = field(formData, "aboutText")
   const phone = field(formData, "phone")
@@ -441,34 +444,37 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const vkUrl = field(formData, "vkUrl")
   const whatsappUrl = field(formData, "whatsappUrl")
   const youtubeUrl = field(formData, "youtubeUrl")
+  const telegramUrl = field(formData, "telegramUrl")
   const email = field(formData, "email")
   const footerNote = field(formData, "footerNote")
   const timeZone = field(formData, "timeZone")
   // Проверка длины текстовых полей
-  const validText = name.length >= 2 && name.length <= 100 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32
+  const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32
   // Ссылки на соцсети должны быть https или пустыми
-  const validUrls = [instagramUrl, vkUrl, whatsappUrl, youtubeUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
+  const validUrls = [instagramUrl, vkUrl, telegramUrl, whatsappUrl, youtubeUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
   // Проверка email и текста футера
   const validContacts = email.length <= 254 && (!email || z.string().email().safeParse(email).success) && footerNote.length <= 240
   // Проверка часового пояса
   let validTimeZone = false
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
-  if (!validText || !validUrls || !validContacts || !validTimeZone) redirect(`${adminPath}/settings?error=check-fields`)
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !localImage(logoUrl)) redirect(`${adminPath}/settings?error=check-fields`)
 
   // Читаем прежний бренд, чтобы синхронно обновить подписи в теме и тексты витрины
-  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, brandSubtitle: true, tagline: true } })
+  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true } })
   const previousName = currentSettings?.name || "NAMI"
   const updateBrandCopy = (value: string) => replaceBrandName(value, previousName, name)
   // Контакты и данные магазина; пустые соцсети сохраняем как null
   const storeSettingsData = {
     name,
-    brandSubtitle: updateBrandCopy(currentSettings?.brandSubtitle ?? ""),
-    tagline: updateBrandCopy(currentSettings?.tagline ?? ""),
+    brandSubtitle: updateBrandCopy(brandSubtitle),
+    tagline: updateBrandCopy(tagline),
+    logoUrl: logoUrl || null,
     aboutTitle: updateBrandCopy(aboutTitle),
     aboutText: updateBrandCopy(aboutText),
     phone,
     instagramUrl: instagramUrl || null,
     vkUrl: vkUrl || null,
+    telegramUrl: telegramUrl || null,
     whatsappUrl: whatsappUrl || null,
     youtubeUrl: youtubeUrl || null,
     email,
@@ -497,9 +503,6 @@ export async function updateStoreSettingsAction(formData: FormData) {
 export async function updateThemeSettingsAction(formData: FormData) {
   await requireAdmin()
   const adminPath = await getAdminPath()
-  const brandSubtitle = field(formData, "brandSubtitle")
-  const tagline = field(formData, "tagline")
-  const logoUrl = field(formData, "logoUrl")
   const primaryColor = field(formData, "primaryColor")
   const secondaryColor = field(formData, "secondaryColor")
   const accentColor = field(formData, "accentColor")
@@ -531,7 +534,6 @@ export async function updateThemeSettingsAction(formData: FormData) {
   if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect(`${adminPath}/theme?error=contact-widget-svg`)
   if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect(`${adminPath}/theme?error=contact-widget-svg`)
 
-  const validText = brandSubtitle.length <= 80 && tagline.length <= 180
   const validColors = [primaryColor, secondaryColor, accentColor, darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
   const validFooterColors = [footerColorLight, footerColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
   const validBackgrounds = ["DEFAULT", "SOLID", "GRADIENT"].includes(lightBackgroundMode) && ["DEFAULT", "SOLID", "GRADIENT"].includes(darkBackgroundMode) && [lightBackgroundAngle, darkBackgroundAngle].every((angle) => Number.isInteger(angle) && angle >= 0 && angle <= 360)
@@ -542,7 +544,7 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const maxSvgOffset = Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 ? Math.max(0, Math.floor(56 / (2 * Math.SQRT2) - contactWidgetCustomSvgSize / 2)) : -1
   const validSvgAppearance = /^#[0-9a-f]{6}$/i.test(contactWidgetCustomSvgColor) && Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 && Number.isInteger(contactWidgetCustomSvgOffsetX) && Number.isInteger(contactWidgetCustomSvgOffsetY) && Math.abs(contactWidgetCustomSvgOffsetX) <= maxSvgOffset && Math.abs(contactWidgetCustomSvgOffsetY) <= maxSvgOffset
 
-  if (!validColors || !validFooterColors || !validBackgrounds || !validDefaultTheme || !validText || !localImage(logoUrl)) redirect(`${adminPath}/theme?error=check-fields`)
+  if (!validColors || !validFooterColors || !validBackgrounds || !validDefaultTheme) redirect(`${adminPath}/theme?error=check-fields`)
   if (!validSvgAppearance) redirect(`${adminPath}/theme?error=contact-widget-appearance`)
   if (!validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel) redirect(`${adminPath}/theme?error=check-fields`)
 
@@ -555,9 +557,6 @@ export async function updateThemeSettingsAction(formData: FormData) {
   }
 
   const themeSettings = {
-    brandSubtitle,
-    tagline,
-    logoUrl: logoUrl || null,
     primaryColor,
     secondaryColor,
     accentColor,
@@ -820,32 +819,6 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Записываем событие (значения секретов в журнал не попадают)
   await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Telegram plugin settings were updated; secret values are not stored in logs.", route: "admin.plugins.telegram", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || clearTelegramBotToken) } })
   // Обновляем витрину
-  refreshStorefront()
-  revalidatePath(`${adminPath}/plugins/telegram`)
-  redirect(`${adminPath}/plugins/telegram?saved=1`)
-}
-
-// Сохраняет публичную ссылку Telegram из раздела Telegram-плагина.
-export async function updateTelegramContactUrlAction(formData: FormData) {
-  await requireAdmin()
-  const adminPath = await getAdminPath()
-  const telegramUrl = field(formData, "telegramUrl")
-  const validUrl = telegramUrl.length <= 2048 && (!telegramUrl || (() => {
-    try {
-      const url = new URL(telegramUrl)
-      return url.protocol === "https:" && ["t.me", "telegram.me"].includes(url.hostname.toLowerCase())
-    } catch {
-      return false
-    }
-  })())
-  if (!validUrl) redirect(`${adminPath}/plugins/telegram?error=telegram-url`)
-
-  await prisma.storeSettings.upsert({
-    where: { id: "default" },
-    create: { id: "default", telegramUrl: telegramUrl || null },
-    update: { telegramUrl: telegramUrl || null },
-  })
-  await logAppEvent({ level: "INFO", category: "admin", event: "store.telegram_link_updated", message: "Store Telegram contact URL was updated.", route: "admin.plugins.telegram" })
   refreshStorefront()
   revalidatePath(`${adminPath}/plugins/telegram`)
   redirect(`${adminPath}/plugins/telegram?saved=1`)

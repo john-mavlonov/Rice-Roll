@@ -1,15 +1,13 @@
 import Link from "next/link"
-import { ArrowUpRight, Palette } from "lucide-react"
+import { ArrowUpRight } from "lucide-react"
 import { updateThemeSettingsAction } from "@/app/admin/actions"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { BrandPaletteControls } from "@/components/admin/brand-palette-controls"
 import { ContactWidgetSvgControls } from "@/components/admin/contact-widget-svg-controls"
-import { ImageUrlField } from "@/components/admin/image-fields"
 import { ThemeAppearanceControls } from "@/components/admin/theme-appearance-controls"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { CONTACT_WIDGET_ICON_OPTIONS, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
 import { getAdminPath } from "@/lib/admin-path"
 import { prisma } from "@/lib/db"
@@ -35,38 +33,13 @@ export default async function ThemePage({ searchParams }: { searchParams: Search
         <div>
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">ОФОРМЛЕНИЕ ВИТРИНЫ</p>
           <h1 className="font-display mt-2 text-4xl tracking-tight">Тема</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Логотип, цвета, фон, режим отображения иконок. Эти настройки меняют внешний вид сайта, но не затрагивают меню и заказы.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Цвета, фон и режим отображения иконок. Эти настройки меняют внешний вид сайта, но не затрагивают меню и заказы.</p>
         </div>
         <Link href={`${adminPath}/settings`} className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground">К настройкам магазина<ArrowUpRight aria-hidden="true" /></Link>
       </header>
       <AdminFeedback searchParams={params} />
 
       <form action={updateThemeSettingsAction} className="flex flex-col gap-6">
-        <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground"><Palette aria-hidden="true" /></span>
-            <div>
-              <h2 className="font-display text-2xl">Логотип и подписи</h2>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">Название магазина и его заказов по-прежнему меняется в разделе «Настройки».</p>
-            </div>
-          </div>
-          <FieldGroup className="mt-5 grid gap-5 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="theme-brand-subtitle">Подпись под названием</FieldLabel>
-              <Input id="theme-brand-subtitle" name="brandSubtitle" maxLength={80} defaultValue={settings.brandSubtitle} placeholder="SUSHI ATELIER" />
-              <FieldDescription>Показывается под названием в шапке и футере.</FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="theme-tagline">Короткий слоган</FieldLabel>
-              <Input id="theme-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} />
-            </Field>
-            <Field className="sm:col-span-2">
-              <FieldLabel>Логотип</FieldLabel>
-              <ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} />
-            </Field>
-          </FieldGroup>
-        </section>
-
         <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
           <h2 className="font-display text-2xl">Цвета и фон</h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Выберите фирменную палитру и настройте светлую, тёмную темы и футер.</p>

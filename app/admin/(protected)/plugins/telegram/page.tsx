@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { ArrowLeft, Power, Send } from "lucide-react"
-import { updateIntegrationSettingsAction, updateTelegramContactUrlAction } from "@/app/admin/actions"
+import { updateIntegrationSettingsAction } from "@/app/admin/actions"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { TelegramTemplateEditor } from "@/components/admin/telegram-template-editor"
 import { TelegramTestButton } from "@/components/admin/telegram-test-button"
@@ -49,18 +49,6 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
         </form>
       </header>
       <AdminFeedback searchParams={params} />
-
-      <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-        <h2 className="font-display text-2xl">Ссылка Telegram на витрине</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">Публичная ссылка отображается в контактах магазина независимо от того, включены ли уведомления о заказах.</p>
-        <form action={updateTelegramContactUrlAction} className="mt-5 flex flex-col items-end gap-4 sm:flex-row">
-          <Field className="w-full flex-1">
-            <FieldLabel htmlFor="store-telegram-url">Ссылка на Telegram</FieldLabel>
-            <Input id="store-telegram-url" name="telegramUrl" type="url" defaultValue={context.settings.telegramUrl ?? ""} maxLength={2048} placeholder="https://t.me/ваш_канал" />
-          </Field>
-          <Button type="submit" className="w-full sm:w-auto">Сохранить ссылку</Button>
-        </form>
-      </section>
 
       <form action={updateIntegrationSettingsAction} className="flex flex-col gap-6">
         <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
