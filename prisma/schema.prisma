@@ -157,27 +157,35 @@ model ProductImage {
 // Баннер на главной странице
 model Banner {
   // Уникальный идентификатор
-  id          String   @id @default(uuid())
+  id             String   @id @default(uuid())
   // Заголовок
-  title       String
+  title          String
   // Описание
-  description String
+  description    String
   // Текст кнопки
-  buttonText  String   @default("Смотреть меню")
+  buttonText     String   @default("Смотреть меню")
   // Куда ведёт кнопка
-  href        String   @default("/catalog")
-  // Картинка баннера
-  imageUrl    String
-  // Описание картинки
-  imageAlt    String   @default("Блюда NAMI")
+  href           String   @default("/catalog")
+  // Картинка баннера для компьютера
+  imageUrl       String
+  // Картинка для планшета (необязательная)
+  tabletImageUrl String?
+  // Картинка для телефона (необязательная)
+  mobileImageUrl String?
+  // Цвет слоя затемнения
+  overlayColor   String   @default("#000000")
+  // Непрозрачность слоя затемнения в процентах
+  overlayOpacity Int      @default(0)
+  // Описание картинки (legacy-поле)
+  imageAlt       String   @default("Блюда NAMI")
   // Показывать ли баннер
-  isActive    Boolean  @default(true)
+  isActive       Boolean  @default(true)
   // Порядок показа
-  sortOrder   Int      @default(0)
+  sortOrder      Int      @default(0)
   // Дата создания
-  createdAt   DateTime @default(now())
+  createdAt      DateTime @default(now())
   // Дата последнего изменения
-  updatedAt   DateTime @updatedAt
+  updatedAt      DateTime @updatedAt
 
   // Индекс для быстрого списка активных баннеров
   @@index([isActive, sortOrder])
@@ -207,85 +215,88 @@ model HomeSection {
 // Основные настройки магазина (всегда одна запись с id = "default")
 model StoreSettings {
   // Идентификатор единственной записи
-  id                          String   @id @default("default")
+  id                            String   @id @default("default")
   // Название бренда
-  name                        String   @default("NAMI")
+  name                          String   @default("NAMI")
   // Подзаголовок бренда
-  brandSubtitle               String   @default("SUSHI ATELIER")
+  brandSubtitle                 String   @default("SUSHI ATELIER")
   // Слоган
-  tagline                     String   @default("Роллы, которые собираем с уважением к продукту")
+  tagline                       String   @default("Роллы, которые собираем с уважением к продукту")
   // Заголовок блока «О нас»
-  aboutTitle                  String   @default("Маленький повод сделать вечер лучше.")
+  aboutTitle                    String   @default("Маленький повод сделать вечер лучше.")
   // Текст блока «О нас»
-  aboutText                   String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
+  aboutText                     String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
+  // Настройки категорий оставлены для совместимости с уже применёнными миграциями
+  homeCategoryRows              Int      @default(1)
+  homeCategoryShape             String   @default("rectangle")
   // Телефон
-  phone                       String   @default("")
+  phone                         String   @default("")
   // Адрес ресторана
-  address                     String   @default("")
+  address                       String   @default("")
   // Ссылка на Instagram
-  instagramUrl                String?
+  instagramUrl                  String?
   // Ссылка на ВКонтакте
-  vkUrl                       String?
+  vkUrl                         String?
   // Ссылка на Telegram
-  telegramUrl                 String?
+  telegramUrl                   String?
   // Ссылка на WhatsApp
-  whatsappUrl                 String?
+  whatsappUrl                   String?
   // Ссылка на YouTube
-  youtubeUrl                  String?
+  youtubeUrl                    String?
   // Email для связи
-  email                       String   @default("")
+  email                         String   @default("")
   // Текст внизу страницы
-  footerNote                  String   @default("")
+  footerNote                    String   @default("")
   // Адрес логотипа
-  logoUrl                     String?
+  logoUrl                       String?
   // Основной цвет бренда
-  primaryColor                String   @default("#183B32")
+  primaryColor                  String   @default("#183B32")
   // Дополнительный цвет (фон)
-  secondaryColor              String   @default("#F3EEE5")
+  secondaryColor                String   @default("#F3EEE5")
   // Акцентный цвет (кнопки)
-  accentColor                 String   @default("#D87958")
+  accentColor                   String   @default("#D87958")
   // Принимает ли ресторан заказы
-  acceptingOrders             Boolean  @default(true)
+  acceptingOrders               Boolean  @default(true)
   // Часовой пояс ресторана
-  timeZone                    String   @default("Europe/Moscow")
+  timeZone                      String   @default("Europe/Moscow")
   // Когда показывать плашку статуса
-  statusBannerMode            String   @default("ALWAYS")
+  statusBannerMode              String   @default("ALWAYS")
   // Текст плашки статуса
-  statusBannerText            String   @default("")
+  statusBannerText              String   @default("")
   // Какие блоки показывать в футере (JSON-строка)
-  footerVisibility            String   @default("{}")
+  footerVisibility              String   @default("{}")
   // Показывать ли плавающую ссылку на внешний чат
-  contactWidgetEnabled        Boolean  @default(false)
+  contactWidgetEnabled          Boolean  @default(false)
   // Внешняя ссылка кнопки связи
-  contactWidgetUrl            String   @default("")
+  contactWidgetUrl              String   @default("")
   // Ключ выбранной иконки кнопки связи
-  contactWidgetIcon           String   @default("message-circle")
+  contactWidgetIcon             String   @default("message-circle")
   // Пользовательская SVG-иконка плавающей кнопки
-  contactWidgetCustomSvg      String?
+  contactWidgetCustomSvg        String?
   // Цвет пользовательской SVG-иконки
-  contactWidgetCustomSvgColor String   @default("#ffffff")
+  contactWidgetCustomSvgColor   String   @default("#ffffff")
   // Размер пользовательской SVG-иконки в пикселях
-  contactWidgetCustomSvgSize  Int      @default(24)
+  contactWidgetCustomSvgSize    Int      @default(24)
   // Смещение пользовательской SVG-иконки по горизонтали
-  contactWidgetCustomSvgOffsetX Int    @default(0)
+  contactWidgetCustomSvgOffsetX Int      @default(0)
   // Смещение пользовательской SVG-иконки по вертикали
-  contactWidgetCustomSvgOffsetY Int    @default(0)
+  contactWidgetCustomSvgOffsetY Int      @default(0)
   // Подпись плавающей кнопки связи
-  contactWidgetLabel          String   @default("")
+  contactWidgetLabel            String   @default("")
   // Разрешены ли клиентам предзаказы к выбранному времени
-  preordersEnabled            Boolean  @default(false)
+  preordersEnabled              Boolean  @default(false)
   // Шаг между слотами предзаказа в минутах
-  preorderIntervalMinutes     Int      @default(15)
+  preorderIntervalMinutes       Int      @default(15)
   // Минимальное время до доставки по предзаказу
-  deliveryPreorderLeadMinutes Int      @default(60)
+  deliveryPreorderLeadMinutes   Int      @default(60)
   // Минимальное время до самовывоза по предзаказу
-  pickupPreorderLeadMinutes   Int      @default(30)
+  pickupPreorderLeadMinutes     Int      @default(30)
   // Настраиваемый путь панели управления
-  adminPath                   String   @default("/admin")
+  adminPath                     String   @default("/admin")
   // Дата создания
-  createdAt                   DateTime @default(now())
+  createdAt                     DateTime @default(now())
   // Дата последнего изменения
-  updatedAt                   DateTime @updatedAt
+  updatedAt                     DateTime @updatedAt
 }
 
 // Настройки доставки (одна запись с id = "default")

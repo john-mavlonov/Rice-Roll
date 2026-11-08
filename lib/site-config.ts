@@ -141,23 +141,13 @@ export const DEFAULT_PAYMENT_SETTINGS = {
 
 // Главный баннер по умолчанию
 export const DEFAULT_BANNER = {
-  // Идентификатор баннера
   id: "default-banner",
-  // Заголовок
-  title: "Вкус, к которому возвращаются",
-  // Описание
-  description: "Роллы и сеты из свежей рыбы и хорошего риса — собираем вручную, после вашего заказа.",
-  // Текст кнопки
-  buttonText: "Выбрать роллы",
-  // Куда ведёт кнопка
-  href: "/catalog",
-  // Картинка баннера
   imageUrl: "/images/nami-editorial-hero.png",
-  // Описание картинки для скринридеров
-  imageAlt: "Роллы и нигири на тёмном камне, готовые к подаче",
-  // Показывать ли баннер
+  tabletImageUrl: null,
+  mobileImageUrl: null,
+  overlayColor: "#000000",
+  overlayOpacity: 0,
   isActive: true,
-  // Порядок сортировки
   sortOrder: 0,
 }
 

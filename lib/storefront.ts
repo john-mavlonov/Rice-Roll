@@ -99,7 +99,7 @@ export type PublicPaymentSettings = Pick<PaymentSettings,
 
 // Публичные данные баннера
 export type PublicBanner = Pick<Banner,
-  "id" | "title" | "description" | "buttonText" | "href" | "imageUrl" | "imageAlt" | "isActive" | "sortOrder"
+  "id" | "imageUrl" | "tabletImageUrl" | "mobileImageUrl" | "overlayColor" | "overlayOpacity" | "isActive" | "sortOrder"
 >
 
 // Часы работы на один день недели
@@ -190,12 +190,11 @@ function serializeBanner(banner: Banner): PublicBanner {
   // Копируем только публичные поля
   return {
     id: banner.id,
-    title: banner.title,
-    description: banner.description,
-    buttonText: banner.buttonText,
-    href: banner.href,
     imageUrl: banner.imageUrl,
-    imageAlt: banner.imageAlt,
+    tabletImageUrl: banner.tabletImageUrl,
+    mobileImageUrl: banner.mobileImageUrl,
+    overlayColor: banner.overlayColor,
+    overlayOpacity: banner.overlayOpacity,
     isActive: banner.isActive,
     sortOrder: banner.sortOrder,
   }

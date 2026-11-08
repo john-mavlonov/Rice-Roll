@@ -43,10 +43,8 @@ export default async function AdminHomepagePage({ searchParams }: { searchParams
       {/* Раскрывающаяся форма добавления баннера */}
       <section className="mb-5 rounded-3xl border border-border/70 bg-card p-5 sm:p-7"><details><summary className="cursor-pointer font-semibold">Добавить баннер</summary><div className="mt-5"><BannerForm /></div></details></section>
       {/* Список существующих баннеров */}
-      <div className="space-y-4">{banners.map((banner) => <article key={banner.id} className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-        {/* Название баннера, порядок, статус и кнопка удаления */}
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">{banner.title}</p><p className="mt-1 text-xs text-muted-foreground">Порядок {banner.sortOrder} · {banner.isActive ? "Активен" : "Скрыт"}</p></div><form action={deleteBannerAction}><input type="hidden" name="id" value={banner.id} /><Button type="submit" variant="ghost" className="rounded-full text-xs text-destructive hover:text-destructive">Удалить</Button></form></div>
-        {/* Раскрывающаяся форма редактирования */}
+      <div className="space-y-4">{banners.map((banner, index) => <article key={banner.id} className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">Баннер {index + 1}</p><p className="mt-1 text-xs text-muted-foreground">Порядок {banner.sortOrder} · {banner.isActive ? "Активен" : "Скрыт"}</p></div><form action={deleteBannerAction}><input type="hidden" name="id" value={banner.id} /><Button type="submit" variant="ghost" className="rounded-full text-xs text-destructive hover:text-destructive">Удалить</Button></form></div>
         <details className="mt-4 border-t border-border/70 pt-4"><summary className="cursor-pointer text-xs font-medium text-muted-foreground">Редактировать баннер</summary><div className="mt-5"><BannerForm banner={banner} /></div></details></article>)}</div>
       {/* Подсказка, если баннеров нет */}
       {!banners.length && <p className="rounded-3xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">Добавьте первый баннер — витрина использует стартовый баннер до этого.</p>}

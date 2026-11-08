@@ -94,7 +94,8 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
 }
 
 // Поле одной картинки (логотип, баннер, QR-код): загрузка файлом и удаление
-export function ImageUrlField({ name, initialUrl, label }: { name: string; initialUrl: string; label: string }) {
+export function ImageUrlField({ name, initialUrl, label, previewAspect = "desktop" }: { name: string; initialUrl: string; label: string; previewAspect?: "desktop" | "tablet" | "mobile" }) {
+  const previewAspectClass = previewAspect === "mobile" ? "aspect-[4/5]" : previewAspect === "tablet" ? "aspect-video" : "aspect-[2.35/1]"
   // Адрес текущей картинки
   const [url, setUrl] = useState(initialUrl)
   // Идёт ли загрузка
@@ -126,7 +127,7 @@ export function ImageUrlField({ name, initialUrl, label }: { name: string; initi
       {/* Адрес картинки уходит на сервер скрытым полем */}
       <input type="hidden" name={name} value={url} />
       {/* Превью, если картинка есть */}
-      {url && <div className="relative aspect-[2/1] max-w-sm overflow-hidden rounded-2xl border border-border bg-secondary/30"><Image src={url} alt={label} fill sizes="(max-width: 640px) 80vw, 400px" className="object-cover" /></div>}
+      {url && <div className={`relative ${previewAspectClass} max-w-sm overflow-hidden rounded-2xl border border-border bg-secondary/30`}><Image src={url} alt={label} fill sizes="(max-width: 640px) 80vw, 400px" className="object-cover" /></div>}
       <div className="flex flex-wrap items-center gap-3">
         {/* Кнопка-подпись для скрытого поля выбора файла */}
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-medium transition hover:bg-secondary">

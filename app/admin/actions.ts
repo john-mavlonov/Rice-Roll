@@ -153,11 +153,6 @@ function decimal(value: string) {
   return new Prisma.Decimal(value.replace(",", "."))
 }
 
-// Проверяет, что ссылка внутренняя и безопасная
-function safeInternalHref(value: string) {
-  // Должна начинаться с "/", не с "//", без "\" и не быть javascript:
-  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") && !value.toLowerCase().startsWith("/javascript:")
-}
 
 // Подбирает свободный slug: если занят, добавляет -2, -3 и так далее
 async function uniqueSlug(model: "product" | "category", label: string, currentId?: string) {
@@ -911,37 +906,47 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
 
 // Создание и редактирование баннера главной страницы
 export async function saveBannerAction(formData: FormData) {
-  // Только для администратора
   await requireAdmin()
-  // Читаем поля формы
   const id = field(formData, "id")
-  const title = field(formData, "title")
-  const description = field(formData, "description")
-  const buttonText = field(formData, "buttonText")
-  const href = field(formData, "href")
   const imageUrl = field(formData, "imageUrl")
-  const imageAlt = field(formData, "imageAlt")
-  // Порядок показа
+  const tabletImageUrl = field(formData, "tabletImageUrl")
+  const mobileImageUrl = field(formData, "mobileImageUrl")
+  const overlayColor = field(formData, "overlayColor")
+  const overlayOpacity = Number(field(formData, "overlayOpacity"))
   const sortOrder = Number(field(formData, "sortOrder") || "0")
-  // Показывать ли баннер
   const isActive = formData.get("isActive") === "on"
-  // Проверяем длины, порядок, безопасность ссылки и картинки
-  if (title.length < 2 || title.length > 160 || description.length > 360 || buttonText.length > 60 || imageAlt.length > 180 || !Number.isInteger(sortOrder) || sortOrder < 0 || !safeInternalHref(href) || !localImage(imageUrl)) redirect("/admin/homepage?error=banner")
-  // Данные для сохранения (пустые значения заменяем разумными)
-  const data = { title, description, buttonText: buttonText || "Смотреть меню", href, imageUrl, imageAlt: imageAlt || title, sortOrder, isActive }
-  // Если есть id — обновляем
+
+  if (
+    !imageUrl || !localImage(imageUrl) ||
+    !localImage(tabletImageUrl) || !localImage(mobileImageUrl) ||
+    !hexColorSchema.safeParse(overlayColor).success ||
+    !Number.isInteger(overlayOpacity) || overlayOpacity < 0 || overlayOpacity > 100 ||
+    !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000
+  ) redirect("/admin/homepage?error=banner")
+
+  const data = {
+    title: "Баннер",
+    description: "",
+    buttonText: "",
+    href: "/catalog",
+    imageUrl,
+    tabletImageUrl: tabletImageUrl || null,
+    mobileImageUrl: mobileImageUrl || null,
+    overlayColor,
+    overlayOpacity,
+    imageAlt: "Баннер",
+    sortOrder,
+    isActive,
+  }
+
   if (id) {
-    // id должен быть UUID
     if (!z.string().uuid().safeParse(id).success) redirect("/admin/homepage?error=banner")
-    // Обновляем баннер
     await prisma.banner.update({ where: { id }, data })
   } else {
-    // Иначе создаём новый
     await prisma.banner.create({ data })
   }
-  // Обновляем витрину
+
   refreshStorefront()
-  // Возвращаем на страницу главной
   redirect("/admin/homepage?saved=1")
 }
 

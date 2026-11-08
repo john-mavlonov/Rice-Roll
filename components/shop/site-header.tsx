@@ -31,10 +31,7 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           {settings.logoUrl ? (
             <Image src={settings.logoUrl} alt="" width={42} height={42} className="size-10 rounded-full object-cover" />
           ) : null}
-          <span className="flex min-w-0 flex-col leading-none">
-            <span className="font-display truncate text-[23px] font-semibold tracking-[0.13em]">{settings.name}</span>
-            {settings.brandSubtitle && <span className="mt-1.5 truncate text-[8px] font-medium tracking-[0.16em] text-muted-foreground sm:text-[9px] sm:tracking-[0.24em]">{settings.brandSubtitle}</span>}
-          </span>
+          <span className="min-w-0 truncate font-display text-[23px] font-semibold leading-none tracking-[0.13em]">{settings.name}</span>
         </Link>
 
         {/* Основное меню только на компьютере (lg и выше) */}

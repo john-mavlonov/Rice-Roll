@@ -2,8 +2,8 @@
 import type { Metadata } from "next"
 // Ссылки между страницами
 import Link from "next/link"
-// Иконки интерфейса
-import { ArrowRight, Check, Clock3, HeartHandshake, Leaf, MapPin, PackageCheck, Truck } from "lucide-react"
+// Иконка перехода к разделу
+import { ArrowRight, Check, Clock3, HeartHandshake, Leaf } from "lucide-react"
 // Карточка категории
 import { CategoryCard } from "@/components/shop/category-card"
 // Сетка карточек товаров
@@ -13,9 +13,7 @@ import { StoreHero } from "@/components/shop/store-hero"
 // Уведомление о том, что база не настроена
 import { DatabaseNotice } from "@/components/shop/database-notice"
 // Загрузка данных витрины
-import { getStoreContext, getPublicCategories, getProductsByFlag, type PublicDeliverySettings } from "@/lib/storefront"
-// Расчёт: открыт ли ресторан сейчас
-import { getRestaurantStatus } from "@/lib/schedule"
+import { getStoreContext, getPublicCategories, getProductsByFlag } from "@/lib/storefront"
 // Баннер по умолчанию
 import { DEFAULT_BANNER } from "@/lib/site-config"
 
@@ -26,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getStoreContext()
   return {
     title: "Роллы и сеты",
-    description: `${settings.name}: ${settings.tagline || "роллы и сеты, собранные после заказа"}`,
+    description: `${settings.name}: меню роллов, суши и сетов для заказа.`,
   }
 }
 
@@ -34,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   // Параллельно загружаем все данные: настройки, категории и три подборки товаров
   const [context, categoryResult, popular, fresh, promotions] = await Promise.all([
-    getStoreContext({ includeIntegrationConfig: true }),
+    getStoreContext(),
     getPublicCategories(),
     // Популярные
     getProductsByFlag("isPopular", 4),
@@ -43,10 +41,6 @@ export default async function HomePage() {
     // Акции
     getProductsByFlag("isPromotion", 4),
   ])
-  // Статус ресторана; если база не готова — запасной текст
-  const status = context.databaseReady
-    ? getRestaurantStatus(context.settings, context.workingHours)
-    : { isOpen: false, label: "Приём заказов после настройки магазина", nextOpening: null }
   // Активные баннеры в порядке из админки или баннер по умолчанию
   const banners = context.banners.length ? context.banners : [DEFAULT_BANNER]
   // Адрес сайта без завершающего "/"
@@ -56,7 +50,7 @@ export default async function HomePage() {
     "@context": "https://schema.org",
     "@type": "SushiRestaurant",
     name: context.settings.name,
-    description: context.settings.tagline,
+    description: `${context.settings.name}: суши, роллы и сеты для заказа.`,
     image: banners.map((item) => `${siteUrl}${item.imageUrl}`),
     url: siteUrl,
     servesCuisine: ["Japanese", "Sushi"],
@@ -133,55 +127,13 @@ export default async function HomePage() {
     <>
       {/* Скрытые данные о ресторане для поисковиков */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: restaurantJsonLd }} />
-      {/* Главный баннер */}
-      <StoreHero banners={banners} settings={context.settings} delivery={context.delivery} status={status} geocoderConfigured={context.geocoderConfigured} />
-      {/* Полоса преимуществ */}
-      {context.databaseReady && <StoreBenefits storeName={context.settings.name} delivery={context.delivery} geocoderConfigured={context.geocoderConfigured} />}
+      {/* Адаптивный баннер без текстового блока */}
+      <StoreHero banners={banners} />
       {/* Подсказка, если база не настроена */}
       {!context.databaseReady && <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-10"><DatabaseNotice /></div>}
       {/* Секции главной: только активные, в порядке из админки */}
       {context.databaseReady && <div id="menu">{context.homeSections.filter((section) => section.isActive).sort((a, b) => a.sortOrder - b.sortOrder).map((section) => sections.get(section.key) ?? null)}</div>}
     </>
-  )
-}
-
-// Полоса из трёх преимуществ под баннером
-function StoreBenefits({ storeName, delivery, geocoderConfigured }: { storeName: string; delivery: PublicDeliverySettings; geocoderConfigured: boolean }) {
-  // Доставка доступна, только если включена и подключён геокодер
-  const deliveryAvailable = delivery.deliveryEnabled && geocoderConfigured
-  // Заголовок третьего преимущества зависит от доступных способов получения
-  const serviceTitle = deliveryAvailable
-    ? delivery.pickupEnabled ? "Доставка и самовывоз" : "Доставка по адресу"
-    : delivery.pickupEnabled ? "Удобный самовывоз" : "Условия заказа"
-  // Подпись к третьему преимуществу
-  const serviceDescription = deliveryAvailable
-    ? "Условия увидите при оформлении"
-    : delivery.pickupEnabled ? "Выберите при оформлении" : "Варианты в карточке заказа"
-
-  // Список преимуществ: иконка, заголовок, описание
-  const benefits = [
-    { icon: Leaf, title: "Собираем под заказ", description: "Готовим после подтверждения" },
-    { icon: PackageCheck, title: "Понятный состав", description: "Ингредиенты и вес в меню" },
-    { icon: deliveryAvailable ? Truck : MapPin, title: serviceTitle, description: serviceDescription },
-  ]
-
-  return (
-    <section aria-label={`Преимущества ${storeName}`} className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10">
-      {/* Три колонки с разделителями */}
-      <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
-        {benefits.map(({ icon: Icon, title, description }) => (
-          <div key={title} className="flex flex-col items-center gap-1.5 border-r border-border/70 px-2 py-3 text-center last:border-r-0 sm:flex-row sm:gap-3 sm:px-5 sm:py-4 sm:text-left">
-            {/* Круглая иконка */}
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground sm:size-10"><Icon className="size-4 sm:size-[18px]" aria-hidden="true" /></span>
-            <div>
-              <p className="text-[9px] leading-tight font-semibold sm:text-sm">{title}</p>
-              {/* Описание скрыто на телефонах */}
-              <p className="mt-1 hidden text-xs leading-relaxed text-muted-foreground sm:block">{description}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
   )
 }
 
