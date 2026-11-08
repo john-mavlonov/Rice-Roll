@@ -118,9 +118,9 @@
 .dark {
   color-scheme: dark;
   /* Тёмный зелёный фон и светлый текст */
-  --background: oklch(0.19 0.025 163);
+  --background: lab(29 8.23 17.15);
   --foreground: oklch(0.945 0.015 84);
-  --card: oklch(0.235 0.025 163);
+  --card: lab(28 7.7 14.46);
   --card-foreground: oklch(0.945 0.015 84);
   --popover: oklch(0.235 0.025 163);
   --popover-foreground: oklch(0.945 0.015 84);
@@ -130,7 +130,7 @@
   --secondary: oklch(0.29 0.025 163);
   --secondary-foreground: oklch(0.945 0.015 84);
   --muted: oklch(0.28 0.025 163);
-  --muted-foreground: oklch(0.7 0.025 163);
+  --muted-foreground: lab(82 -1.64 -1.5);
   --accent: oklch(0.73 0.13 42);
   --accent-foreground: oklch(0.18 0.03 42);
   --destructive: oklch(0.704 0.191 22.216);
