@@ -1,5 +1,6 @@
 // Типы для CSS-стилей и дочерних элементов
 import type { ReactNode } from "react"
+import { Clock3, MapPin } from "lucide-react"
 // Общие провайдеры: корзина, избранное, недавно просмотренное
 import { ShopProviders } from "@/components/shop/shop-providers"
 // Шапка сайта
@@ -18,6 +19,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { getStoreThemeCss } from "@/lib/theme-css"
 // Настройки магазина и страницы для футера
 import { getFooterInfoPages, getStoreContext } from "@/lib/storefront"
+import { getRestaurantStatus, getTodayHoursLabel } from "@/lib/schedule"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -29,6 +31,15 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   // Цвета бренда из настроек
   // Цвета, фон и футер для светлой и тёмной тем
   const themeCss = getStoreThemeCss(context.settings)
+  const status = context.databaseReady
+    ? getRestaurantStatus(context.settings, context.workingHours)
+    : { isOpen: false, label: "Меню появится после настройки SQLite", nextOpening: null }
+  const statusBannerMode = context.settings.statusBannerMode
+  const showStatusBanner = statusBannerMode === "ALWAYS"
+    || (statusBannerMode === "OPEN" && status.isOpen)
+    || (statusBannerMode === "CLOSED" && !status.isOpen)
+  const statusBannerText = context.settings.statusBannerText.trim()
+    || (context.databaseReady ? status.label : "Готовим после заказа · самовывоз")
 
   return (
     // Корневой блок: фон берётся из темы
@@ -36,6 +47,21 @@ export default async function StoreLayout({ children }: { children: ReactNode })
       {/* Переменные тем; значения проверены в getStoreThemeCss */}
       <style dangerouslySetInnerHTML={{ __html: themeCss }} />
       <ShopProviders>
+        {/* Верхняя плашка со статусом, адресом и часами */}
+        {showStatusBanner && (
+          <div className="bg-primary text-primary-foreground">
+            <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-2 text-[11px] sm:px-6 lg:px-10">
+              <p className="flex items-center gap-2 tracking-[0.02em]">
+                <span className="size-1.5 rounded-full bg-store-accent" aria-hidden="true" />
+                <span>{statusBannerText}</span>
+              </p>
+              <div className="hidden items-center gap-5 text-primary-foreground/75 sm:flex">
+                {context.settings.address && <span className="flex items-center gap-1.5"><MapPin aria-hidden="true" />{context.settings.address}</span>}
+                <span className="flex items-center gap-1.5"><Clock3 aria-hidden="true" />{context.databaseReady ? getTodayHoursLabel(context.settings, context.workingHours) : "Часы работы настраиваются"}</span>
+              </div>
+            </div>
+          </div>
+        )}
         {/* Шапка сайта */}
         <SiteHeader settings={context.settings} />
         {/* Основное содержимое страницы; отступ снизу для мобильной навигации */}
