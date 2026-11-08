@@ -64,6 +64,8 @@ export const DEFAULT_STORE_SETTINGS = {
   acceptingOrders: true,
   // Часовой пояс магазина
   timeZone: "Europe/Moscow",
+  // Плагин верхней плашки включён по умолчанию
+  statusBannerEnabled: true,
   // Режим показа плашки статуса
   statusBannerMode: "ALWAYS",
   // Текст плашки статуса

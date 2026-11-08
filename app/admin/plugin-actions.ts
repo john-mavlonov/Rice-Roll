@@ -19,6 +19,9 @@ async function refreshPluginPages(adminPath: string) {
   revalidatePath(`${adminPath}/plugins/delivery`)
   revalidatePath(`${adminPath}/plugins/pickup`)
   revalidatePath(`${adminPath}/plugins/preorders`)
+  revalidatePath(`${adminPath}/plugins/telegram`)
+  revalidatePath(`${adminPath}/plugins/status-banner`)
+  revalidatePath(`${adminPath}/theme`)
   revalidatePath(`${adminPath}/settings`)
   revalidatePath("/", "layout")
   revalidatePath("/checkout")
@@ -85,7 +88,7 @@ function formField(formData: FormData, name: string) {
   return typeof value === "string" ? value.trim() : ""
 }
 
-function parsePluginEnabled(formData: FormData, adminPath: string, plugin: "delivery" | "pickup" | "preorders") {
+function parsePluginEnabled(formData: FormData, adminPath: string, plugin: "delivery" | "pickup" | "preorders" | "telegram" | "status-banner") {
   const value = formData.get("enabled")
   if (value !== "true" && value !== "false") redirect(`${adminPath}/plugins/${plugin}?error=plugin-settings`)
   return value === "true"
@@ -150,6 +153,56 @@ export async function togglePreordersPluginAction(formData: FormData) {
 
   await refreshPluginPages(adminPath)
   redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function toggleTelegramPluginAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const enabled = parsePluginEnabled(formData, adminPath, "telegram")
+
+  await prisma.integrationSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", telegramOrderNotificationsEnabled: enabled },
+    update: { telegramOrderNotificationsEnabled: enabled },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function toggleStatusBannerPluginAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const enabled = parsePluginEnabled(formData, adminPath, "status-banner")
+
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", statusBannerEnabled: enabled },
+    update: { statusBannerEnabled: enabled },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function saveStatusBannerPluginSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const mode = formField(formData, "statusBannerMode")
+  const text = formField(formData, "statusBannerText")
+
+  if (!["ALWAYS", "OPEN", "CLOSED"].includes(mode) || text.length > 180) {
+    redirect(`${adminPath}/plugins/status-banner?error=plugin-settings`)
+  }
+
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", statusBannerMode: mode, statusBannerText: text },
+    update: { statusBannerMode: mode, statusBannerText: text },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins/status-banner?saved=1`)
 }
 
 export async function savePickupPluginSettingsAction(formData: FormData) {

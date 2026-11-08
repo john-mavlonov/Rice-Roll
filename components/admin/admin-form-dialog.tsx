@@ -42,7 +42,7 @@ export function AdminFormDialog({ mode, title, description, triggerLabel, childr
         {isCreate ? <Plus data-icon="inline-start" aria-hidden="true" /> : <Pencil data-icon="inline-start" aria-hidden="true" />}
         {triggerLabel}
       </DialogTrigger>
-      <DialogContent portalContainer={portalContainer} className="grid max-h-[92dvh] min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden border border-primary/15 bg-card p-0 shadow-2xl sm:max-w-3xl">
+      <DialogContent portalContainer={portalContainer} className="left-0 top-0 grid h-[100svh] max-h-[100svh] min-w-0 max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none border-0 bg-card p-0 shadow-2xl sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[92dvh] sm:max-w-3xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border">
         <DialogHeader className="shrink-0 border-b border-primary/15 bg-secondary/55 px-5 py-5 pr-14 text-secondary-foreground sm:px-7">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary-foreground/75">
             {isCreate ? "НОВАЯ ЗАПИСЬ" : "РЕДАКТИРОВАНИЕ"}

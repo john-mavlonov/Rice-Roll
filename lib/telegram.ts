@@ -69,7 +69,7 @@ export async function testTelegramConnection() {
   // Берём настройки
   const config = await telegramConfig()
   // Если не настроено — сообщаем об этом
-  if (!config) return { configured: false, botName: null as string | null }
+  if (!config) return { configured: false, botName: null as string | null, orderNotificationsEnabled: false }
   // Запрашиваем у Telegram информацию о боте
   const result = await telegramRequest<TelegramApiResponse>(config, "getMe")
   // Имя бота
@@ -77,13 +77,13 @@ export async function testTelegramConnection() {
   // Username бота с @
   const username = result.result?.username ? `@${result.result.username}` : ""
   // Возвращаем статус и название бота
-  return { configured: true, botName: [firstName, username].filter(Boolean).join(" ") || "Бот подключён" }
+  return { configured: true, botName: [firstName, username].filter(Boolean).join(" ") || "Бот подключён", orderNotificationsEnabled: config.orderNotificationsEnabled }
 }
 
 // Отправляет уведомление о новом заказе в Telegram
-export async function sendTelegramOrder(order: OrderForNotification, options: { force?: boolean } = {}) {
+export async function sendTelegramOrder(order: OrderForNotification) {
   const config = await telegramConfig()
-  if (!config || (!options.force && !config.orderNotificationsEnabled)) return false
+  if (!config || !config.orderNotificationsEnabled) return false
   const { settings } = await getStoreContext()
 
   // Готовим значения для переменных шаблона
@@ -148,8 +148,8 @@ export async function sendTelegramOrder(order: OrderForNotification, options: { 
 export async function sendTelegramTestMessage() {
   // Загружаем настройки
   const config = await telegramConfig()
-  // Без настроек отправить нельзя
-  if (!config) throw new Error("Telegram notification is not configured")
+  // Без настроек или при выключенном плагине отправлять нельзя
+  if (!config || !config.orderNotificationsEnabled) throw new Error("Telegram notification plugin is disabled or not configured")
   // Название магазина для тестового текста
   const { settings } = await getStoreContext()
   // Отправляем короткое тестовое сообщение

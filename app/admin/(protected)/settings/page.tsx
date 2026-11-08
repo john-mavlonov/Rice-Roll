@@ -1,14 +1,8 @@
 // Сообщения об успехе и ошибках
 import Link from "next/link"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
-import { BrandPaletteControls } from "@/components/admin/brand-palette-controls"
-import { ThemeAppearanceControls } from "@/components/admin/theme-appearance-controls"
 // Поле загрузки изображения по ссылке или файлом
 import { ImageUrlField } from "@/components/admin/image-fields"
-// Кнопка проверки Telegram
-import { TelegramTestButton } from "@/components/admin/telegram-test-button"
-// Редактор шаблона сообщения о заказе
-import { TelegramTemplateEditor } from "@/components/admin/telegram-template-editor"
 // Кнопка
 import { Button } from "@/components/ui/button"
 // Доступное поле формы и его подпись
@@ -25,17 +19,12 @@ import { prisma } from "@/lib/db"
 import { getStoreContext } from "@/lib/storefront"
 // Настраиваемый адрес панели
 import { getAdminPath } from "@/lib/admin-path"
-// Чтение сохранённых ключей интеграций
-import { getIntegrationConfig } from "@/lib/integrations"
 // Список часовых поясов для выпадающего списка
 import { getTimeZoneOptions } from "@/lib/time-zones"
-// Допустимые варианты иконки кнопки внешнего чата
-import { CONTACT_WIDGET_ICON_OPTIONS, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
-import { ContactWidgetSvgControls } from "@/components/admin/contact-widget-svg-controls"
 // Страницы, на которых можно скрыть футер, и разбор настройки
 import { parseStoreFooterVisibility, STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 // Серверные действия: сохранение каждого раздела настроек
-import { updateAdminPathAction, updateFooterVisibilityAction, updateIntegrationSettingsAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
+import { updateAdminPathAction, updateFooterVisibilityAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -61,18 +50,14 @@ function intervalText(value: unknown) {
 export default async function AdminSettingsPage({ searchParams }: { searchParams: SearchParams }) {
   // Читаем параметры адреса
   const params = await searchParams
-  // Параллельно загружаем настройки, часы работы и интеграции
-  const [context, hours, integrations, adminPath, palettes] = await Promise.all([
+  // Параллельно загружаем настройки магазина, расписание и адрес панели
+  const [context, hours, adminPath] = await Promise.all([
     getStoreContext(),
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
-    getIntegrationConfig(),
     getAdminPath(),
-    prisma.brandPalette.findMany({ orderBy: { updatedAt: "desc" }, take: 24, select: { id: true, name: true, primaryColor: true, secondaryColor: true, accentColor: true } }),
   ])
   // Часы работы по номеру дня недели для быстрого доступа
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
-  // Подключён ли Telegram
-  const telegramConfigured = Boolean(integrations.telegramBotToken && integrations.telegramChatId)
   // Основные настройки
   const { settings, payment } = context
   // Варианты часовых поясов; если сохранённого нет в списке — берём Москву
@@ -80,12 +65,11 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const selectedTimeZone = timeZoneOptions.some((option) => option.value === settings.timeZone) ? settings.timeZone : "Europe/Moscow"
   // На каких страницах показывать футер
   const footerVisibility = parseStoreFooterVisibility(settings.footerVisibility)
-  const customContactWidgetSvg = sanitizeContactWidgetSvg(settings.contactWidgetCustomSvg ?? "")
 
   return (
     <div>
       {/* Заголовок страницы */}
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, бренд, расписание и оплата. Доставка, самовывоз и предзаказы настраиваются в разделе «Плагины».</p></header>
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, расписание и оплата. Цвета, логотип и иконки находятся в разделе «Тема», Telegram и плашка статуса — в «Плагинах».</p></header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
 
@@ -111,36 +95,11 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             {/* Название и телефон */}
             <div><Label htmlFor="store-name">Название магазина</Label><Input id="store-name" name="name" required maxLength={100} defaultValue={settings.name} className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Название обновится на витрине, в метаданных и сохранённых текстах; новые номера заказов получат его префикс. Номера уже оформленных заказов останутся прежними, чтобы сохранить ссылки и историю.</p></div>
             <div><Label htmlFor="store-phone">Телефон</Label><Input id="store-phone" name="phone" type="tel" maxLength={32} defaultValue={settings.phone} className="mt-2" placeholder="+7 900 000-00-00" /></div>
-            {/* Подпись под названием */}
-            <div className="md:col-span-2"><Label htmlFor="store-brand-subtitle">Подпись под названием</Label><Input id="store-brand-subtitle" name="brandSubtitle" maxLength={80} defaultValue={settings.brandSubtitle} className="mt-2" placeholder="SUSHI ATELIER" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Показывается под названием в шапке и футере; на обложке баннера не отображается.</p></div>
-            {/* Слоган */}
-            <div className="md:col-span-2"><Label htmlFor="store-tagline">Короткий слоган</Label><Input id="store-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} className="mt-2" /></div>
             {/* Ссылки на соцсети */}
             <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
             <div><Label htmlFor="store-vk">VK URL</Label><Input id="store-vk" name="vkUrl" type="url" defaultValue={settings.vkUrl ?? ""} className="mt-2" placeholder="https://vk.com/…" /></div>
-            <div><Label htmlFor="store-telegram">Telegram URL</Label><Input id="store-telegram" name="telegramUrl" type="url" defaultValue={settings.telegramUrl ?? ""} className="mt-2" placeholder="https://t.me/…" /></div>
             <div><Label htmlFor="store-whatsapp">WhatsApp URL</Label><Input id="store-whatsapp" name="whatsappUrl" type="url" defaultValue={settings.whatsappUrl ?? ""} className="mt-2" placeholder="https://wa.me/…" /></div>
             <div><Label htmlFor="store-youtube">YouTube URL</Label><Input id="store-youtube" name="youtubeUrl" type="url" defaultValue={settings.youtubeUrl ?? ""} className="mt-2" placeholder="https://youtube.com/…" /></div>
-            <fieldset className="md:col-span-2 grid gap-4 rounded-2xl border border-border/70 p-4 sm:grid-cols-2">
-              <legend className="px-1 text-xs font-semibold">Плавающая кнопка внешнего чата</legend>
-              <div className="sm:col-span-2">
-                <label htmlFor="contact-widget-enabled" className="flex items-start gap-3 rounded-xl bg-secondary/40 p-4">
-                  <input id="contact-widget-enabled" name="contactWidgetEnabled" type="checkbox" defaultChecked={settings.contactWidgetEnabled} className="mt-1 size-4 accent-[var(--store-primary)]" />
-                  <span><strong className="text-sm">Показывать кнопку внизу справа</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Кнопка откроет указанный сайт в новой вкладке. Встроенного чата на сайте не будет.</span></span>
-                </label>
-              </div>
-              <div><Label htmlFor="contact-widget-url">Ссылка на чат или контакт</Label><Input id="contact-widget-url" name="contactWidgetUrl" type="url" maxLength={2048} defaultValue={settings.contactWidgetUrl} className="mt-2" placeholder="https://t.me/…" /><p className="mt-2 text-xs text-muted-foreground">При включённой кнопке нужна ссылка с http:// или https://.</p></div>
-              <div><Label htmlFor="contact-widget-icon">Иконка кнопки</Label><select id="contact-widget-icon" name="contactWidgetIcon" defaultValue={settings.contactWidgetIcon} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">{CONTACT_WIDGET_ICON_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><p className="mt-2 text-xs text-muted-foreground">В том числе фирменный значок Telegram.</p></div>
-              <ContactWidgetSvgControls
-                initialSvg={customContactWidgetSvg}
-                initialColor={settings.contactWidgetCustomSvgColor}
-                initialSize={settings.contactWidgetCustomSvgSize}
-                initialOffsetX={settings.contactWidgetCustomSvgOffsetX}
-                initialOffsetY={settings.contactWidgetCustomSvgOffsetY}
-                hasStoredSvg={Boolean(settings.contactWidgetCustomSvg)}
-              />
-              <div className="sm:col-span-2"><Label htmlFor="contact-widget-label">Подпись кнопки</Label><Input id="contact-widget-label" name="contactWidgetLabel" maxLength={60} defaultValue={settings.contactWidgetLabel} className="mt-2" placeholder="Заказать через бота" /><p className="mt-2 text-xs leading-5 text-muted-foreground">На телефоне показывается компактная иконка; на широком экране — значок и эта подпись.</p></div>
-            </fieldset>
             {/* Email для связи */}
             <div><Label htmlFor="store-email">Email для связи</Label><Input id="store-email" name="email" type="email" maxLength={254} defaultValue={settings.email} className="mt-2" placeholder="hello@example.com" /></div>
             {/* Заметка в футере */}
@@ -151,21 +110,10 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             {/* Текст блока «О нас» */}
             <div className="md:col-span-2"><Label htmlFor="store-about-text">Текст блока «О нас»</Label><Textarea id="store-about-text" name="aboutText" maxLength={2000} defaultValue={settings.aboutText} className="mt-2 min-h-24" /></div>
           </div>
-          {/* Логотип */}
-          <div><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
-          {/* Цвета бренда и сохранённые комбинации */}
-          <BrandPaletteControls initialColors={{ primaryColor: settings.primaryColor, secondaryColor: settings.secondaryColor, accentColor: settings.accentColor }} palettes={palettes} />
-          {/* Тёмная тема, фон, футер и переключатель тем */}
-          <ThemeAppearanceControls values={{ darkPrimaryColor: settings.darkPrimaryColor, darkSecondaryColor: settings.darkSecondaryColor, darkAccentColor: settings.darkAccentColor, lightBackgroundMode: settings.lightBackgroundMode, lightBackgroundColor: settings.lightBackgroundColor, lightBackgroundColor2: settings.lightBackgroundColor2, lightBackgroundAngle: settings.lightBackgroundAngle, darkBackgroundMode: settings.darkBackgroundMode, darkBackgroundColor: settings.darkBackgroundColor, darkBackgroundColor2: settings.darkBackgroundColor2, darkBackgroundAngle: settings.darkBackgroundAngle, footerColorLight: settings.footerColorLight, footerColorDark: settings.footerColorDark, defaultTheme: settings.defaultTheme, themeToggleEnabled: settings.themeToggleEnabled }} />
           <label className="flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm">
             <input type="checkbox" name="acceptingOrders" defaultChecked={settings.acceptingOrders} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" />
             <span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время. Предзаказы настраиваются отдельно в разделе «Плагины».</span></span>
           </label>
-          {/* Настройка верхней плашки со статусом */}
-          <fieldset className="grid gap-4 rounded-2xl border border-border/70 p-4 md:grid-cols-2"><legend className="px-1 text-xs font-semibold">Плашка режима работы</legend>
-            <div><Label htmlFor="status-banner-mode">Когда показывать</Label><select id="status-banner-mode" name="statusBannerMode" required defaultValue={settings.statusBannerMode} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="ALWAYS">Показывать всегда</option><option value="OPEN">Только во время работы</option><option value="CLOSED">Только в нерабочее время</option><option value="HIDDEN">Не показывать</option></select><p className="mt-2 text-xs leading-5 text-muted-foreground">Режим учитывает расписание и состояние приёма заказов.</p></div>
-            <div><Label htmlFor="status-banner-text">Текст плашки</Label><Input id="status-banner-text" name="statusBannerText" maxLength={180} defaultValue={settings.statusBannerText} placeholder="Пустое поле показывает текущий статус" className="mt-2" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Оставьте пустым, чтобы автоматически показывать статус ресторана.</p></div>
-          </fieldset>
           <Button type="submit" className="rounded-full">Сохранить оформление</Button>
         </form>
       </section>
@@ -224,30 +172,6 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         </form>
       </section>
 
-      {/* Раздел 6: интеграции (Telegram и Яндекс Карты) */}
-      <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПОДКЛЮЧЕНИЯ</p><h2 className="font-display mt-2 text-2xl">Telegram</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Токен шифруется перед сохранением в SQLite и не показывается после сохранения. Геокодер адресов настраивается в плагине «Доставка».</p></div>
-        <form action={updateIntegrationSettingsAction} className="flex flex-col gap-6">
-          <div className="grid gap-5">
-            {/* Карточка Telegram */}
-            <section className="flex flex-col gap-4 rounded-2xl border border-border/70 p-4 sm:p-5">
-              <div><h3 className="font-semibold">Telegram Bot API</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Тестовое сообщение отправится в указанный чат.</p></div>
-              {/* Токен бота: сохранённое значение не показывается */}
-              <div className="flex flex-col gap-2"><Label htmlFor="telegram-bot-token">Токен бота</Label><Input id="telegram-bot-token" name="telegramBotToken" type="password" autoComplete="new-password" maxLength={256} placeholder={telegramConfigured ? "Токен сохранён — оставьте пустым, чтобы не менять" : "Токен от BotFather"} /><p className="text-[11px] text-muted-foreground">{telegramConfigured ? "Токен сохранён и скрыт." : "Токен останется только на сервере."}</p></div>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramBotToken" className="size-4" />Удалить сохранённый токен</label>
-              {/* Chat ID или имя канала */}
-              <div className="flex flex-col gap-2"><Label htmlFor="telegram-chat-id">Chat ID или @канал</Label><Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @restaurant_orders" /></div>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramChatId" className="size-4" />Очистить chat ID</label>
-              <label className="flex items-start gap-3 rounded-xl bg-secondary/40 p-4"><input type="checkbox" name="telegramOrderNotificationsEnabled" defaultChecked={integrations.telegramOrderNotificationsEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong className="text-sm">Отправлять уведомления о новых заказах</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Владелец получит подробное сообщение по сохранённому шаблону. Тестовое сообщение можно отправить отдельно.</span></span></label>
-              {/* Статус подключения и кнопка тестового сообщения */}
-              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${telegramConfigured ? "text-foreground" : "text-muted-foreground"}`}>{telegramConfigured ? "Бот настроен." : "Бот пока не подключён."}</p><TelegramTestButton configured={telegramConfigured} /></div>
-            </section>
-          </div>
-          {/* Редактор шаблона сообщения о новом заказе */}
-          <TelegramTemplateEditor initialTemplate={integrations.telegramOrderTemplate} storeName={settings.name} />
-          <Button type="submit" className="w-fit rounded-full">Сохранить интеграции</Button>
-        </form>
-      </section>
     </div>
   )
 }

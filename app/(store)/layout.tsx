@@ -35,9 +35,11 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     ? getRestaurantStatus(context.settings, context.workingHours)
     : { isOpen: false, label: "Меню появится после настройки SQLite", nextOpening: null }
   const statusBannerMode = context.settings.statusBannerMode
-  const showStatusBanner = statusBannerMode === "ALWAYS"
+  const showStatusBanner = context.settings.statusBannerEnabled && (
+    statusBannerMode === "ALWAYS"
     || (statusBannerMode === "OPEN" && status.isOpen)
     || (statusBannerMode === "CLOSED" && !status.isOpen)
+  )
   const statusBannerText = context.settings.statusBannerText.trim()
     || (context.databaseReady ? status.label : "Готовим после заказа · самовывоз")
 

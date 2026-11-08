@@ -282,6 +282,8 @@ model StoreSettings {
   acceptingOrders               Boolean  @default(true)
   // Часовой пояс ресторана
   timeZone                      String   @default("Europe/Moscow")
+  // Включён ли плагин верхней плашки статуса
+  statusBannerEnabled           Boolean  @default(true)
   // Когда показывать плашку статуса
   statusBannerMode              String   @default("ALWAYS")
   // Текст плашки статуса

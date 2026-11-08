@@ -33,6 +33,11 @@ export async function POST() {
       return NextResponse.json({ error: "Добавьте токен бота и chat ID в настройках администратора." }, { status: 400, headers: { "Cache-Control": "no-store" } })
     }
 
+    if (!result.orderNotificationsEnabled) {
+      await logAppEvent({ level: "WARN", category: "notifications", event: "telegram.test.plugin_disabled", message: "Telegram test requested while the plugin is disabled.", route: "/api/admin/telegram/test", statusCode: 409 })
+      return NextResponse.json({ error: "Сначала включите плагин Telegram." }, { status: 409, headers: { "Cache-Control": "no-store" } })
+    }
+
     // Отправляем тестовое сообщение
     await sendTelegramTestMessage()
     // Записываем успех

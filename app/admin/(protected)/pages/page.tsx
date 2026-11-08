@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react"
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { InfoPageRichEditor } from "@/components/admin/info-page-rich-editor"
 // Статус публикации
 import { Badge } from "@/components/ui/badge"
 // Кнопка
@@ -11,8 +12,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 // Подпись к полю
 import { Label } from "@/components/ui/label"
-// Многострочное поле ввода
-import { Textarea } from "@/components/ui/textarea"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
 // Серверные действия: удаление и сохранение страницы
@@ -37,8 +36,8 @@ function InfoPageForm({ page, idPrefix }: { page: PageValues; idPrefix: string }
       <div><Label htmlFor={`${idPrefix}-title`}>Заголовок</Label><Input id={`${idPrefix}-title`} name="title" required minLength={2} maxLength={120} defaultValue={page.title} className="mt-2" placeholder="О компании" /></div>
       {/* Адрес страницы; если пусто — создаётся из заголовка */}
       <div><Label htmlFor={`${idPrefix}-slug`}>Адрес страницы</Label><Input id={`${idPrefix}-slug`} name="slug" maxLength={80} defaultValue={page.slug} className="mt-2" placeholder="about" /><p className="mt-2 text-xs text-muted-foreground">Оставьте пустым — адрес создастся из заголовка.</p></div>
-      {/* Текст страницы с подсказкой по разметке */}
-      <div className="md:col-span-2"><Label htmlFor={`${idPrefix}-content`}>Текст</Label><Textarea id={`${idPrefix}-content`} name="content" rows={10} maxLength={20000} defaultValue={page.content} className="mt-2" /><p className="mt-2 text-xs text-muted-foreground">Абзацы разделяйте пустой строкой. Строка, начинающаяся с «## », станет подзаголовком.</p></div>
+      {/* Мини-редактор сохраняет безопасную HTML-разметку страницы */}
+      <div className="md:col-span-2"><Label>Текст страницы</Label><div className="mt-2"><InfoPageRichEditor initialContent={page.content} /></div></div>
       {/* Порядок в списке и в футере */}
       <div><Label htmlFor={`${idPrefix}-order`}>Порядок</Label><Input id={`${idPrefix}-order`} name="sortOrder" type="number" min={0} max={10000} defaultValue={page.sortOrder} className="mt-2" /></div>
       {/* Переключатели: опубликована ли страница и есть ли ссылка в футере */}

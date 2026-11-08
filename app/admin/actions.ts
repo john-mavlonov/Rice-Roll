@@ -39,6 +39,7 @@ import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 import { replaceBrandName } from "@/lib/brand"
 // Разрешённые иконки плавающей кнопки
 import { CONTACT_WIDGET_SVG_MAX_BYTES, isContactWidgetIcon, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
+import { getInfoPageTextLength, sanitizeInfoPageContent } from "@/lib/info-page-content"
 
 // Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
 function redirect(destination: string): never {
@@ -402,9 +403,10 @@ export async function deleteCategoryAction(formData: FormData) {
 export async function updateAdminPathAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
+  const currentAdminPath = await getAdminPath()
   // Нормализуем и проверяем путь из формы
   const adminPath = normalizeAdminPath(field(formData, "adminPath"))
-  if (!adminPath) redirect("/admin/settings?error=admin-path")
+  if (!adminPath) redirect(`${currentAdminPath}/settings?error=admin-path`)
 
   // Не занимаем адрес уже созданной информационной страницы
   if (adminPath !== "/admin") {
@@ -412,7 +414,7 @@ export async function updateAdminPathAction(formData: FormData) {
       where: { slug: adminPath.slice(1) },
       select: { id: true },
     })
-    if (conflictingPage) redirect("/admin/settings?error=admin-path-conflict")
+    if (conflictingPage) redirect(`${currentAdminPath}/settings?error=admin-path-conflict`)
   }
 
   // Настройка хранится отдельно от пользовательских данных и не меняет каталог
@@ -430,20 +432,73 @@ export async function updateAdminPathAction(formData: FormData) {
 export async function updateStoreSettingsAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
-  // Читаем все поля формы
+  const adminPath = await getAdminPath()
   const name = field(formData, "name")
-  const brandSubtitle = field(formData, "brandSubtitle")
-  const tagline = field(formData, "tagline")
   const aboutTitle = field(formData, "aboutTitle")
   const aboutText = field(formData, "aboutText")
   const phone = field(formData, "phone")
   const instagramUrl = field(formData, "instagramUrl")
   const vkUrl = field(formData, "vkUrl")
-  const telegramUrl = field(formData, "telegramUrl")
   const whatsappUrl = field(formData, "whatsappUrl")
   const youtubeUrl = field(formData, "youtubeUrl")
   const email = field(formData, "email")
   const footerNote = field(formData, "footerNote")
+  const timeZone = field(formData, "timeZone")
+  // Проверка длины текстовых полей
+  const validText = name.length >= 2 && name.length <= 100 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32
+  // Ссылки на соцсети должны быть https или пустыми
+  const validUrls = [instagramUrl, vkUrl, whatsappUrl, youtubeUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
+  // Проверка email и текста футера
+  const validContacts = email.length <= 254 && (!email || z.string().email().safeParse(email).success) && footerNote.length <= 240
+  // Проверка часового пояса
+  let validTimeZone = false
+  try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
+  if (!validText || !validUrls || !validContacts || !validTimeZone) redirect(`${adminPath}/settings?error=check-fields`)
+
+  // Читаем прежний бренд, чтобы синхронно обновить подписи в теме и тексты витрины
+  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, brandSubtitle: true, tagline: true } })
+  const previousName = currentSettings?.name || "NAMI"
+  const updateBrandCopy = (value: string) => replaceBrandName(value, previousName, name)
+  // Контакты и данные магазина; пустые соцсети сохраняем как null
+  const storeSettingsData = {
+    name,
+    brandSubtitle: updateBrandCopy(currentSettings?.brandSubtitle ?? ""),
+    tagline: updateBrandCopy(currentSettings?.tagline ?? ""),
+    aboutTitle: updateBrandCopy(aboutTitle),
+    aboutText: updateBrandCopy(aboutText),
+    phone,
+    instagramUrl: instagramUrl || null,
+    vkUrl: vkUrl || null,
+    whatsappUrl: whatsappUrl || null,
+    youtubeUrl: youtubeUrl || null,
+    email,
+    footerNote: updateBrandCopy(footerNote),
+    acceptingOrders: formData.get("acceptingOrders") === "on",
+    timeZone,
+  }
+  // Сохраняем настройки и связанные тексты атомарно
+  await prisma.$transaction(async (tx) => {
+    await tx.storeSettings.upsert({
+      where: { id: "default" },
+      create: { id: "default", ...storeSettingsData },
+      update: storeSettingsData,
+    })
+    if (previousName !== name) await replaceStoredBrandCopy(tx, previousName, name)
+  })
+  // Записываем событие
+  await logAppEvent({ level: "INFO", category: "admin", event: "store.brand_updated", message: "Store brand and public settings were updated.", route: "admin.settings" })
+  // Обновляем витрину
+  refreshStorefront()
+  revalidatePath(`${adminPath}/settings`)
+  redirect(`${adminPath}/settings?saved=1`)
+}
+
+// Сохраняет оформление и плавающую кнопку отдельно от рабочих настроек магазина.
+export async function updateThemeSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const brandSubtitle = field(formData, "brandSubtitle")
+  const tagline = field(formData, "tagline")
   const logoUrl = field(formData, "logoUrl")
   const primaryColor = field(formData, "primaryColor")
   const secondaryColor = field(formData, "secondaryColor")
@@ -463,9 +518,6 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const footerColorDark = field(formData, "footerColorDark")
   const defaultTheme = field(formData, "defaultTheme")
   const themeToggleEnabled = formData.get("themeToggleEnabled") === "on"
-  const timeZone = field(formData, "timeZone")
-  const statusBannerMode = field(formData, "statusBannerMode")
-  const statusBannerText = field(formData, "statusBannerText")
   const contactWidgetEnabled = formData.get("contactWidgetEnabled") === "on"
   const contactWidgetUrl = field(formData, "contactWidgetUrl")
   const contactWidgetIcon = field(formData, "contactWidgetIcon")
@@ -475,61 +527,36 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const contactWidgetCustomSvgSize = Number(field(formData, "contactWidgetCustomSvgSize"))
   const contactWidgetCustomSvgOffsetX = Number(field(formData, "contactWidgetCustomSvgOffsetX"))
   const contactWidgetCustomSvgOffsetY = Number(field(formData, "contactWidgetCustomSvgOffsetY"))
-  if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect("/admin/settings?error=contact-widget-svg")
-  if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect("/admin/settings?error=contact-widget-svg")
-  // Проверка длины текстовых полей
-  const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32
-  // Ссылки на соцсети должны быть https или пустыми
-  const validUrls = [instagramUrl, vkUrl, telegramUrl, whatsappUrl, youtubeUrl].every((value) => !value || (() => { try { return new URL(value).protocol === "https:" } catch { return false } })())
-  // Проверка email и текста футера
-  const validContacts = email.length <= 254 && (!email || z.string().email().safeParse(email).success) && footerNote.length <= 240
-  // Проверка режима плашки статуса
-  const validStatusBanner = ["ALWAYS", "OPEN", "CLOSED", "HIDDEN"].includes(statusBannerMode) && statusBannerText.length <= 180
-  // Ссылка кнопки связи должна вести на сайт по HTTP(S); для включённой кнопки она обязательна
+
+  if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect(`${adminPath}/theme?error=contact-widget-svg`)
+  if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect(`${adminPath}/theme?error=contact-widget-svg`)
+
+  const validText = brandSubtitle.length <= 80 && tagline.length <= 180
+  const validColors = [primaryColor, secondaryColor, accentColor, darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
+  const validFooterColors = [footerColorLight, footerColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
+  const validBackgrounds = ["DEFAULT", "SOLID", "GRADIENT"].includes(lightBackgroundMode) && ["DEFAULT", "SOLID", "GRADIENT"].includes(darkBackgroundMode) && [lightBackgroundAngle, darkBackgroundAngle].every((angle) => Number.isInteger(angle) && angle >= 0 && angle <= 360)
+  const validDefaultTheme = ["light", "dark", "system"].includes(defaultTheme)
   const validContactWidgetUrl = contactWidgetUrl.length <= 2048 && (!contactWidgetUrl || (() => { try { const url = new URL(contactWidgetUrl); return url.protocol === "https:" || url.protocol === "http:" } catch { return false } })()) && (!contactWidgetEnabled || Boolean(contactWidgetUrl))
   const validContactWidgetIcon = isContactWidgetIcon(contactWidgetIcon)
   const validContactWidgetLabel = contactWidgetLabel.length <= 60
   const maxSvgOffset = Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 ? Math.max(0, Math.floor(56 / (2 * Math.SQRT2) - contactWidgetCustomSvgSize / 2)) : -1
-  const validContactWidgetSvgAppearance = /^#[0-9a-f]{6}$/i.test(contactWidgetCustomSvgColor) && Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 && Number.isInteger(contactWidgetCustomSvgOffsetX) && Number.isInteger(contactWidgetCustomSvgOffsetY) && Math.abs(contactWidgetCustomSvgOffsetX) <= maxSvgOffset && Math.abs(contactWidgetCustomSvgOffsetY) <= maxSvgOffset
-  // Проверка часового пояса
-  let validTimeZone = false
-  // Если браузерный API принимает пояс — он существует
-  try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
-  // Проверка тёмной палитры, фона, футера и темы по умолчанию
-  const validThemeColors = [darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
-  const validFooterColors = [footerColorLight, footerColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
-  const validBackgrounds = ["DEFAULT", "SOLID", "GRADIENT"].includes(lightBackgroundMode) && ["DEFAULT", "SOLID", "GRADIENT"].includes(darkBackgroundMode) && [lightBackgroundAngle, darkBackgroundAngle].every((angle) => Number.isInteger(angle) && angle >= 0 && angle <= 360)
-  const validDefaultTheme = ["light", "dark", "system"].includes(defaultTheme)
-  if (!validThemeColors || !validFooterColors || !validBackgrounds || !validDefaultTheme) redirect("/admin/settings?error=check-fields")
-  if (!validContactWidgetSvgAppearance) redirect("/admin/settings?error=contact-widget-appearance")
-  // Если хоть одна проверка не пройдена (включая цвета и логотип) — ошибка
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !validStatusBanner || !validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel || !hexColorSchema.safeParse(primaryColor).success || !hexColorSchema.safeParse(secondaryColor).success || !hexColorSchema.safeParse(accentColor).success || !localImage(logoUrl)) redirect("/admin/settings?error=check-fields")
+  const validSvgAppearance = /^#[0-9a-f]{6}$/i.test(contactWidgetCustomSvgColor) && Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 && Number.isInteger(contactWidgetCustomSvgOffsetX) && Number.isInteger(contactWidgetCustomSvgOffsetY) && Math.abs(contactWidgetCustomSvgOffsetX) <= maxSvgOffset && Math.abs(contactWidgetCustomSvgOffsetY) <= maxSvgOffset
 
-  // Читаем прежнее название, чтобы синхронно заменить его в сохранённом контенте
-  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, contactWidgetCustomSvg: true } })
-  const previousName = currentSettings?.name || "NAMI"
-  const updateBrandCopy = (value: string) => replaceBrandName(value, previousName, name)
+  if (!validColors || !validFooterColors || !validBackgrounds || !validDefaultTheme || !validText || !localImage(logoUrl)) redirect(`${adminPath}/theme?error=check-fields`)
+  if (!validSvgAppearance) redirect(`${adminPath}/theme?error=contact-widget-appearance`)
+  if (!validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel) redirect(`${adminPath}/theme?error=check-fields`)
+
+  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { contactWidgetCustomSvg: true } })
   let contactWidgetCustomSvg = formData.get("clearContactWidgetCustomSvg") === "on" ? null : currentSettings?.contactWidgetCustomSvg ?? null
   if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0) {
     const sanitizedSvg = sanitizeContactWidgetSvg(await contactWidgetSvgFile.text())
-    if (!sanitizedSvg) redirect("/admin/settings?error=contact-widget-svg")
+    if (!sanitizedSvg) redirect(`${adminPath}/theme?error=contact-widget-svg`)
     contactWidgetCustomSvg = sanitizedSvg
   }
-  // Контакты и брендинг; пустые соцсети сохраняем как null
-  const storeSettingsData = {
-    name,
-    brandSubtitle: updateBrandCopy(brandSubtitle),
-    tagline: updateBrandCopy(tagline),
-    aboutTitle: updateBrandCopy(aboutTitle),
-    aboutText: updateBrandCopy(aboutText),
-    phone,
-    instagramUrl: instagramUrl || null,
-    vkUrl: vkUrl || null,
-    telegramUrl: telegramUrl || null,
-    whatsappUrl: whatsappUrl || null,
-    youtubeUrl: youtubeUrl || null,
-    email,
-    footerNote: updateBrandCopy(footerNote),
+
+  const themeSettings = {
+    brandSubtitle,
+    tagline,
     logoUrl: logoUrl || null,
     primaryColor,
     secondaryColor,
@@ -549,10 +576,6 @@ export async function updateStoreSettingsAction(formData: FormData) {
     footerColorDark,
     defaultTheme,
     themeToggleEnabled,
-    acceptingOrders: formData.get("acceptingOrders") === "on",
-    timeZone,
-    statusBannerMode,
-    statusBannerText: updateBrandCopy(statusBannerText),
     contactWidgetEnabled,
     contactWidgetUrl,
     contactWidgetIcon,
@@ -563,29 +586,25 @@ export async function updateStoreSettingsAction(formData: FormData) {
     contactWidgetCustomSvgOffsetY,
     contactWidgetLabel,
   }
-  // Сохраняем настройки и связанные тексты атомарно
-  await prisma.$transaction(async (tx) => {
-    await tx.storeSettings.upsert({
-      where: { id: "default" },
-      create: { id: "default", ...storeSettingsData },
-      update: storeSettingsData,
-    })
-    if (previousName !== name) await replaceStoredBrandCopy(tx, previousName, name)
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", ...themeSettings },
+    update: themeSettings,
   })
-  // Записываем событие
-  await logAppEvent({ level: "INFO", category: "admin", event: "store.brand_updated", message: "Store brand and public settings were updated.", route: "admin.settings" })
-  // Обновляем витрину
+
+  await logAppEvent({ level: "INFO", category: "admin", event: "store.theme_updated", message: "Store theme settings were updated.", route: "admin.theme" })
   refreshStorefront()
-  // Возвращаем на страницу настроек
-  redirect("/admin/settings?saved=1")
+  revalidatePath(`${adminPath}/theme`)
+  redirect(`${adminPath}/theme?saved=1`)
 }
 
-// Сохраняет выбранные цвета для повторного применения в настройках бренда.
+// Сохраняет выбранные цвета для повторного применения в настройках темы.
 export async function saveBrandPaletteAction(
   _previousState: { status: "idle" | "success" | "error"; message: string },
   formData: FormData,
 ): Promise<{ status: "idle" | "success" | "error"; message: string }> {
   await requireAdmin()
+  const adminPath = await getAdminPath()
   const name = field(formData, "brandPaletteName")
   const primaryColor = field(formData, "primaryColor")
   const secondaryColor = field(formData, "secondaryColor")
@@ -606,7 +625,7 @@ export async function saveBrandPaletteAction(
     return { status: "error", message: "Не удалось сохранить палитру. Попробуйте ещё раз." }
   }
 
-  revalidatePath("/admin/settings")
+  revalidatePath(`${adminPath}/theme`)
   return { status: "success", message: "Палитра сохранена. Вы можете продолжить экспериментировать." }
 }
 
@@ -614,6 +633,7 @@ export async function saveBrandPaletteAction(
 export async function updateFooterVisibilityAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
+  const adminPath = await getAdminPath()
   // Собираем объект {ключ страницы: показывать ли}
   const footerVisibility = Object.fromEntries(
     STORE_FOOTER_PAGES.map(({ key }) => [key, formData.get(`footer-${key}`) === "on"]),
@@ -629,14 +649,15 @@ export async function updateFooterVisibilityAction(formData: FormData) {
   })
   // Обновляем витрину
   refreshStorefront()
-  // Возвращаем на страницу настроек
-  redirect("/admin/settings?saved=1")
+  revalidatePath(`${adminPath}/settings`)
+  redirect(`${adminPath}/settings?saved=1`)
 }
 
 // Настройки оплаты переводом
 export async function updatePaymentSettingsAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
+  const adminPath = await getAdminPath()
   // Читаем поля формы
   const bankName = field(formData, "bankName")
   const recipientName = field(formData, "recipientName")
@@ -645,7 +666,7 @@ export async function updatePaymentSettingsAction(formData: FormData) {
   const showInstructions = formData.get("showInstructions") === "on"
   const qrCodeImage = field(formData, "qrCodeImage")
   // Проверяем длины и безопасность картинки QR
-  if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) redirect("/admin/settings?error=payment")
+  if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) redirect(`${adminPath}/settings?error=payment`)
   // Создаём или обновляем настройки оплаты
   await prisma.paymentSettings.upsert({
     where: { id: "default" },
@@ -655,8 +676,8 @@ export async function updatePaymentSettingsAction(formData: FormData) {
   })
   // Обновляем витрину
   refreshStorefront()
-  // Возвращаем на страницу настроек
-  redirect("/admin/settings?saved=1")
+  revalidatePath(`${adminPath}/settings`)
+  redirect(`${adminPath}/settings?saved=1`)
 }
 
 // Разбирает строку интервалов вида "11:00-15:00, 17:00-23:00"
@@ -688,6 +709,7 @@ function parseIntervals(value: string) {
 export async function updateWorkingHoursAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
+  const adminPath = await getAdminPath()
   // Накопитель данных по дням
   const days = []
   // Разбираем 7 дней недели
@@ -704,7 +726,7 @@ export async function updateWorkingHoursAction(formData: FormData) {
     }
   } catch {
     // Ошибка в расписании
-    redirect("/admin/settings?error=hours")
+    redirect(`${adminPath}/settings?error=hours`)
   }
   // Сохраняем все 7 дней одной транзакцией
   await prisma.$transaction(days.map((day) => prisma.workingHours.upsert({
@@ -714,21 +736,21 @@ export async function updateWorkingHoursAction(formData: FormData) {
   })))
   // Обновляем витрину
   refreshStorefront()
-  // Возвращаем на страницу настроек
-  redirect("/admin/settings?saved=1")
+  revalidatePath(`${adminPath}/settings`)
+  redirect(`${adminPath}/settings?saved=1`)
 }
 
 // Настройки интеграций: Telegram и Яндекс
 export async function updateIntegrationSettingsAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
+  const adminPath = await getAdminPath()
   // Токен бота
   const telegramBotToken = field(formData, "telegramBotToken")
   // Идентификатор чата
   const telegramChatId = field(formData, "telegramChatId")
   // Шаблон сообщения (пробелы и переносы сохраняем)
   const telegramOrderTemplate = rawField(formData, "telegramOrderTemplate")
-  const telegramOrderNotificationsEnabled = formData.get("telegramOrderNotificationsEnabled") === "on"
   // Ключ Яндекса
   const yandexGeocoderApiKey = field(formData, "yandexGeocoderApiKey")
   // Флажки «очистить сохранённое значение»
@@ -745,16 +767,18 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Ключ Яндекса: допустимые символы и длина
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   // Неверные значения интеграций
-  if (!validTelegramToken || !validChatId || !validYandexKey) redirect("/admin/settings?error=integration")
+  if (!validTelegramToken || !validChatId || !validYandexKey) redirect(`${adminPath}/plugins/telegram?error=integration`)
   // Неверный шаблон
-  if (!validTelegramTemplate) redirect("/admin/settings?error=telegram-template")
+  if (!validTelegramTemplate) redirect(`${adminPath}/plugins/telegram?error=telegram-template`)
   // Для шифрования секретов нужен AUTH_SECRET длиной от 32 символов
   if ((telegramBotToken || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
-    redirect("/admin/settings?error=auth-secret")
+  redirect(`${adminPath}/plugins/telegram?error=auth-secret`)
+
   }
 
   // Текущие сохранённые настройки
   const current = await prisma.integrationSettings.findUnique({ where: { id: "default" } })
+  const telegramOrderNotificationsEnabled = current?.telegramOrderNotificationsEnabled ?? true
   // По умолчанию оставляем прежние зашифрованные значения
   let telegramBotTokenEncrypted = current?.telegramBotTokenEncrypted ?? null
   let yandexGeocoderKeyEncrypted = current?.yandexGeocoderKeyEncrypted ?? null
@@ -767,11 +791,12 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
     if (clearYandexGeocoderApiKey) yandexGeocoderKeyEncrypted = null
     else if (yandexGeocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(yandexGeocoderApiKey)
   } catch {
-    // Не удалось зашифровать — проблема с секретом
-    redirect("/admin/settings?error=auth-secret")
+  // Не удалось зашифровать — проблема с секретом
+  redirect(`${adminPath}/plugins/telegram?error=auth-secret`)
   }
 
   // Сохраняем настройки (секреты только в зашифрованном виде)
+
   await prisma.integrationSettings.upsert({
     where: { id: "default" },
     create: {
@@ -793,11 +818,37 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
     },
   })
   // Записываем событие (значения секретов в журнал не попадают)
-  await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Integration settings were updated; secret values are not stored in logs.", route: "admin.settings", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || clearTelegramBotToken) } })
+  await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Telegram plugin settings were updated; secret values are not stored in logs.", route: "admin.plugins.telegram", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || clearTelegramBotToken) } })
   // Обновляем витрину
   refreshStorefront()
-  // Возвращаем на страницу настроек
-  redirect("/admin/settings?saved=1")
+  revalidatePath(`${adminPath}/plugins/telegram`)
+  redirect(`${adminPath}/plugins/telegram?saved=1`)
+}
+
+// Сохраняет публичную ссылку Telegram из раздела Telegram-плагина.
+export async function updateTelegramContactUrlAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const telegramUrl = field(formData, "telegramUrl")
+  const validUrl = telegramUrl.length <= 2048 && (!telegramUrl || (() => {
+    try {
+      const url = new URL(telegramUrl)
+      return url.protocol === "https:" && ["t.me", "telegram.me"].includes(url.hostname.toLowerCase())
+    } catch {
+      return false
+    }
+  })())
+  if (!validUrl) redirect(`${adminPath}/plugins/telegram?error=telegram-url`)
+
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", telegramUrl: telegramUrl || null },
+    update: { telegramUrl: telegramUrl || null },
+  })
+  await logAppEvent({ level: "INFO", category: "admin", event: "store.telegram_link_updated", message: "Store Telegram contact URL was updated.", route: "admin.plugins.telegram" })
+  refreshStorefront()
+  revalidatePath(`${adminPath}/plugins/telegram`)
+  redirect(`${adminPath}/plugins/telegram?saved=1`)
 }
 
 // Создание и редактирование баннера главной страницы
@@ -924,8 +975,8 @@ export async function retryTelegramAction(formData: FormData) {
   if (!order) redirect("/admin/orders?error=not-found")
   // Пробуем отправить
   try {
-  // Явный ручной повтор не зависит от автоматического переключателя
-  const notificationSent = await sendTelegramOrder(order, { force: true })
+  // Повторная отправка также подчиняется переключателю плагина
+  const notificationSent = await sendTelegramOrder(order)
   if (!notificationSent) throw new Error("Telegram is not configured")
   // Отмечаем успешную отправку
   await prisma.order.update({ where: { id }, data: { telegramSentAt: new Date(), telegramError: null } })
@@ -1026,26 +1077,27 @@ const infoPageSchema = z.object({
   title: z.string().trim().min(2).max(120),
   // Адрес страницы (необязательный)
   slug: z.string().trim().max(80).optional().default(""),
-  // Содержимое до 20000 символов
-  content: z.string().max(20000),
+  // HTML после форматирования может быть длиннее видимого текста
+  content: z.string().max(120000),
   // Порядок показа
   sortOrder: z.coerce.number().int().min(0).max(10000),
 })
 
 // Сбрасывает кэш после изменения информационных страниц
-function refreshInfoPages() {
+function refreshInfoPages(adminPath: string) {
   // Сбрасываем данные витрины
   updateTag("nami-storefront")
   // Обновляем все страницы сайта
   revalidatePath("/", "layout")
-  // Обновляем список страниц в админке
-  revalidatePath("/admin/pages")
+  // Обновляем список страниц по настроенному адресу админки
+  revalidatePath(`${adminPath}/pages`)
 }
 
 // Создание и редактирование информационной страницы
 export async function saveInfoPageAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
+  const adminPath = await getAdminPath()
   // Проверяем поля формы
   const parsed = infoPageSchema.safeParse({
     id: rawField(formData, "id"),
@@ -1056,46 +1108,50 @@ export async function saveInfoPageAction(formData: FormData) {
     sortOrder: rawField(formData, "sortOrder") || "0",
   })
   // Неверные данные
-  if (!parsed.success) redirect("/admin/pages?error=check-fields")
+  if (!parsed.success) redirect(`${adminPath}/pages?error=check-fields`)
   // Распаковываем проверенные данные
   const { id, title, content, sortOrder } = parsed.data
+  const richContent = sanitizeInfoPageContent(content)
+  if (getInfoPageTextLength(richContent) > 20000) redirect(`${adminPath}/pages?error=check-fields`)
   // Адрес: из поля slug или из заголовка
   const slug = slugify(parsed.data.slug || title) || "page"
   // Адреса, которые заняты системными страницами или панелью управления
-  const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api", "uploads", ADMIN_NOT_FOUND_SLUG, (await getAdminPath()).slice(1)]
+  const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api", "uploads", ADMIN_NOT_FOUND_SLUG, adminPath.slice(1)]
   // Зарезервированный адрес использовать нельзя
-  if (reserved.includes(slug)) redirect("/admin/pages?error=slug-reserved")
+  if (reserved.includes(slug)) redirect(`${adminPath}/pages?error=slug-reserved`)
   // Проверяем, что адрес не занят другой страницей
   const duplicate = await prisma.infoPage.findFirst({ where: { slug, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })
   // Адрес занят
-  if (duplicate) redirect("/admin/pages?error=slug-in-use")
+  if (duplicate) redirect(`${adminPath}/pages?error=slug-in-use`)
   // Данные для сохранения
-  const data = { title, slug, content, sortOrder, isPublished: formData.get("isPublished") === "on", showInFooter: formData.get("showInFooter") === "on" }
+  const data = { title, slug, content: richContent, sortOrder, isPublished: formData.get("isPublished") === "on", showInFooter: formData.get("showInFooter") === "on" }
   // Обновляем или создаём
   if (id) await prisma.infoPage.update({ where: { id }, data })
   else await prisma.infoPage.create({ data })
   // Записываем событие
   await logAppEvent({ level: "INFO", category: "admin", event: id ? "page.updated" : "page.created", message: "Information page was saved.", route: "admin.pages", metadata: { slug } })
   // Обновляем кэш
-  refreshInfoPages()
-  // Возвращаем в список страниц
-  redirect("/admin/pages?saved=1")
+  refreshInfoPages(adminPath)
+  // Возвращаем в список страниц по настроенному адресу админки
+  revalidatePath(`${adminPath}/pages`)
+  redirect(`${adminPath}/pages?saved=1`)
 }
 
 // Удаление информационной страницы
 export async function deleteInfoPageAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
+  const adminPath = await getAdminPath()
   // Идентификатор страницы
   const id = rawField(formData, "id")
   // Должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) redirect("/admin/pages?error=invalid-id")
+  if (!z.string().uuid().safeParse(id).success) redirect(`${adminPath}/pages?error=invalid-id`)
   // Удаляем страницу; если её уже нет — не считаем ошибкой
   await prisma.infoPage.delete({ where: { id } }).catch(() => null)
   // Записываем событие
   await logAppEvent({ level: "INFO", category: "admin", event: "page.deleted", message: "Information page was deleted.", route: "admin.pages" })
   // Обновляем кэш
-  refreshInfoPages()
-  // Возвращаем в список страниц
-  redirect("/admin/pages?deleted=1")
+  refreshInfoPages(adminPath)
+  // Возвращаем в список страниц по настроенному адресу админки
+  redirect(`${adminPath}/pages?deleted=1`)
 }

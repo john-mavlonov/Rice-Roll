@@ -26,6 +26,7 @@ async function prepareUploadFile(file: File) {
 
   const objectUrl = URL.createObjectURL(file)
   const image = new window.Image()
+  image.crossOrigin = "anonymous"
 
   try {
     image.src = objectUrl
