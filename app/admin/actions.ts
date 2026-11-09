@@ -1078,10 +1078,13 @@ export async function updateAdminAccountAction(formData: FormData) {
   await signOut({ redirectTo: "/admin/login?accountUpdated=1" })
 }
 
+// Идентификаторы старых страниц из миграции и новых страниц из Prisma
+const infoPageIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+
 // Схема формы информационной страницы
 const infoPageSchema = z.object({
   // Идентификатор (пусто при создании)
-  id: z.string().uuid().optional().or(z.literal("")),
+  id: infoPageIdSchema.optional().or(z.literal("")),
   // Заголовок
   title: z.string().trim().min(2).max(120),
   // Адрес страницы (необязательный)
@@ -1153,8 +1156,8 @@ export async function deleteInfoPageAction(formData: FormData) {
   const adminPath = await getAdminPath()
   // Идентификатор страницы
   const id = rawField(formData, "id")
-  // Должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) redirect(`${adminPath}/pages?error=invalid-id`)
+  // Проверяем формат идентификатора страницы
+  if (!infoPageIdSchema.safeParse(id).success) redirect(`${adminPath}/pages?error=invalid-id`)
   // Удаляем страницу; если её уже нет — не считаем ошибкой
   await prisma.infoPage.delete({ where: { id } }).catch(() => null)
   // Записываем событие

@@ -4,6 +4,24 @@ import type { PublicWorkingHours, PublicStoreSettings } from "@/lib/storefront"
 // Один интервал работы: время открытия и закрытия в формате "ЧЧ:ММ"
 type Interval = { open: string; close: string }
 
+const timePartsFormatterCache = new Map<string, Intl.DateTimeFormat>()
+const localDateFormatterCache = new Map<string, Intl.DateTimeFormat>()
+const localTimeFormatterCache = new Map<string, Intl.DateTimeFormat>()
+const zonedClockFormatterCache = new Map<string, Intl.DateTimeFormat>()
+
+function getCachedFormatter(
+  cache: Map<string, Intl.DateTimeFormat>,
+  timeZone: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+) {
+  const cached = cache.get(timeZone)
+  if (cached) return cached
+  const formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone })
+  cache.set(timeZone, formatter)
+  return formatter
+}
+
 // Безопасно разбирает интервалы из JSON, отбрасывая некорректные
 function parseIntervals(value: unknown): Interval[] {
   // Если это не массив — интервалов нет
@@ -27,9 +45,7 @@ function parseIntervals(value: unknown): Interval[] {
 // Определяет день недели и минуты от начала суток в нужном часовом поясе
 function timeParts(date: Date, timeZone: string) {
   // Разбираем дату на части с учётом часового пояса
-  const parts = new Intl.DateTimeFormat("en-US", {
-    // Часовой пояс магазина
-    timeZone,
+  const parts = getCachedFormatter(timePartsFormatterCache, timeZone, "en-US", {
     // Короткое название дня недели
     weekday: "short",
     // Часы в две цифры
@@ -222,7 +238,7 @@ export const PREORDER_MAX_DAYS_AHEAD = 30
 // Возвращает дату YYYY-MM-DD в часовом поясе магазина
 export function getLocalDateString(value: Date, timeZone: string) {
   const format = (zone: string) => {
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value)
+    const parts = getCachedFormatter(localDateFormatterCache, zone, "en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value)
     const fields = Object.fromEntries(parts.map((part) => [part.type, part.value]))
     return `${fields.year}-${fields.month}-${fields.day}`
   }
@@ -236,8 +252,7 @@ export function getLocalDateString(value: Date, timeZone: string) {
 
 // Время ресторана в формате HH:mm для начального состояния выбора слота.
 export function getLocalTimeString(value: Date, timeZone: string) {
-  const format = (zone: string) => new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
+  const format = (zone: string) => getCachedFormatter(localTimeFormatterCache, zone, "en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -260,8 +275,7 @@ export function getPreorderDateBounds(now: Date, timeZone: string) {
 
 // Представляет момент времени как компоненты местных часов в заданной зоне
 function zonedClockParts(value: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+  const parts = getCachedFormatter(zonedClockFormatterCache, timeZone, "en-US", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

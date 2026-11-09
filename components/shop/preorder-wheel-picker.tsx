@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { CalendarDays, Check, Clock3 } from "lucide-react"
+import { CalendarDays, Check, Clock3, LoaderCircle } from "lucide-react"
 import type { PublicWorkingHours } from "@/lib/storefront"
 import { getPreorderTimesAfterLeadTime } from "@/lib/schedule"
 import { Button } from "@/components/ui/button"
@@ -21,10 +21,11 @@ type WheelColumnProps = {
   label: string
   options: WheelOption[]
   value: string
+  loading: boolean
   onChange: (value: string) => void
 }
 
-function WheelColumn({ id, label, options, value, onChange }: WheelColumnProps) {
+function WheelColumn({ id, label, options, value, loading, onChange }: WheelColumnProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const optionRefs = useRef(new Map<string, HTMLDivElement>())
   const frameRef = useRef<number | null>(null)
@@ -85,7 +86,12 @@ function WheelColumn({ id, label, options, value, onChange }: WheelColumnProps) 
         {id === "preorder-date" ? <CalendarDays aria-hidden="true" /> : <Clock3 aria-hidden="true" />}
         <h3 id={`${id}-label`} className="text-sm font-semibold text-foreground">{label}</h3>
       </div>
-      {options.length ? (
+      {loading ? (
+        <div role="status" className="flex h-60 items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background px-4 text-center text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          <span>{id === "preorder-date" ? "Подбираем доступные даты…" : "Проверяем интервалы…"}</span>
+        </div>
+      ) : options.length ? (
         <div className="relative h-60 overflow-hidden rounded-2xl border border-primary/15 bg-background/70 shadow-inner shadow-primary/5">
           <div
             ref={containerRef}
@@ -132,37 +138,24 @@ function WheelColumn({ id, label, options, value, onChange }: WheelColumnProps) 
   )
 }
 
-function formatDateOptions(
+function formatDateOption(
+  dateValue: string,
   minDate: string,
-  maxDate: string,
+  tomorrowValue: string,
   workingHours: PublicWorkingHours[],
   intervalMinutes: number,
   timeZone: string,
   now: Date,
   minimumLeadTimeMinutes: number,
-): WheelOption[] {
-  const options: WheelOption[] = []
-  const cursor = new Date(`${minDate}T12:00:00.000Z`)
-  const end = new Date(`${maxDate}T12:00:00.000Z`)
-  const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" })
-  const weekdayFormatter = new Intl.DateTimeFormat("ru-RU", { weekday: "long", timeZone: "UTC" })
-  const tomorrow = new Date(cursor)
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
-  const tomorrowValue = tomorrow.toISOString().slice(0, 10)
+  dateFormatter: Intl.DateTimeFormat,
+  weekdayFormatter: Intl.DateTimeFormat,
+): WheelOption | null {
+  const times = getPreorderTimesAfterLeadTime(dateValue, workingHours, intervalMinutes, timeZone, now, minimumLeadTimeMinutes)
+  if (!times.length) return null
 
-  while (cursor <= end) {
-    const dateValue = cursor.toISOString().slice(0, 10)
-    const times = getPreorderTimesAfterLeadTime(dateValue, workingHours, intervalMinutes, timeZone, now, minimumLeadTimeMinutes)
-
-    if (times.length) {
-      const dayLabel = dateValue === minDate ? "Сегодня" : dateValue === tomorrowValue ? "Завтра" : weekdayFormatter.format(cursor)
-      options.push({ value: dateValue, label: dayLabel, detail: dateFormatter.format(cursor) })
-    }
-
-    cursor.setUTCDate(cursor.getUTCDate() + 1)
-  }
-
-  return options
+  const date = new Date(`${dateValue}T12:00:00.000Z`)
+  const label = dateValue === minDate ? "Сегодня" : dateValue === tomorrowValue ? "Завтра" : weekdayFormatter.format(date)
+  return { value: dateValue, label, detail: dateFormatter.format(date) }
 }
 
 export function PreorderWheelPicker({
@@ -194,16 +187,11 @@ export function PreorderWheelPicker({
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
   const [draftDate, setDraftDate] = useState(selectedDate)
   const [draftTime, setDraftTime] = useState(selectedTime)
+  const [dateOptions, setDateOptions] = useState<WheelOption[]>([])
+  const [dateOptionsLoading, setDateOptionsLoading] = useState(true)
+  const [timeOptions, setTimeOptions] = useState<WheelOption[]>([])
+  const [timeOptionsLoading, setTimeOptionsLoading] = useState(true)
   const preorderNow = useMemo(() => new Date(nowIso), [nowIso])
-  const dateOptions = useMemo(
-    () => formatDateOptions(minDate, maxDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes),
-    [minDate, maxDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes],
-  )
-  const timeOptions = useMemo(() => {
-    if (!draftDate) return []
-    return getPreorderTimesAfterLeadTime(draftDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes)
-      .map((time) => ({ value: time, label: time }))
-  }, [draftDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes])
   const selectedDateOption = dateOptions.find((option) => option.value === selectedDate)
   const selectedLabel = selectedDate && selectedTime
     ? `${selectedDateOption?.label ?? selectedDateOption?.detail ?? selectedDate} · ${selectedTime}`
@@ -212,6 +200,68 @@ export function PreorderWheelPicker({
   useEffect(() => {
     setPortalContainer(document.getElementById("store-brand-root"))
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    let timer: number | null = null
+    const cursor = new Date(`${minDate}T12:00:00.000Z`)
+    const end = new Date(`${maxDate}T12:00:00.000Z`)
+    const tomorrow = new Date(cursor)
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+    const tomorrowValue = tomorrow.toISOString().slice(0, 10)
+    const dateFormatter = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" })
+    const weekdayFormatter = new Intl.DateTimeFormat("ru-RU", { weekday: "long", timeZone: "UTC" })
+    const options: WheelOption[] = []
+
+    setDateOptions([])
+    setDateOptionsLoading(true)
+
+    const processBatch = () => {
+      let processedDays = 0
+      while (cursor <= end && processedDays < 1) {
+        const dateValue = cursor.toISOString().slice(0, 10)
+        const option = formatDateOption(dateValue, minDate, tomorrowValue, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes, dateFormatter, weekdayFormatter)
+        if (option) options.push(option)
+        cursor.setUTCDate(cursor.getUTCDate() + 1)
+        processedDays += 1
+      }
+
+      if (cancelled) return
+      setDateOptions(options.slice())
+      if (cursor <= end) timer = window.setTimeout(processBatch, 0)
+      else setDateOptionsLoading(false)
+    }
+
+    timer = window.setTimeout(processBatch, 0)
+    return () => {
+      cancelled = true
+      if (timer !== null) window.clearTimeout(timer)
+    }
+  }, [minDate, maxDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes])
+
+  useEffect(() => {
+    let cancelled = false
+    setTimeOptions([])
+    setTimeOptionsLoading(Boolean(draftDate))
+
+    if (!draftDate) {
+      setDraftTime("")
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      const times = getPreorderTimesAfterLeadTime(draftDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes)
+      if (cancelled) return
+      setTimeOptions(times.map((time) => ({ value: time, label: time })))
+      setDraftTime((current) => times.includes(current) ? current : times[0] ?? "")
+      setTimeOptionsLoading(false)
+    }, 0)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [draftDate, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes])
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
@@ -222,9 +272,8 @@ export function PreorderWheelPicker({
   }
 
   const handleDateChange = (date: string) => {
-    const nextTimes = getPreorderTimesAfterLeadTime(date, workingHours, intervalMinutes, timeZone, preorderNow, minimumLeadTimeMinutes)
     setDraftDate(date)
-    setDraftTime((current) => nextTimes.includes(current) ? current : nextTimes[0] ?? "")
+    setDraftTime("")
   }
 
   const confirmSelection = () => {
@@ -255,8 +304,8 @@ export function PreorderWheelPicker({
         </DialogHeader>
         <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-6">
           <div className="grid grid-cols-2 gap-3 sm:gap-5">
-            <WheelColumn id="preorder-date" label="Дата" options={dateOptions} value={draftDate} onChange={handleDateChange} />
-            <WheelColumn id="preorder-time" label="Время" options={timeOptions} value={draftTime} onChange={setDraftTime} />
+            <WheelColumn id="preorder-date" label="Дата" options={dateOptions} value={draftDate} loading={dateOptionsLoading} onChange={handleDateChange} />
+            <WheelColumn id="preorder-time" label="Время" options={timeOptions} value={draftTime} loading={timeOptionsLoading} onChange={setDraftTime} />
           </div>
           <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">Время указано по часовому поясу ресторана. Предзаказ доступен на ближайшие 30 дней.</p>
         </div>

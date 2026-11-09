@@ -351,7 +351,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
                 <p className="text-xs leading-5 text-muted-foreground">Ресторан закрыт. Выбран ближайший доступный слот с учётом времени приготовления; нажмите кнопку, если хотите изменить дату или время.</p>
               ) : (
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-secondary/35 p-3 text-sm">
-                  <input type="checkbox" checked={isPreorder} onChange={(event) => { const checked = event.target.checked; setIsPreorder(checked); if (checked) updatePreorderSelection(fulfillment) }} className="mt-0.5 size-4 shrink-0 accent-[var(--store-primary)]" />
+                  <input type="checkbox" checked={isPreorder} onChange={(event) => setIsPreorder(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--store-primary)]" />
                   <span><span className="flex items-center gap-2 font-medium"><CalendarDays className="size-4" aria-hidden="true" />Заказать к определённому времени</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Выберите дату и время. Без отметки заказ оформится на ближайшее время.</span></span>
                 </label>
               )}
@@ -366,11 +366,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
                   workingHours={workingHours}
                   selectedDate={scheduledDate}
                   selectedTime={scheduledTime}
-                  onDateChange={(date) => {
-                    setScheduledDate(date)
-                    const nextTime = getPreorderTimesAfterLeadTime(date, workingHours, preorderIntervalMinutes, timeZone, preorderNow, preorderLeadTimeMinutes)[0]
-                    setScheduledTime(nextTime ?? "")
-                  }}
+                  onDateChange={setScheduledDate}
                   onTimeChange={setScheduledTime}
                 />
               )}
