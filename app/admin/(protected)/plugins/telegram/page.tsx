@@ -25,7 +25,9 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
     getAdminPath(),
   ])
   const enabled = integrations.telegramOrderNotificationsEnabled
-  const configured = Boolean(integrations.telegramBotToken && integrations.telegramChatId)
+  const workerConfigured = Boolean(integrations.telegramWorkerUrl && integrations.telegramWorkerSecret)
+  const transportConfigured = integrations.telegramTransport === "DIRECT" || workerConfigured
+  const configured = Boolean(integrations.telegramBotToken && integrations.telegramChatId && transportConfigured)
 
   return (
     <div className="flex flex-col gap-7">
@@ -69,6 +71,24 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
               <FieldLabel htmlFor="telegram-chat-id">Chat ID или @канал</FieldLabel>
               <Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @restaurant_orders" />
               <FieldDescription>Бот должен иметь право отправлять сообщения в этот чат. Оставьте поле пустым и сохраните, чтобы удалить ID.</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="telegram-transport">Способ отправки</FieldLabel>
+              <select id="telegram-transport" name="telegramTransport" defaultValue={integrations.telegramTransport} className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground">
+                <option value="DIRECT">Напрямую в Telegram</option>
+                <option value="CLOUDFLARE_WORKER">Через Cloudflare Worker</option>
+              </select>
+              <FieldDescription>Прямой режим остаётся текущим способом. Cloudflare нужен, если сервер не может подключиться к Telegram.</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="telegram-worker-url">URL Cloudflare Worker</FieldLabel>
+              <Input id="telegram-worker-url" name="telegramWorkerUrl" type="url" autoComplete="url" spellCheck={false} defaultValue={integrations.telegramWorkerUrl ?? ""} maxLength={256} placeholder="https://имя.аккаунт.workers.dev" />
+              <FieldDescription>Заполняйте для режима Cloudflare. Используйте Worker со скриптом из файла cloudflare/telegram-worker.js.</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="telegram-worker-secret">Секрет Worker (CHECK_SECRET)</FieldLabel>
+              <Input id="telegram-worker-secret" name="telegramWorkerSecret" type="password" autoComplete="new-password" spellCheck={false} maxLength={256} placeholder={integrations.telegramWorkerSecret ? "Секрет сохранён; пустое поле оставит его без изменений" : "Введите общий секрет Worker"} />
+              <FieldDescription>Должен совпадать с CHECK_SECRET в Cloudflare Worker. Хранится зашифрованным; токен бота передаётся Worker только по HTTPS.</FieldDescription>
             </Field>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary/40 p-4">
               <p className="text-xs leading-5 text-muted-foreground">{configured ? "Бот настроен." : "Бот пока не подключён."} {enabled ? "Тестовое сообщение доступно при включённом плагине." : "Включите плагин, чтобы отправить тестовое сообщение."}</p>

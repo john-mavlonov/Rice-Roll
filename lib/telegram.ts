@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client"
 // Форматирование цены в рубли
 import { formatPrice } from "@/lib/format"
 // Получение настроек интеграций (токен бота, чат, шаблон)
-import { getIntegrationConfig } from "@/lib/integrations"
+import { getIntegrationConfig, type IntegrationConfig } from "@/lib/integrations"
 import { getStoreContext } from "@/lib/storefront"
 // Шаблон сообщения и функция подстановки значений
 import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
@@ -17,17 +17,21 @@ const orderWithItems = {
 // Тип заказа вместе с его позициями
 type OrderForNotification = Prisma.OrderGetPayload<{ include: typeof orderWithItems }>
 // Тип рабочих настроек Telegram
-type TelegramConfig = { token: string; chatId: string; orderTemplate: string; orderNotificationsEnabled: boolean }
+type TelegramConfig = {
+  token: string
+  chatId: string
+  orderTemplate: string
+  orderNotificationsEnabled: boolean
+  transport: IntegrationConfig["telegramTransport"]
+  workerUrl: string | null
+  workerSecret: string | null
+}
 
 // Тип ответа Telegram API
 type TelegramApiResponse = {
-  // Признак успеха
   ok?: boolean
-  // Описание ошибки
   description?: string
-  // Код ошибки Telegram
   error_code?: number
-  // Данные бота (для метода getMe)
   result?: { username?: string; first_name?: string }
 }
 
@@ -38,44 +42,72 @@ export class TelegramApiError extends Error {
   }
 }
 
-// Возвращает настройки Telegram или null, если они не заполнены
-async function telegramConfig(): Promise<TelegramConfig | null> {
-  // Загружаем настройки интеграций
-  const integrations = await getIntegrationConfig()
-  // Токен бота без пробелов
-  const token = integrations.telegramBotToken?.trim()
-  // Идентификатор чата без пробелов
-  const chatId = integrations.telegramChatId?.trim()
-  // Если есть и токен, и чат — возвращаем настройки, иначе null
-  return token && chatId ? { token, chatId, orderTemplate: integrations.telegramOrderTemplate, orderNotificationsEnabled: integrations.telegramOrderNotificationsEnabled } : null
+export class TelegramTransportError extends Error {
+  constructor(readonly transport: IntegrationConfig["telegramTransport"], readonly errorType: string) {
+    super("The selected Telegram transport could not be reached.")
+    this.name = "TelegramTransportError"
+  }
 }
 
-// Универсальный запрос к Telegram Bot API
+// Возвращает настройки Telegram или null, если они не заполнены
+async function telegramConfig(): Promise<TelegramConfig | null> {
+  const integrations = await getIntegrationConfig()
+  const token = integrations.telegramBotToken?.trim()
+  const chatId = integrations.telegramChatId?.trim()
+  const workerUrl = integrations.telegramWorkerUrl
+  const workerSecret = integrations.telegramWorkerSecret
+  if (!token || !chatId) return null
+  if (integrations.telegramTransport === "CLOUDFLARE_WORKER" && (!workerUrl || !workerSecret)) return null
+  return {
+    token,
+    chatId,
+    orderTemplate: integrations.telegramOrderTemplate,
+    orderNotificationsEnabled: integrations.telegramOrderNotificationsEnabled,
+    transport: integrations.telegramTransport,
+    workerUrl,
+    workerSecret,
+  }
+}
+
+// Универсальный запрос к Telegram Bot API через выбранный транспорт
 async function telegramRequest<T extends TelegramApiResponse>(config: TelegramConfig, method: string, body?: Record<string, unknown>) {
-  // Отправляем запрос на адрес бота
-  const response = await fetch(`https://api.telegram.org/bot${config.token}/${method}`, {
-    // Если есть тело — POST, иначе GET
-    method: body ? "POST" : "GET",
-    // Для POST сообщаем, что тело — JSON
-    headers: body ? { "content-type": "application/json" } : undefined,
-    // Тело запроса в JSON
-    body: body ? JSON.stringify(body) : undefined,
-    // Не кэшируем ответ
-    cache: "no-store",
-    // Ограничение ожидания — 8 секунд
-    signal: AbortSignal.timeout(8000),
-  })
-  // Разбираем JSON, при ошибке получаем null
+  const viaWorker = config.transport === "CLOUDFLARE_WORKER"
+  const requestUrl = viaWorker
+    ? new URL("/telegram", config.workerUrl!).toString()
+    : `https://api.telegram.org/bot${config.token}/${method}`
+  const requestBody = viaWorker
+    ? JSON.stringify({ botToken: config.token, method, body })
+    : body ? JSON.stringify(body) : undefined
+  const requestHeaders = new Headers()
+  if (viaWorker) {
+    requestHeaders.set("content-type", "application/json")
+    requestHeaders.set("authorization", `Bearer ${config.workerSecret}`)
+  } else if (body) {
+    requestHeaders.set("content-type", "application/json")
+  }
+  let response: Response
+
+  try {
+    response = await fetch(requestUrl, {
+      method: viaWorker || body ? "POST" : "GET",
+      headers: requestHeaders,
+      body: requestBody,
+      cache: "no-store",
+      signal: AbortSignal.timeout(viaWorker ? 12000 : 8000),
+    })
+  } catch (error) {
+    throw new TelegramTransportError(config.transport, error instanceof Error ? error.name : "UnknownError")
+  }
+
   const data = await response.json().catch(() => null) as T | null
-  // Если Telegram вернул ошибку — передаём безопасное описание без токена бота
   if (!response.ok || !data?.ok) {
     const statusCode = typeof data?.error_code === "number" ? data.error_code : response.status
     const description = data?.description?.replaceAll(config.token, "[токен скрыт]").trim()
     throw new TelegramApiError(statusCode, description || `HTTP ${response.status}`)
   }
-  // Возвращаем данные
   return data
 }
+
 
 // Проверяет подключение бота (кнопка «Проверить» в админке)
 export async function testTelegramConnection() {

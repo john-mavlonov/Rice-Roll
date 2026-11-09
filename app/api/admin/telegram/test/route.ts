@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/admin-auth"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
 // Функции проверки и отправки тестового сообщения в Telegram
-import { sendTelegramTestMessage, TelegramApiError, testTelegramConnection } from "@/lib/telegram"
+import { sendTelegramTestMessage, TelegramApiError, TelegramTransportError, testTelegramConnection } from "@/lib/telegram"
 
 // Маршрут всегда выполняется заново
 export const dynamic = "force-dynamic"
@@ -30,7 +30,7 @@ export async function POST() {
       // Записываем предупреждение
       await logAppEvent({ level: "WARN", category: "notifications", event: "telegram.test.not_configured", message: "Telegram test requested without both a bot token and chat ID.", route: "/api/admin/telegram/test", statusCode: 400 })
       // Отвечаем 400 с подсказкой
-      return NextResponse.json({ error: "Добавьте токен бота и chat ID в настройках администратора." }, { status: 400, headers: { "Cache-Control": "no-store" } })
+      return NextResponse.json({ error: "Добавьте токен бота, chat ID и настройки выбранного способа отправки." }, { status: 400, headers: { "Cache-Control": "no-store" } })
     }
 
     if (!result.orderNotificationsEnabled) {
@@ -47,16 +47,23 @@ export async function POST() {
   } catch (error) {
     const telegramError = error instanceof TelegramApiError ? error : null
     const telegramStatusCode = telegramError?.telegramStatusCode ?? null
+    const transportError = error instanceof TelegramTransportError ? error : null
+    const errorType = transportError?.errorType ?? (error instanceof Error ? error.name : "UnknownError")
     const statusCode = telegramStatusCode !== null && telegramStatusCode >= 400 && telegramStatusCode < 500 ? 400 : 502
+    const timedOut = errorType === "TimeoutError"
     const message = telegramError
       ? `Telegram API: ${telegramError.message}`
-      : error instanceof Error && error.name === "TimeoutError"
-        ? "Telegram не ответил за 8 секунд. Проверьте соединение сервера с api.telegram.org."
-        : error instanceof TypeError
-          ? "Сервер не смог подключиться к api.telegram.org. Проверьте исходящее HTTPS-соединение."
-          : "Не удалось отправить тестовое сообщение. Подробности записаны в журнал."
+      : transportError?.transport === "CLOUDFLARE_WORKER"
+        ? timedOut
+          ? "Cloudflare Worker не ответил за 12 секунд. Проверьте URL Worker и соединение сервера с Cloudflare."
+          : "Не удалось подключиться к Cloudflare Worker. Проверьте URL и секрет CHECK_SECRET."
+        : timedOut
+          ? "Telegram не ответил за 8 секунд. Проверьте исходящее HTTPS-соединение сервера с api.telegram.org."
+          : transportError
+            ? "Сервер не смог подключиться к api.telegram.org. Проверьте исходящее HTTPS-соединение."
+            : "Не удалось отправить тестовое сообщение. Подробности записаны в журнал."
 
-    await logAppEvent({ level: "ERROR", category: "notifications", event: "telegram.test.failed", message: "Telegram test message could not be sent.", route: "/api/admin/telegram/test", statusCode, metadata: { errorType: error instanceof Error ? error.name : "UnknownError", telegramStatusCode } })
+    await logAppEvent({ level: "ERROR", category: "notifications", event: "telegram.test.failed", message: "Telegram test message could not be sent.", route: "/api/admin/telegram/test", statusCode, metadata: { errorType, telegramStatusCode } })
     return NextResponse.json({ error: message }, { status: statusCode, headers: { "Cache-Control": "no-store" } })
   }
 }

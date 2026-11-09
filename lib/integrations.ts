@@ -13,6 +13,12 @@ type StoredIntegrationSettings = {
   telegramBotTokenEncrypted: string | null
   // Идентификатор чата Telegram
   telegramChatId: string | null
+  // Способ доставки запросов Telegram
+  telegramTransport: string
+  // Базовый HTTPS-адрес Cloudflare Worker
+  telegramWorkerUrl: string | null
+  // Зашифрованный общий секрет Cloudflare Worker
+  telegramWorkerSecretEncrypted: string | null
   // Шаблон сообщения о заказе
   telegramOrderTemplate: string | null
   // Включена ли отправка уведомлений о новых заказах
@@ -29,6 +35,11 @@ export type IntegrationConfig = {
   telegramBotToken: string | null
   // Чат для уведомлений
   telegramChatId: string | null
+  // Способ отправки уведомлений
+  telegramTransport: "DIRECT" | "CLOUDFLARE_WORKER"
+  // Адрес и секрет Worker
+  telegramWorkerUrl: string | null
+  telegramWorkerSecret: string | null
   // Шаблон сообщения
   telegramOrderTemplate: string
   // Отправлять ли уведомления о новых заказах
@@ -108,6 +119,9 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
           telegramBotTokenEncrypted: true,
           // Чат Telegram
           telegramChatId: true,
+          telegramTransport: true,
+          telegramWorkerUrl: true,
+          telegramWorkerSecretEncrypted: true,
           // Шаблон сообщения
           telegramOrderTemplate: true,
           telegramOrderNotificationsEnabled: true,
@@ -124,8 +138,10 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
     }
   }
 
-  // Расшифровываем токен Telegram
+  // Расшифровываем секреты Telegram
   const telegramToken = decryptIntegrationSecret(stored?.telegramBotTokenEncrypted)
+  const telegramWorkerSecret = decryptIntegrationSecret(stored?.telegramWorkerSecretEncrypted)
+  const telegramTransport = stored?.telegramTransport === "CLOUDFLARE_WORKER" ? "CLOUDFLARE_WORKER" : "DIRECT"
   const hasStoredTelegramToken = stored?.telegramBotTokenEncrypted !== null && stored?.telegramBotTokenEncrypted !== undefined
   const hasStoredTelegramChatId = stored?.telegramChatId !== null && stored?.telegramChatId !== undefined
   // Расшифровываем ключ Яндекса
@@ -136,6 +152,9 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
     // Сохранённое значение базы имеет приоритет, даже если оно намеренно пустое
     telegramBotToken: hasStoredTelegramToken ? telegramToken || null : process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
     telegramChatId: hasStoredTelegramChatId ? stored?.telegramChatId?.trim() || null : process.env.TELEGRAM_CHAT_ID?.trim() || null,
+    telegramTransport,
+    telegramWorkerUrl: stored?.telegramWorkerUrl?.trim() || null,
+    telegramWorkerSecret,
     // Свой шаблон или шаблон по умолчанию
     telegramOrderTemplate: stored?.telegramOrderTemplate?.trim() ? stored.telegramOrderTemplate : DEFAULT_TELEGRAM_ORDER_TEMPLATE,
     telegramOrderNotificationsEnabled: stored?.telegramOrderNotificationsEnabled ?? true,

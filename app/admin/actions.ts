@@ -744,10 +744,15 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
   const adminPath = await getAdminPath()
+  const current = await prisma.integrationSettings.findUnique({ where: { id: "default" } })
   // Токен бота
   const telegramBotToken = field(formData, "telegramBotToken")
   // Идентификатор чата
   const telegramChatId = field(formData, "telegramChatId")
+  // Транспорт и параметры Cloudflare Worker
+  const telegramTransport = field(formData, "telegramTransport") || current?.telegramTransport || "DIRECT"
+  const telegramWorkerUrl = field(formData, "telegramWorkerUrl")
+  const telegramWorkerSecret = field(formData, "telegramWorkerSecret")
   // Шаблон сообщения (пробелы и переносы сохраняем)
   const telegramOrderTemplate = rawField(formData, "telegramOrderTemplate")
   // Ключ Яндекса
@@ -759,22 +764,34 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const validTelegramToken = !telegramBotToken || /^\d+:[A-Za-z0-9_-]{20,}$/.test(telegramBotToken)
   // Chat ID: число или @имя канала
   const validChatId = !telegramChatId || /^-?\d{3,30}$/.test(telegramChatId) || /^@[A-Za-z0-9_]{5,32}$/.test(telegramChatId)
+  const validTelegramTransport = telegramTransport === "DIRECT" || telegramTransport === "CLOUDFLARE_WORKER"
+  const validWorkerSecret = !telegramWorkerSecret || (telegramWorkerSecret.length >= 32 && telegramWorkerSecret.length <= 256)
+  const hasWorkerSecret = telegramWorkerSecret.length >= 32 || Boolean(current?.telegramWorkerSecretEncrypted)
+  const validWorkerUrl = !telegramWorkerUrl || (() => {
+    try {
+      const url = new URL(telegramWorkerUrl)
+      return url.protocol === "https:" && url.hostname.endsWith(".workers.dev") && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash
+    } catch {
+      return false
+    }
+  })()
   // Шаблон не пустой и не длиннее лимита
   const validTelegramTemplate = Boolean(telegramOrderTemplate.trim()) && telegramOrderTemplate.length <= TELEGRAM_TEMPLATE_MAX_LENGTH
   // Ключ Яндекса: допустимые символы и длина
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   // Неверные значения интеграций
   if (!validTelegramToken || !validChatId || !validYandexKey) redirect(`${adminPath}/plugins/telegram?error=integration`)
+  if (!validTelegramTransport || !validWorkerUrl || !validWorkerSecret || (telegramTransport === "CLOUDFLARE_WORKER" && (!telegramWorkerUrl || !hasWorkerSecret))) {
+    redirect(`${adminPath}/plugins/telegram?error=telegram-worker`)
+  }
   // Неверный шаблон
   if (!validTelegramTemplate) redirect(`${adminPath}/plugins/telegram?error=telegram-template`)
   // Для шифрования секретов нужен AUTH_SECRET длиной от 32 символов
-  if ((telegramBotToken || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
-  redirect(`${adminPath}/plugins/telegram?error=auth-secret`)
-
+  if ((telegramBotToken || telegramWorkerSecret || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
+    redirect(`${adminPath}/plugins/telegram?error=auth-secret`)
   }
 
-  // Текущие сохранённые настройки
-  const current = await prisma.integrationSettings.findUnique({ where: { id: "default" } })
+  // Текущие сохранённые настройки уже загружены выше
   const telegramOrderNotificationsEnabled = current?.telegramOrderNotificationsEnabled ?? true
   const hasStoredTelegramToken = current?.telegramBotTokenEncrypted !== null && current?.telegramBotTokenEncrypted !== undefined
   const hasEnvTelegramToken = Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim())
@@ -782,11 +799,13 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const hasEnvTelegramChatId = Boolean(process.env.TELEGRAM_CHAT_ID?.trim())
   const telegramChatIdValue = telegramChatId || (hasStoredTelegramChatId || hasEnvTelegramChatId ? "" : null)
   let telegramBotTokenEncrypted = current?.telegramBotTokenEncrypted ?? null
+  let telegramWorkerSecretEncrypted = current?.telegramWorkerSecretEncrypted ?? null
   let yandexGeocoderKeyEncrypted = current?.yandexGeocoderKeyEncrypted ?? null
   try {
     if (telegramBotToken) telegramBotTokenEncrypted = encryptIntegrationSecret(telegramBotToken)
     else if (hasStoredTelegramToken || hasEnvTelegramToken) telegramBotTokenEncrypted = encryptIntegrationSecret("")
     else telegramBotTokenEncrypted = null
+    if (telegramWorkerSecret) telegramWorkerSecretEncrypted = encryptIntegrationSecret(telegramWorkerSecret)
     // Очистка или шифрование ключа Яндекса
     if (clearYandexGeocoderApiKey) yandexGeocoderKeyEncrypted = null
     else if (yandexGeocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(yandexGeocoderApiKey)
@@ -804,6 +823,9 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       telegramBotTokenEncrypted,
       // Пустой ID отключает значение из переменной окружения
       telegramChatId: telegramChatIdValue,
+      telegramTransport,
+      telegramWorkerUrl: telegramWorkerUrl || null,
+      telegramWorkerSecretEncrypted,
       telegramOrderTemplate,
       telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
@@ -812,13 +834,16 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       telegramBotTokenEncrypted,
       // Пустой ID отключает значение из переменной окружения
       telegramChatId: telegramChatIdValue,
+      telegramTransport,
+      telegramWorkerUrl: telegramWorkerUrl || null,
+      telegramWorkerSecretEncrypted,
       telegramOrderTemplate,
       telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
     },
   })
   // Записываем событие (значения секретов в журнал не попадают)
-  await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Telegram plugin settings were updated; secret values are not stored in logs.", route: "admin.plugins.telegram", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || hasStoredTelegramToken || hasEnvTelegramToken) } })
+  await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Telegram plugin settings were updated; secret values are not stored in logs.", route: "admin.plugins.telegram", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || hasStoredTelegramToken || hasEnvTelegramToken), telegramTransport } })
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/plugins/telegram`)

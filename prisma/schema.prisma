@@ -450,6 +450,12 @@ model IntegrationSettings {
   telegramBotTokenEncrypted         String?
   // Идентификатор чата Telegram для уведомлений
   telegramChatId                    String?
+  // Способ доставки запросов Telegram
+  telegramTransport                 String   @default("DIRECT")
+  // Базовый HTTPS-адрес Cloudflare Worker
+  telegramWorkerUrl                 String?
+  // Зашифрованный общий секрет Cloudflare Worker
+  telegramWorkerSecretEncrypted     String?
   // Шаблон сообщения о заказе
   telegramOrderTemplate             String   @default("")
   // Включена ли отправка подробных уведомлений о новых заказах
