@@ -49,6 +49,18 @@ const fetcher = async (url: string): Promise<DeliveryEstimate> => {
   return response.json() as Promise<DeliveryEstimate>
 }
 
+function createIdempotencyKey() {
+  const cryptoApi = globalThis.crypto
+  if (typeof cryptoApi.randomUUID === "function") return cryptoApi.randomUUID()
+
+  // randomUUID is restricted to secure contexts; getRandomValues also works on HTTP origins.
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 // Находит ближайший доступный слот с учётом минимального времени подготовки.
 function findFirstPreorderSlot(
   minDate: string,
@@ -212,9 +224,9 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
     const formValues = new FormData(event.currentTarget)
     const website = String(formValues.get("website") ?? "")
     setPending(true)
-    // Один ключ на попытку оформления; при повторном нажатии он тот же
-    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
     try {
+      // Один ключ на попытку оформления; при повторном нажатии он тот же
+      if (!idempotencyKey.current) idempotencyKey.current = createIdempotencyKey()
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "content-type": "application/json" },
