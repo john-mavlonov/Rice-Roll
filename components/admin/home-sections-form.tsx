@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input"
 import { saveHomeSectionsAction } from "@/app/admin/actions"
 
 // Блок главной: ключ, название, видимость и порядок
-type Section = { key: string; label: string; isActive: boolean; sortOrder: number }
+type Section = { key: string; label: string; isActive: boolean; sortOrder: number; spacingBefore: number; spacingAfter: number }
 
 // Форма, где блоки главной переставляются стрелками, переименовываются и скрываются
 export function HomeSectionsForm({ initialSections }: { initialSections: Section[] }) {
@@ -49,6 +49,11 @@ export function HomeSectionsForm({ initialSections }: { initialSections: Section
             <Input aria-label={`Название блока ${section.key}`} value={section.label} onChange={(event) => setSections((current) => current.map((item) => item.key === section.key ? { ...item, label: event.target.value } : item))} maxLength={80} className="min-w-40 flex-1" />
             {/* Переключатель видимости блока */}
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={section.isActive} onChange={(event) => setSections((current) => current.map((item) => item.key === section.key ? { ...item, isActive: event.target.checked } : item))} className="accent-[var(--store-primary)]" />Показывать</label>
+            {/* Отступы до и после секции на витрине */}
+            <div className="flex items-center gap-3">
+              <label htmlFor={`spacing-before-${section.key}`} className="flex items-center gap-2 text-xs text-muted-foreground">Перед, px<Input id={`spacing-before-${section.key}`} type="number" min={0} max={160} step={4} required value={section.spacingBefore} onChange={(event) => setSections((current) => current.map((item) => item.key === section.key ? { ...item, spacingBefore: Number(event.target.value) } : item))} className="w-20" /></label>
+              <label htmlFor={`spacing-after-${section.key}`} className="flex items-center gap-2 text-xs text-muted-foreground">После, px<Input id={`spacing-after-${section.key}`} type="number" min={0} max={160} step={4} required value={section.spacingAfter} onChange={(event) => setSections((current) => current.map((item) => item.key === section.key ? { ...item, spacingAfter: Number(event.target.value) } : item))} className="w-20" /></label>
+            </div>
           </div>
         ))}
       </div>

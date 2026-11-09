@@ -88,15 +88,18 @@ export type PublicPaymentSettings = Pick<PaymentSettings,
   "id" | "bankName" | "recipientName" | "transferDetails" | "instructions" | "showInstructions" | "qrCodeImage"
 >
 
+// Допустимая тема показа баннера
+export type BannerTheme = "LIGHT" | "DARK" | "BOTH"
+
 // Публичные данные баннера
-export type PublicBanner = Pick<Banner,
-  "id" | "imageUrl" | "tabletImageUrl" | "mobileImageUrl" | "overlayColor" | "overlayOpacity" | "isActive" | "sortOrder"
->
+export type PublicBanner = Omit<Pick<Banner,
+  "id" | "imageUrl" | "tabletImageUrl" | "mobileImageUrl" | "overlayColor" | "overlayOpacity" | "isActive" | "sortOrder" | "theme"
+>, "theme"> & { theme: BannerTheme }
 
 // Часы работы на один день недели
 export type PublicWorkingHours = Pick<WorkingHours, "weekday" | "isClosed" | "intervals">
 // Секция главной страницы
-export type PublicHomeSection = Pick<HomeSection, "key" | "label" | "isActive" | "sortOrder">
+export type PublicHomeSection = Pick<HomeSection, "key" | "label" | "isActive" | "sortOrder" | "spacingBefore" | "spacingAfter">
 
 // Общий контекст магазина, доступный всем страницам витрины
 export type StoreContext = {
@@ -186,6 +189,7 @@ function serializeBanner(banner: Banner): PublicBanner {
     mobileImageUrl: banner.mobileImageUrl,
     overlayColor: banner.overlayColor,
     overlayOpacity: banner.overlayOpacity,
+    theme: banner.theme === "LIGHT" || banner.theme === "DARK" ? banner.theme : "BOTH",
     isActive: banner.isActive,
     sortOrder: banner.sortOrder,
   }
@@ -238,7 +242,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Активные баннеры
     prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
     // Секции главной страницы
-    prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" }, select: { key: true, label: true, isActive: true, sortOrder: true } }),
+    prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" }, select: { key: true, label: true, isActive: true, sortOrder: true, spacingBefore: true, spacingAfter: true } }),
   ])
 
   // Собираем итоговый контекст
@@ -266,11 +270,11 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     banners: banners.length ? banners.map(serializeBanner) : [DEFAULT_BANNER],
     // Секции из базы или по умолчанию
     homeSections: homeSections.length
-      ? homeSections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder }))
+      ? homeSections.map(({ key, label, isActive, sortOrder, spacingBefore, spacingAfter }) => ({ key, label, isActive, sortOrder, spacingBefore, spacingAfter }))
       : DEFAULT_HOME_SECTIONS,
   }
   // Ключ кэша и параметры обновления
-}, ["nami-store-context-v11"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v12"], { revalidate: 120, tags: ["nami-storefront"] })
 
 // Публичная функция получения контекста магазина
 export async function getStoreContext(options: { includeIntegrationConfig?: boolean } = {}): Promise<StoreContext> {

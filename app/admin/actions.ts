@@ -832,6 +832,7 @@ export async function saveBannerAction(formData: FormData) {
   const tabletImageUrl = field(formData, "tabletImageUrl")
   const mobileImageUrl = field(formData, "mobileImageUrl")
   const overlayColor = field(formData, "overlayColor")
+  const theme = field(formData, "theme") || "BOTH"
   const overlayOpacity = Number(field(formData, "overlayOpacity"))
   const sortOrder = Number(field(formData, "sortOrder") || "0")
   const isActive = formData.get("isActive") === "on"
@@ -840,6 +841,7 @@ export async function saveBannerAction(formData: FormData) {
     !imageUrl || !localImage(imageUrl) ||
     !localImage(tabletImageUrl) || !localImage(mobileImageUrl) ||
     !hexColorSchema.safeParse(overlayColor).success ||
+    !["LIGHT", "DARK", "BOTH"].includes(theme) ||
     !Number.isInteger(overlayOpacity) || overlayOpacity < 0 || overlayOpacity > 100 ||
     !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000
   ) redirect("/admin/homepage?error=banner")
@@ -854,6 +856,7 @@ export async function saveBannerAction(formData: FormData) {
     mobileImageUrl: mobileImageUrl || null,
     overlayColor,
     overlayOpacity,
+    theme,
     imageAlt: "Баннер",
     sortOrder,
     isActive,
@@ -891,11 +894,18 @@ export async function saveHomeSectionsAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
   // Проверенный список секций
-  let sections: Array<{ key: string; label: string; isActive: boolean; sortOrder: number }>
+  let sections: Array<{ key: string; label: string; isActive: boolean; sortOrder: number; spacingBefore: number; spacingAfter: number }>
   // Разбираем JSON из формы
   try {
-    // Схема: от 1 до 12 секций с корректными полями
-    const parsed = z.array(z.object({ key: z.string().min(1).max(40), label: z.string().trim().min(1).max(80), isActive: z.boolean(), sortOrder: z.number().int().min(0).max(100) })).min(1).max(12).parse(JSON.parse(field(formData, "sections")))
+    // Схема: от 1 до 12 секций с корректными полями и отступами
+    const parsed = z.array(z.object({
+      key: z.string().min(1).max(40),
+      label: z.string().trim().min(1).max(80),
+      isActive: z.boolean(),
+      sortOrder: z.number().int().min(0).max(100),
+      spacingBefore: z.number().int().min(0).max(160),
+      spacingAfter: z.number().int().min(0).max(160),
+    })).min(1).max(12).parse(JSON.parse(field(formData, "sections")))
     // Разрешённые ключи секций
     const allowedKeys = new Set(["categories", "popular", "new", "promotions", "about"])
     // Ключи не должны повторяться и должны быть из списка разрешённых
@@ -910,7 +920,7 @@ export async function saveHomeSectionsAction(formData: FormData) {
   await prisma.$transaction(sections.map((section) => prisma.homeSection.upsert({
     where: { key: section.key },
     create: section,
-    update: { label: section.label, isActive: section.isActive, sortOrder: section.sortOrder },
+    update: { label: section.label, isActive: section.isActive, sortOrder: section.sortOrder, spacingBefore: section.spacingBefore, spacingAfter: section.spacingAfter },
   })))
   // Обновляем витрину
   refreshStorefront()

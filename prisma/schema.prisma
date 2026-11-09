@@ -176,6 +176,8 @@ model Banner {
   overlayColor   String   @default("#000000")
   // Непрозрачность слоя затемнения в процентах
   overlayOpacity Int      @default(0)
+  // Тема показа: LIGHT, DARK или BOTH
+  theme          String   @default("BOTH")
   // Описание картинки (legacy-поле)
   imageAlt       String   @default("Блюда NAMI")
   // Показывать ли баннер
@@ -203,6 +205,10 @@ model HomeSection {
   isActive  Boolean  @default(true)
   // Порядок показа
   sortOrder Int      @default(0)
+  // Отступ перед секцией в пикселях
+  spacingBefore Int @default(24)
+  // Отступ после секции в пикселях
+  spacingAfter  Int @default(24)
   // Дата создания
   createdAt DateTime @default(now())
   // Дата последнего изменения

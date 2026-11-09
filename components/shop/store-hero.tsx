@@ -1,96 +1,114 @@
 "use client"
 
 import Image from "next/image"
-import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react"
-import { useEffect, useState, type FocusEvent } from "react"
-import { DEFAULT_BANNER } from "@/lib/site-config"
+import { useTheme } from "next-themes"
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type UIEvent } from "react"
+import { cn } from "@/lib/utils"
 import type { PublicBanner } from "@/lib/storefront"
 
-export function StoreHero({ banners }: { banners: PublicBanner[] }) {
-  const slides = banners.length ? banners : [DEFAULT_BANNER]
+type DragState = {
+  pointerId: number
+  startX: number
+  startScrollLeft: number
+}
+
+export function StoreHero({ banners, defaultTheme }: { banners: PublicBanner[]; defaultTheme: string }) {
+  const { resolvedTheme } = useTheme()
+  const activeTheme = resolvedTheme === "dark" || (!resolvedTheme && defaultTheme === "dark") ? "DARK" : "LIGHT"
+  const slides = banners.filter((banner) => banner.theme === "BOTH" || banner.theme === activeTheme)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<DragState | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [isPaused, setIsPaused] = useState(false)
-  const [isHovered, setIsHovered] = useState(false)
-  const [isFocused, setIsFocused] = useState(false)
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
-  const [isPageVisible, setIsPageVisible] = useState(true)
-  const activeIndex = currentIndex % slides.length
-  const currentBanner = slides[activeIndex]
-  const isAutoPlaying = slides.length > 1 && !isPaused && !isHovered && !isFocused && !prefersReducedMotion && isPageVisible
+  const activeIndex = slides.length ? Math.min(currentIndex, slides.length - 1) : 0
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches)
-    updatePreference()
-    mediaQuery.addEventListener("change", updatePreference)
-    return () => mediaQuery.removeEventListener("change", updatePreference)
-  }, [])
+    const viewport = viewportRef.current
+    if (!viewport) return
+    viewport.scrollTo({ left: 0, behavior: "auto" })
+    setCurrentIndex(0)
+  }, [activeTheme])
 
-  useEffect(() => {
-    const updateVisibility = () => setIsPageVisible(!document.hidden)
-    document.addEventListener("visibilitychange", updateVisibility)
-    updateVisibility()
-    return () => document.removeEventListener("visibilitychange", updateVisibility)
-  }, [])
+  if (!slides.length) return null
 
-  useEffect(() => {
-    if (!isAutoPlaying) return
-    const timer = window.setInterval(() => {
-      setCurrentIndex((index) => (index + 1) % slides.length)
-    }, 6000)
-    return () => window.clearInterval(timer)
-  }, [isAutoPlaying, slides.length])
+  const goToSlide = (index: number) => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    viewport.scrollTo({ left: index * viewport.clientWidth, behavior })
+  }
 
-  const showPrevious = () => setCurrentIndex((index) => (index - 1 + slides.length) % slides.length)
-  const showNext = () => setCurrentIndex((index) => (index + 1) % slides.length)
+  const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+    const viewport = event.currentTarget
+    const nextIndex = Math.max(0, Math.min(slides.length - 1, Math.round(viewport.scrollLeft / viewport.clientWidth)))
+    setCurrentIndex((current) => current === nextIndex ? current : nextIndex)
+  }
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || event.button !== 0 || slides.length < 2) return
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startScrollLeft: event.currentTarget.scrollLeft }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    event.currentTarget.scrollLeft = drag.startScrollLeft - (event.clientX - drag.startX)
+  }
+
+  const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault()
+      goToSlide((activeIndex + 1) % slides.length)
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      goToSlide((activeIndex - 1 + slides.length) % slides.length)
+    }
+  }
 
   return (
-    <section
-      role="region"
-      aria-label="Промо-изображения"
-      aria-roledescription="карусель"
-      onPointerEnter={() => setIsHovered(true)}
-      onPointerLeave={() => setIsHovered(false)}
-      onFocusCapture={() => setIsFocused(true)}
-      onBlurCapture={(event: FocusEvent<HTMLElement>) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsFocused(false)
-      }}
-      className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5"
-    >
-      <div className="relative isolate aspect-[4/5] overflow-hidden rounded-[1.5rem] bg-muted sm:aspect-video sm:rounded-[1.9rem] lg:aspect-[2.35/1] lg:rounded-[2.2rem]">
-        <picture className="absolute inset-0">
-          {currentBanner.mobileImageUrl && <source media="(max-width: 639px)" srcSet={currentBanner.mobileImageUrl} />}
-          {currentBanner.tabletImageUrl && <source media="(min-width: 640px) and (max-width: 1023px)" srcSet={currentBanner.tabletImageUrl} />}
-          <Image src={currentBanner.imageUrl} alt="" fill priority={activeIndex === 0} sizes="100vw" className="object-cover" />
-        </picture>
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 transition-opacity"
-          style={{ backgroundColor: currentBanner.overlayColor, opacity: currentBanner.overlayOpacity / 100 }}
-        />
-        <span className="sr-only" aria-live={isAutoPlaying ? "off" : "polite"} aria-atomic="true">Изображение {activeIndex + 1} из {slides.length}</span>
-
-        {slides.length > 1 && (
-          <div role="group" aria-label="Управление баннерами" className="absolute bottom-4 right-4 z-10 flex items-center gap-2 text-foreground">
-            <button type="button" aria-label="Предыдущее изображение" onClick={showPrevious} className="inline-flex size-10 items-center justify-center rounded-full border border-border/70 bg-background/80 shadow-sm backdrop-blur-sm transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <ArrowLeft aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Следующее изображение" onClick={showNext} className="inline-flex size-10 items-center justify-center rounded-full border border-border/70 bg-background/80 shadow-sm backdrop-blur-sm transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <ArrowRight aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={prefersReducedMotion ? "Автоматическая смена отключена настройкой уменьшения движения" : isPaused ? "Продолжить автоматическую смену" : "Приостановить автоматическую смену"}
-              aria-pressed={isPaused}
-              disabled={prefersReducedMotion}
-              onClick={() => setIsPaused((paused) => !paused)}
-              className="inline-flex size-10 items-center justify-center rounded-full border border-border/70 bg-background/80 shadow-sm backdrop-blur-sm transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isPaused || prefersReducedMotion ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-            </button>
+    <section role="region" aria-label="Промо-баннеры" aria-roledescription="карусель" className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5">
+      <div
+        ref={viewportRef}
+        role="group"
+        aria-label="Проведите пальцем, прокрутите или перетащите мышью для просмотра баннеров"
+        tabIndex={slides.length > 1 ? 0 : undefined}
+        onScroll={handleScroll}
+        onKeyDown={handleKeyDown}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        className="relative flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto overflow-y-hidden rounded-[1.5rem] bg-muted cursor-grab outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:aspect-video sm:rounded-[1.9rem] lg:aspect-[2.35/1] lg:rounded-[2.2rem]"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {slides.map((banner, index) => (
+          <div key={banner.id} role="group" aria-roledescription="слайд" aria-label={`Баннер ${index + 1} из ${slides.length}`} aria-hidden={index !== activeIndex} className="relative isolate h-full min-w-full shrink-0 snap-start select-none">
+            <picture className="pointer-events-none absolute inset-0">
+              {banner.mobileImageUrl && <source media="(max-width: 639px)" srcSet={banner.mobileImageUrl} />}
+              {banner.tabletImageUrl && <source media="(min-width: 640px) and (max-width: 1023px)" srcSet={banner.tabletImageUrl} />}
+              <Image src={banner.imageUrl} alt="" fill priority={index === 0} sizes="100vw" draggable={false} className="pointer-events-none object-cover" />
+            </picture>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundColor: banner.overlayColor, opacity: banner.overlayOpacity / 100 }} />
           </div>
-        )}
+        ))}
       </div>
+
+      {slides.length > 1 && (
+        <ol aria-hidden="true" className="mt-4 flex items-center justify-center gap-2">
+          {slides.map((banner, index) => (
+            <li key={banner.id}>
+              <span className={cn("block h-2 rounded-full transition-[width,background-color] duration-300", index === activeIndex ? "w-6 bg-primary" : "w-2 bg-foreground/20")} />
+            </li>
+          ))}
+        </ol>
+      )}
+      <span className="sr-only" aria-live="polite" aria-atomic="true">Баннер {activeIndex + 1} из {slides.length}</span>
     </section>
   )
 }

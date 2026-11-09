@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label"
 import { ImageUrlField } from "@/components/admin/image-fields"
 // Серверное действие: сохранение баннера
 import { saveBannerAction } from "@/app/admin/actions"
-
 // Данные баннера, которые можно редактировать
 type BannerData = {
   id: string
@@ -17,6 +16,7 @@ type BannerData = {
   mobileImageUrl: string | null
   overlayColor: string
   overlayOpacity: number
+  theme: string
   isActive: boolean
   sortOrder: number
 }
@@ -58,6 +58,14 @@ export function BannerForm({ banner }: { banner?: BannerData }) {
         <div>
           <Label htmlFor={`banner-order-${formId}`}>Порядок показа</Label>
           <Input id={`banner-order-${formId}`} name="sortOrder" type="number" min={0} max={10000} required defaultValue={banner?.sortOrder ?? 0} className="mt-2" />
+        </div>
+        <div>
+          <Label htmlFor={`banner-theme-${formId}`}>Тема показа</Label>
+          <select id={`banner-theme-${formId}`} name="theme" defaultValue={banner?.theme === "LIGHT" || banner?.theme === "DARK" ? banner.theme : "BOTH"} className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground">
+            <option value="BOTH">Светлая и тёмная</option>
+            <option value="LIGHT">Только светлая</option>
+            <option value="DARK">Только тёмная</option>
+          </select>
         </div>
         <label className="flex items-center gap-2 self-end pb-3 text-sm">
           <input type="checkbox" name="isActive" defaultChecked={banner?.isActive ?? true} className="accent-[var(--store-primary)]" />

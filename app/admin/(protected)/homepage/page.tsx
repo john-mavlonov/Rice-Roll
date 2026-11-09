@@ -28,7 +28,7 @@ export default async function AdminHomepagePage({ searchParams }: { searchParams
     prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" } }),
   ])
   // Если блоков в базе ещё нет — берём стандартные
-  const orderedSections = sections.length ? sections.map(({ key, label, isActive, sortOrder }) => ({ key, label, isActive, sortOrder })) : DEFAULT_HOME_SECTIONS
+  const orderedSections = sections.length ? sections.map(({ key, label, isActive, sortOrder, spacingBefore, spacingAfter }) => ({ key, label, isActive, sortOrder, spacingBefore, spacingAfter })) : DEFAULT_HOME_SECTIONS
 
   return (
     <div>

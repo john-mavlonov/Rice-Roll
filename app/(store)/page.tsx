@@ -60,13 +60,18 @@ export default async function HomePage() {
   }).replace(/</g, "\\u003c")
   // Название секции из настроек или запасное
   const sectionLabel = (key: string, fallback: string) => context.homeSections.find((section) => section.key === key)?.label || fallback
+  // Настроенные верхний и нижний отступы секции
+  const sectionSpacing = (key: string) => {
+    const section = context.homeSections.find((item) => item.key === key)
+    return { paddingBlockStart: section?.spacingBefore ?? 24, paddingBlockEnd: section?.spacingAfter ?? 24 }
+  }
 
   // Все секции главной по ключам; порядок задаёт админка
   const sections = new Map<string, React.ReactNode>()
   // Секция категорий
   if (categoryResult.categories.length) {
     sections.set("categories", (
-      <section id="categories" key="categories" className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-16 lg:px-10 lg:py-20">
+      <section id="categories" key="categories" className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10" style={sectionSpacing("categories")}>
         <SectionHeading eyebrow="НАЙДИТЕ СВОЁ" title={sectionLabel("categories", "С чего начнём?")} href="/catalog" linkLabel="Всё меню" />
         {/* Сетка: 2 колонки на телефоне, 4 на большом экране */}
         <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
@@ -78,7 +83,7 @@ export default async function HomePage() {
   // Секция популярных товаров
   if (popular.products.length) {
     sections.set("popular", (
-      <section id="popular" key="popular" className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-16 lg:px-10 lg:py-20">
+      <section id="popular" key="popular" className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10" style={sectionSpacing("popular")}>
         <SectionHeading eyebrow="ПРОВЕРЕНО ВРЕМЕНЕМ" title={sectionLabel("popular", "Часто выбирают")} href="/catalog?sort=popular" linkLabel="Смотреть все" />
         <div className="mt-7"><ProductGrid products={popular.products} /></div>
       </section>
@@ -87,8 +92,8 @@ export default async function HomePage() {
   // Секция новинок на подкрашенном фоне
   if (fresh.products.length) {
     sections.set("new", (
-      <section id="new" key="new" className="bg-secondary/55">
-        <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 sm:py-16 lg:px-10 lg:py-20">
+      <section id="new" key="new" className="bg-secondary text-secondary-foreground" style={sectionSpacing("new")}>
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
           <SectionHeading eyebrow="НОВОЕ В МЕНЮ" title={sectionLabel("new", "Вкус с характером")} href="/catalog?sort=new" linkLabel="Все новинки" />
           <div className="mt-7"><ProductGrid products={fresh.products} /></div>
         </div>
@@ -98,7 +103,7 @@ export default async function HomePage() {
   // Секция специальных предложений
   if (promotions.products.length) {
     sections.set("promotions", (
-      <section id="promotions" key="promotions" className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 sm:py-16 lg:px-10 lg:py-20">
+      <section id="promotions" key="promotions" className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10" style={sectionSpacing("promotions")}>
         <SectionHeading eyebrow="СЕЙЧАС ОСОБЕННО ВЫГОДНО" title={sectionLabel("promotions", "Хороший повод")} href="/catalog?sort=offers" linkLabel="Все предложения" />
         <div className="mt-7"><ProductGrid products={promotions.products} /></div>
       </section>
@@ -106,7 +111,7 @@ export default async function HomePage() {
   }
   // Секция «О нас» на цветной плашке
   sections.set("about", (
-    <section id="about" key="about" className="mx-auto max-w-[1440px] px-4 pb-14 pt-5 sm:px-6 sm:pb-20 lg:px-10">
+    <section id="about" key="about" className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10" style={sectionSpacing("about")}>
       <div className="grid gap-8 rounded-[1.8rem] bg-primary px-6 py-8 text-primary-foreground sm:px-10 sm:py-10 md:grid-cols-[1.1fr_0.9fr] md:items-end lg:px-14 lg:py-14">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-foreground/65">ПРОСТО. СВЕЖО. С ЛЮБОВЬЮ.</p>
@@ -128,7 +133,7 @@ export default async function HomePage() {
       {/* Скрытые данные о ресторане для поисковиков */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: restaurantJsonLd }} />
       {/* Адаптивный баннер без текстового блока */}
-      <StoreHero banners={banners} />
+      <StoreHero banners={banners} defaultTheme={context.settings.defaultTheme} />
       {/* Подсказка, если база не настроена */}
       {!context.databaseReady && <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-10"><DatabaseNotice /></div>}
       {/* Секции главной: только активные, в порядке из админки */}

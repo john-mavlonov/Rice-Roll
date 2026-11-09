@@ -150,6 +150,7 @@ export const DEFAULT_BANNER = {
   mobileImageUrl: null,
   overlayColor: "#000000",
   overlayOpacity: 0,
+  theme: "BOTH" as const,
   isActive: true,
   sortOrder: 0,
 }
@@ -157,15 +158,15 @@ export const DEFAULT_BANNER = {
 // Секции главной страницы по умолчанию и их порядок
 export const DEFAULT_HOME_SECTIONS = [
   // Категории
-  { key: "categories", label: "Категории", isActive: true, sortOrder: 0 },
+  { key: "categories", label: "Категории", isActive: true, sortOrder: 0, spacingBefore: 24, spacingAfter: 24 },
   // Популярное
-  { key: "popular", label: "Часто выбирают", isActive: true, sortOrder: 1 },
+  { key: "popular", label: "Часто выбирают", isActive: true, sortOrder: 1, spacingBefore: 24, spacingAfter: 24 },
   // Новинки
-  { key: "new", label: "Новинки", isActive: true, sortOrder: 2 },
+  { key: "new", label: "Новинки", isActive: true, sortOrder: 2, spacingBefore: 24, spacingAfter: 24 },
   // Акции
-  { key: "promotions", label: "Специальные предложения", isActive: true, sortOrder: 3 },
+  { key: "promotions", label: "Специальные предложения", isActive: true, sortOrder: 3, spacingBefore: 24, spacingAfter: 24 },
   // О компании
-  { key: "about", label: "О компании", isActive: true, sortOrder: 4 },
+  { key: "about", label: "О компании", isActive: true, sortOrder: 4, spacingBefore: 24, spacingAfter: 24 },
 ]
 
 // Адрес сайта без завершающего слэша (берётся из NEXT_PUBLIC_SITE_URL)
