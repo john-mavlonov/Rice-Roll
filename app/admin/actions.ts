@@ -752,9 +752,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const telegramOrderTemplate = rawField(formData, "telegramOrderTemplate")
   // Ключ Яндекса
   const yandexGeocoderApiKey = field(formData, "yandexGeocoderApiKey")
-  // Флажки «очистить сохранённое значение»
-  const clearTelegramBotToken = formData.get("clearTelegramBotToken") === "on"
-  const clearTelegramChatId = formData.get("clearTelegramChatId") === "on"
+  // Флажок очистки сохранённого ключа Яндекса
   const clearYandexGeocoderApiKey = formData.get("clearYandexGeocoderApiKey") === "on"
 
   // Токен бота: цифры, двоеточие, длинная строка
@@ -778,14 +776,17 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Текущие сохранённые настройки
   const current = await prisma.integrationSettings.findUnique({ where: { id: "default" } })
   const telegramOrderNotificationsEnabled = current?.telegramOrderNotificationsEnabled ?? true
-  // По умолчанию оставляем прежние зашифрованные значения
+  const hasStoredTelegramToken = current?.telegramBotTokenEncrypted !== null && current?.telegramBotTokenEncrypted !== undefined
+  const hasEnvTelegramToken = Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim())
+  const hasStoredTelegramChatId = current?.telegramChatId !== null && current?.telegramChatId !== undefined
+  const hasEnvTelegramChatId = Boolean(process.env.TELEGRAM_CHAT_ID?.trim())
+  const telegramChatIdValue = telegramChatId || (hasStoredTelegramChatId || hasEnvTelegramChatId ? "" : null)
   let telegramBotTokenEncrypted = current?.telegramBotTokenEncrypted ?? null
   let yandexGeocoderKeyEncrypted = current?.yandexGeocoderKeyEncrypted ?? null
-  // Шифруем новые значения
   try {
-    // Очистка или шифрование токена Telegram
-    if (clearTelegramBotToken) telegramBotTokenEncrypted = null
-    else if (telegramBotToken) telegramBotTokenEncrypted = encryptIntegrationSecret(telegramBotToken)
+    if (telegramBotToken) telegramBotTokenEncrypted = encryptIntegrationSecret(telegramBotToken)
+    else if (hasStoredTelegramToken || hasEnvTelegramToken) telegramBotTokenEncrypted = encryptIntegrationSecret("")
+    else telegramBotTokenEncrypted = null
     // Очистка или шифрование ключа Яндекса
     if (clearYandexGeocoderApiKey) yandexGeocoderKeyEncrypted = null
     else if (yandexGeocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(yandexGeocoderApiKey)
@@ -801,23 +802,23 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
     create: {
       id: "default",
       telegramBotTokenEncrypted,
-      // Chat ID: очищаем или берём новый
-      telegramChatId: clearTelegramChatId ? null : telegramChatId || null,
+      // Пустой ID отключает значение из переменной окружения
+      telegramChatId: telegramChatIdValue,
       telegramOrderTemplate,
       telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
     },
     update: {
       telegramBotTokenEncrypted,
-      // Chat ID: очищаем, берём новый или оставляем прежний
-      telegramChatId: clearTelegramChatId ? null : telegramChatId || current?.telegramChatId || null,
+      // Пустой ID отключает значение из переменной окружения
+      telegramChatId: telegramChatIdValue,
       telegramOrderTemplate,
       telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
     },
   })
   // Записываем событие (значения секретов в журнал не попадают)
-  await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Telegram plugin settings were updated; secret values are not stored in logs.", route: "admin.plugins.telegram", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || clearTelegramBotToken) } })
+  await logAppEvent({ level: "INFO", category: "admin", event: "integrations.settings_updated", message: "Telegram plugin settings were updated; secret values are not stored in logs.", route: "admin.plugins.telegram", metadata: { yandexKeyChanged: Boolean(yandexGeocoderApiKey || clearYandexGeocoderApiKey), telegramTokenChanged: Boolean(telegramBotToken || hasStoredTelegramToken || hasEnvTelegramToken) } })
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/plugins/telegram`)

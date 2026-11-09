@@ -25,8 +25,17 @@ type TelegramApiResponse = {
   ok?: boolean
   // Описание ошибки
   description?: string
+  // Код ошибки Telegram
+  error_code?: number
   // Данные бота (для метода getMe)
   result?: { username?: string; first_name?: string }
+}
+
+export class TelegramApiError extends Error {
+  constructor(readonly telegramStatusCode: number, message: string) {
+    super(message)
+    this.name = "TelegramApiError"
+  }
 }
 
 // Возвращает настройки Telegram или null, если они не заполнены
@@ -58,8 +67,12 @@ async function telegramRequest<T extends TelegramApiResponse>(config: TelegramCo
   })
   // Разбираем JSON, при ошибке получаем null
   const data = await response.json().catch(() => null) as T | null
-  // Если Telegram вернул ошибку — бросаем исключение (токен в текст ошибки не попадает)
-  if (!response.ok || !data?.ok) throw new Error(`Telegram API returned status ${response.status}`)
+  // Если Telegram вернул ошибку — передаём безопасное описание без токена бота
+  if (!response.ok || !data?.ok) {
+    const statusCode = typeof data?.error_code === "number" ? data.error_code : response.status
+    const description = data?.description?.replaceAll(config.token, "[токен скрыт]").trim()
+    throw new TelegramApiError(statusCode, description || `HTTP ${response.status}`)
+  }
   // Возвращаем данные
   return data
 }

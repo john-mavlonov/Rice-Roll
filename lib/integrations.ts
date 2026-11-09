@@ -126,15 +126,16 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
 
   // Расшифровываем токен Telegram
   const telegramToken = decryptIntegrationSecret(stored?.telegramBotTokenEncrypted)
+  const hasStoredTelegramToken = stored?.telegramBotTokenEncrypted !== null && stored?.telegramBotTokenEncrypted !== undefined
+  const hasStoredTelegramChatId = stored?.telegramChatId !== null && stored?.telegramChatId !== undefined
   // Расшифровываем ключ Яндекса
   const yandexKey = decryptIntegrationSecret(stored?.yandexGeocoderKeyEncrypted)
   const yandexGoToken = decryptIntegrationSecret(stored?.yandexGoOAuthTokenEncrypted)
   // Возвращаем итоговые настройки
   return {
-    // Токен из базы, иначе из переменной окружения
-    telegramBotToken: telegramToken || process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
-    // Чат из базы, иначе из окружения
-    telegramChatId: stored?.telegramChatId?.trim() || process.env.TELEGRAM_CHAT_ID?.trim() || null,
+    // Сохранённое значение базы имеет приоритет, даже если оно намеренно пустое
+    telegramBotToken: hasStoredTelegramToken ? telegramToken || null : process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
+    telegramChatId: hasStoredTelegramChatId ? stored?.telegramChatId?.trim() || null : process.env.TELEGRAM_CHAT_ID?.trim() || null,
     // Свой шаблон или шаблон по умолчанию
     telegramOrderTemplate: stored?.telegramOrderTemplate?.trim() ? stored.telegramOrderTemplate : DEFAULT_TELEGRAM_ORDER_TEMPLATE,
     telegramOrderNotificationsEnabled: stored?.telegramOrderNotificationsEnabled ?? true,

@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/admin-auth"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
 // Функции проверки и отправки тестового сообщения в Telegram
-import { sendTelegramTestMessage, testTelegramConnection } from "@/lib/telegram"
+import { sendTelegramTestMessage, TelegramApiError, testTelegramConnection } from "@/lib/telegram"
 
 // Маршрут всегда выполняется заново
 export const dynamic = "force-dynamic"
@@ -45,9 +45,18 @@ export async function POST() {
     // Возвращаем имя бота
     return NextResponse.json({ ok: true, botName: result.botName }, { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
-    // Записываем ошибку
-    await logAppEvent({ level: "ERROR", category: "notifications", event: "telegram.test.failed", message: "Telegram test message could not be sent.", route: "/api/admin/telegram/test", statusCode: error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 502, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
-    // Отвечаем 502 «плохой шлюз»
-    return NextResponse.json({ error: "Не удалось связаться с Telegram. Подробности сохранены в журнале." }, { status: 502, headers: { "Cache-Control": "no-store" } })
+    const telegramError = error instanceof TelegramApiError ? error : null
+    const telegramStatusCode = telegramError?.telegramStatusCode ?? null
+    const statusCode = telegramStatusCode !== null && telegramStatusCode >= 400 && telegramStatusCode < 500 ? 400 : 502
+    const message = telegramError
+      ? `Telegram API: ${telegramError.message}`
+      : error instanceof Error && error.name === "TimeoutError"
+        ? "Telegram не ответил за 8 секунд. Проверьте соединение сервера с api.telegram.org."
+        : error instanceof TypeError
+          ? "Сервер не смог подключиться к api.telegram.org. Проверьте исходящее HTTPS-соединение."
+          : "Не удалось отправить тестовое сообщение. Подробности записаны в журнал."
+
+    await logAppEvent({ level: "ERROR", category: "notifications", event: "telegram.test.failed", message: "Telegram test message could not be sent.", route: "/api/admin/telegram/test", statusCode, metadata: { errorType: error instanceof Error ? error.name : "UnknownError", telegramStatusCode } })
+    return NextResponse.json({ error: message }, { status: statusCode, headers: { "Cache-Control": "no-store" } })
   }
 }

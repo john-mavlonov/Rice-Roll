@@ -56,22 +56,20 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
             <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground"><Send aria-hidden="true" /></span>
             <div>
               <h2 className="font-display text-2xl">Подключение бота</h2>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">Токен шифруется на сервере и не показывается после сохранения.</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">Токен хранится в зашифрованном виде и виден только в защищённой админке.</p>
             </div>
           </div>
           <FieldGroup className="mt-5 grid gap-5">
             <Field>
               <FieldLabel htmlFor="telegram-bot-token">Токен бота</FieldLabel>
-              <Input id="telegram-bot-token" name="telegramBotToken" type="password" autoComplete="new-password" maxLength={256} placeholder={configured ? "Токен сохранён — оставьте пустым, чтобы не менять" : "Токен от BotFather"} />
-              <FieldDescription>{configured ? "Сохранённый токен скрыт." : "Токен будет храниться только в зашифрованном виде."}</FieldDescription>
+              <Input id="telegram-bot-token" name="telegramBotToken" type="text" autoComplete="off" spellCheck={false} defaultValue={integrations.telegramBotToken ?? ""} maxLength={256} placeholder="Токен от BotFather" />
+              <FieldDescription>Пустое поле при сохранении удалит токен. Он хранится в базе зашифрованным.</FieldDescription>
             </Field>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramBotToken" className="size-4" />Удалить сохранённый токен</label>
             <Field>
               <FieldLabel htmlFor="telegram-chat-id">Chat ID или @канал</FieldLabel>
               <Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @restaurant_orders" />
-              <FieldDescription>Бот должен иметь право отправлять сообщения в этот чат.</FieldDescription>
+              <FieldDescription>Бот должен иметь право отправлять сообщения в этот чат. Оставьте поле пустым и сохраните, чтобы удалить ID.</FieldDescription>
             </Field>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="clearTelegramChatId" className="size-4" />Очистить chat ID</label>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary/40 p-4">
               <p className="text-xs leading-5 text-muted-foreground">{configured ? "Бот настроен." : "Бот пока не подключён."} {enabled ? "Тестовое сообщение доступно при включённом плагине." : "Включите плагин, чтобы отправить тестовое сообщение."}</p>
               <TelegramTestButton configured={configured && enabled} />
