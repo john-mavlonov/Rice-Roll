@@ -2,7 +2,7 @@
 import Link from "next/link"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 // Поле загрузки изображения по ссылке или файлом
-import { ImageUrlField } from "@/components/admin/image-fields"
+import { FaviconImageField, ImageUrlField } from "@/components/admin/image-fields"
 // Кнопка
 import { Button } from "@/components/ui/button"
 // Доступное поле формы и его подпись
@@ -99,6 +99,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <div><Label htmlFor="store-brand-subtitle">Подпись под названием</Label><Input id="store-brand-subtitle" name="brandSubtitle" maxLength={80} defaultValue={settings.brandSubtitle} className="mt-2" placeholder="SUSHI ATELIER" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Показывается под названием в шапке и футере.</p></div>
             <div><Label htmlFor="store-tagline">Короткий слоган</Label><Input id="store-tagline" name="tagline" maxLength={180} defaultValue={settings.tagline} className="mt-2" /></div>
             <div className="md:col-span-2"><Label>Логотип</Label><div className="mt-2"><ImageUrlField name="logoUrl" initialUrl={settings.logoUrl ?? ""} label={`Логотип ${settings.name}`} /></div></div>
+            <div className="md:col-span-2"><Label htmlFor="favicon-image-file">Иконка сайта во вкладке браузера</Label><div className="mt-2"><FaviconImageField name="faviconUrl" initialUrl={settings.faviconUrl ?? ""} /></div></div>
             {/* Ссылки на соцсети */}
             <div><Label htmlFor="store-instagram">Instagram URL</Label><Input id="store-instagram" name="instagramUrl" type="url" defaultValue={settings.instagramUrl ?? ""} className="mt-2" placeholder="https://instagram.com/…" /></div>
             <div><Label htmlFor="store-vk">VK URL</Label><Input id="store-vk" name="vkUrl" type="url" defaultValue={settings.vkUrl ?? ""} className="mt-2" placeholder="https://vk.com/…" /></div>

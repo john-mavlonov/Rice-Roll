@@ -255,6 +255,8 @@ model StoreSettings {
   footerNote                    String   @default("")
   // Адрес логотипа
   logoUrl                       String?
+  // Адрес иконки сайта для вкладки браузера
+  faviconUrl                    String?
   // Основной цвет бренда
   primaryColor                  String   @default("#183B32")
   // Дополнительный цвет (фон)

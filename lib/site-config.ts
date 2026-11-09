@@ -34,6 +34,8 @@ export const DEFAULT_STORE_SETTINGS = {
   footerNote: "",
   // Логотип (пока не загружен)
   logoUrl: null,
+  // Иконка сайта в браузере
+  faviconUrl: null,
   // Основной цвет бренда
   primaryColor: "#183B32",
   // Вторичный цвет бренда

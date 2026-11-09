@@ -18,6 +18,12 @@ export async function proxy(request: NextRequest) {
 
   const adminPath = await getAdminPath()
 
+  if (pathname === `${adminPath}/api` || pathname.startsWith(`${adminPath}/api/`)) {
+    const destination = request.nextUrl.clone()
+    destination.pathname = pathname.slice(adminPath.length)
+    return NextResponse.rewrite(destination)
+  }
+
   if (shouldBlockLegacyAdminPath(pathname, adminPath)) {
     const destination = request.nextUrl.clone()
     destination.pathname = `${adminPath}${pathname.slice(DEFAULT_ADMIN_PATH.length)}`

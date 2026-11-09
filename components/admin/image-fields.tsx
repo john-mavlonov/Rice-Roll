@@ -17,12 +17,38 @@ type ImageEntry = { url: string; alt: string }
 // Ответ сервера на загрузку: адрес файла или текст ошибки
 type UploadResult = { url?: string; error?: string }
 
-const MAX_SOURCE_FILE_BYTES = 8 * 1024 * 1024
+const MAX_SOURCE_FILE_BYTES = 16 * 1024 * 1024
+const MAX_FAVICON_FILE_BYTES = 2 * 1024 * 1024
 const MAX_UPLOAD_FILE_BYTES = 3_500_000
 const MAX_IMAGE_EDGE = 2200
+const IMAGE_INPUT_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
+
+function getUploadEndpoint() {
+  const adminPath = document.getElementById("admin-brand-root")?.getAttribute("data-admin-path")
+  return adminPath ? `${adminPath}/api/admin/upload` : "/api/admin/upload"
+}
+
+async function sendImageUpload(form: FormData) {
+  let response: Response
+  try {
+    response = await fetch(getUploadEndpoint(), { method: "POST", body: form })
+  } catch {
+    throw new Error("Не удалось подключиться к серверу загрузки. Проверьте соединение, HTTPS и настройки прокси сервера.")
+  }
+
+  const result = await response.json().catch(() => null) as UploadResult | null
+  if (!response.ok || !result?.url) {
+    if (response.status === 401) throw new Error("Сессия администратора завершилась. Войдите в панель снова.")
+    if (response.status === 413) throw new Error("Файл слишком большой для сервера.")
+    if (response.status === 502 || response.status === 504) throw new Error(`Сервер загрузки ответил ${response.status}. Проверьте настройки прокси и доступность приложения.`)
+    throw new Error(result?.error || `Не удалось загрузить изображение (HTTP ${response.status}).`)
+  }
+
+  return result.url
+}
 
 async function prepareUploadFile(file: File) {
-  if (file.size > MAX_SOURCE_FILE_BYTES) throw new Error("Исходное изображение не должно превышать 8 МБ.")
+  if (file.size > MAX_SOURCE_FILE_BYTES) throw new Error("Исходное изображение не должно превышать 16 МБ.")
 
   const objectUrl = URL.createObjectURL(file)
   const image = new window.Image()
@@ -33,7 +59,7 @@ async function prepareUploadFile(file: File) {
     try {
       await image.decode()
     } catch {
-      throw new Error("Не удалось открыть изображение. Выберите JPEG, PNG, WebP или AVIF.")
+      throw new Error("Не удалось открыть изображение в этом браузере. Используйте JPEG, PNG, WebP или AVIF.")
     }
 
     const width = image.naturalWidth
@@ -41,7 +67,8 @@ async function prepareUploadFile(file: File) {
     if (!width || !height) throw new Error("Не удалось прочитать изображение.")
 
     const initialScale = Math.min(1, MAX_IMAGE_EDGE / width, MAX_IMAGE_EDGE / height)
-    if (file.size <= MAX_UPLOAD_FILE_BYTES && initialScale === 1) return file
+    const serverSupportedType = ["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)
+    if (file.size <= MAX_UPLOAD_FILE_BYTES && initialScale === 1 && serverSupportedType) return file
 
     const canvas = document.createElement("canvas")
     const context = canvas.getContext("2d")
@@ -75,20 +102,37 @@ async function prepareUploadFile(file: File) {
   }
 }
 
-// Отправляет файл на сервер и возвращает адрес сохранённой картинки
+// Отправляет сжатое изображение и возвращает его адрес
 async function uploadImage(file: File) {
   const preparedFile = await prepareUploadFile(file)
   const form = new FormData()
   form.set("file", preparedFile)
-  const response = await fetch("/api/admin/upload", { method: "POST", body: form })
-  const result = await response.json().catch(() => null) as UploadResult | null
+  return sendImageUpload(form)
+}
 
-  if (!response.ok || !result?.url) {
-    if (response.status === 413) throw new Error("Файл слишком большой. Выберите изображение до 8 МБ.")
-    throw new Error(result?.error || "Не удалось загрузить изображение. Попробуйте ещё раз.")
+async function uploadFavicon(file: File) {
+  if (file.type !== "image/png") throw new Error("Иконка должна быть в формате PNG.")
+  if (file.size < 1 || file.size > MAX_FAVICON_FILE_BYTES) throw new Error("Размер PNG-иконки не должен превышать 2 МБ.")
+
+  const objectUrl = URL.createObjectURL(file)
+  const image = new window.Image()
+  try {
+    image.src = objectUrl
+    await image.decode()
+    if (image.naturalWidth !== 512 || image.naturalHeight !== 512) {
+      throw new Error("Размер иконки должен быть ровно 512 × 512 пикселей.")
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("512")) throw error
+    throw new Error("Не удалось открыть PNG-иконку. Проверьте файл и повторите попытку.")
+  } finally {
+    URL.revokeObjectURL(objectUrl)
   }
 
-  return result.url
+  const form = new FormData()
+  form.set("file", file)
+  form.set("purpose", "favicon")
+  return sendImageUpload(form)
 }
 
 // Галерея фотографий товара: до 8 штук, первая — обложка
@@ -143,13 +187,13 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
         {/* Плитка «Добавить фото» пока не набрано 8 штук */}
         {images.length < 8 && <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-secondary/20 text-center text-[11px] text-muted-foreground transition hover:bg-muted">
           {/* Скрытое поле выбора файлов; можно выбрать несколько */}
-          <Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={pending} onChange={handleFiles} className="sr-only" aria-label="Загрузить изображения товара" />
+          <Input type="file" accept={IMAGE_INPUT_ACCEPT} multiple disabled={pending} onChange={handleFiles} className="sr-only" aria-label="Загрузить изображения товара" />
           {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
           <span>{pending ? "Загружаем…" : "Добавить фото"}</span>
         </label>}
       </div>
       {/* Подсказка по форматам и размеру */}
-      <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP или AVIF, исходный файл до 8 МБ. Большие изображения сжимаются перед отправкой; загруженные файлы конвертируются в WebP.</p>
+      <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP, AVIF или HEIC, исходный файл до 16 МБ. Фото с телефона автоматически уменьшаются и конвертируются в WebP.</p>
       {/* Ошибка загрузки */}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
@@ -194,16 +238,60 @@ export function ImageUrlField({ name, initialUrl, label, previewAspect = "deskto
       <div className="flex flex-wrap items-center gap-3">
         {/* Кнопка-подпись для скрытого поля выбора файла */}
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-medium transition hover:bg-secondary">
-          <Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={pending} onChange={handleFile} className="sr-only" aria-label={`Загрузить: ${label}`} />
+          <Input type="file" accept={IMAGE_INPUT_ACCEPT} disabled={pending} onChange={handleFile} className="sr-only" aria-label={`Загрузить: ${label}`} />
           {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
           {pending ? "Загружаем…" : "Загрузить изображение"}
         </label>
         {/* Удалить картинку (очищает адрес) */}
         {url && <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setUrl("")}>Удалить</Button>}
       </div>
-      <p className="text-[10px] text-muted-foreground">Исходный файл — до 8 МБ; большие изображения сжимаются перед отправкой. Формат на сервере автоматически преобразуется в WebP.</p>
+      <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP, AVIF или HEIC; исходный файл до 16 МБ. Изображение автоматически уменьшается и сохраняется в WebP.</p>
       {/* Ошибка загрузки */}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+export function FaviconImageField({ name, initialUrl }: { name: string; initialUrl: string }) {
+  const [url, setUrl] = useState(initialUrl)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState("")
+
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ""
+    if (!file) return
+
+    setPending(true)
+    setError("")
+    try {
+      setUrl(await uploadFavicon(file))
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить иконку сайта.")
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <input type="hidden" name={name} value={url} />
+      {url ? (
+        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border border-border bg-background p-2">
+          <Image src={url} alt="Текущая иконка сайта" fill sizes="64px" className="object-contain" />
+        </div>
+      ) : null}
+      <div className="flex flex-col items-start gap-2">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-medium transition hover:bg-secondary">
+          <Input id="favicon-image-file" type="file" accept="image/png" disabled={pending} onChange={handleFile} className="sr-only" aria-label="Загрузить PNG-иконку сайта 512 на 512 пикселей" />
+          {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
+          {pending ? "Загружаем…" : "Загрузить иконку"}
+        </label>
+        {url ? <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setUrl("")}>Удалить иконку</Button> : null}
+        <p className="max-w-xl text-[10px] leading-5 text-muted-foreground">PNG, ровно 512 × 512 пикселей, до 2 МБ. Иконка будет показана во вкладке браузера.</p>
+        {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+      </div>
     </div>
   )
 }

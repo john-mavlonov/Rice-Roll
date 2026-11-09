@@ -21,6 +21,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 // Запас для лимита тела запроса серверной функции
 const MAX_FILE_BYTES = 4 * 1024 * 1024
+const MAX_FAVICON_FILE_BYTES = 2 * 1024 * 1024
 
 // POST /api/admin/upload — загрузка изображения из админки
 export async function POST(request: Request) {
@@ -48,12 +49,20 @@ export async function POST(request: Request) {
     // Не удалось прочитать — 400
     return NextResponse.json({ error: "Не удалось прочитать файл." }, { status: 400 })
   }
+  const purpose = formData.get("purpose")
+  const faviconUpload = purpose === "favicon"
+  if (purpose !== null && !faviconUpload) return NextResponse.json({ error: "Неизвестное назначение загрузки." }, { status: 400 })
+
   // Берём файл из поля "file"
   const file = formData.get("file")
   // Это должен быть именно файл
   if (!(file instanceof File)) return NextResponse.json({ error: "Выберите изображение." }, { status: 400 })
-  // Проверяем размер после предварительного сжатия в браузере
-  if (file.size < 1 || file.size > MAX_FILE_BYTES) return NextResponse.json({ error: "Размер изображения после сжатия не должен превышать 4 МБ." }, { status: 413 })
+  // Проверяем размер исходника до обработки
+  const maxFileBytes = faviconUpload ? MAX_FAVICON_FILE_BYTES : MAX_FILE_BYTES
+  if (file.size < 1 || file.size > maxFileBytes) {
+    const message = faviconUpload ? "Размер PNG-иконки не должен превышать 2 МБ." : "Размер изображения после сжатия не должен превышать 4 МБ."
+    return NextResponse.json({ error: message }, { status: 413 })
+  }
 
   // Обрабатываем изображение
   try {
@@ -61,21 +70,37 @@ export async function POST(request: Request) {
     const input = Buffer.from(await file.arrayBuffer())
     // Открываем в sharp с защитой от «бомб» (не более 20 млн пикселей)
     const image = sharp(input, { limitInputPixels: 20_000_000, failOn: "error" })
-    // Определяем реальный формат по содержимому, а не по расширению
+    // Определяем реальный формат и размеры по содержимому, а не по расширению
     const metadata = await image.metadata()
-    // Допускаем только безопасные форматы
-    if (!metadata.format || !["jpeg", "png", "webp", "avif"].includes(metadata.format)) {
-      // Неподдерживаемый формат — 415
-      return NextResponse.json({ error: "Поддерживаются JPEG, PNG, WebP и AVIF." }, { status: 415 })
+    if (!metadata.format) return NextResponse.json({ error: "Не удалось определить формат изображения." }, { status: 415 })
+
+    let output: Buffer
+    let extension: "png" | "webp"
+    if (faviconUpload) {
+      if (metadata.format !== "png" || metadata.width !== 512 || metadata.height !== 512) {
+        return NextResponse.json({ error: "Иконка должна быть PNG размером ровно 512 × 512 пикселей." }, { status: 415 })
+      }
+      output = await image.rotate().png({ compressionLevel: 9 }).toBuffer()
+      if (output.byteLength > MAX_FAVICON_FILE_BYTES) {
+        return NextResponse.json({ error: "Размер обработанной PNG-иконки превышает 2 МБ." }, { status: 413 })
+      }
+      extension = "png"
+    } else {
+      // Допускаем только безопасные растровые форматы
+      if (!["jpeg", "png", "webp", "avif"].includes(metadata.format)) {
+        return NextResponse.json({ error: "Поддерживаются JPEG, PNG, WebP и AVIF." }, { status: 415 })
+      }
+      // Поворачиваем по EXIF, уменьшаем до 2200 px и сохраняем в WebP (метаданные удаляются)
+      output = await image.rotate().resize({ width: 2200, height: 2200, fit: "inside", withoutEnlargement: true }).webp({ quality: 84, effort: 5 }).toBuffer()
+      extension = "webp"
     }
-    // Поворачиваем по EXIF, уменьшаем до 2200 px и сохраняем в WebP (метаданные удаляются)
-    const output = await image.rotate().resize({ width: 2200, height: 2200, fit: "inside", withoutEnlargement: true }).webp({ quality: 84, effort: 5 }).toBuffer()
+
     // Определяем папку загрузок и публичный префикс адреса
     const { uploadDirectory, publicPrefix } = publicUploadDirectory()
     // Создаём папку, если её ещё нет
     await mkdir(uploadDirectory, { recursive: true })
     // Случайное имя файла, чтобы нельзя было угадать адрес или перезаписать чужой файл
-    const fileName = `${randomUUID()}.webp`
+    const fileName = `${randomUUID()}.${extension}`
     // Записываем файл (флаг wx — не перезаписывать существующие)
     await writeFile(path.join(uploadDirectory, fileName), output, { flag: "wx", mode: 0o644 })
     // Возвращаем публичный адрес файла

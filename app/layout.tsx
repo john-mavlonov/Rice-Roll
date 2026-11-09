@@ -32,7 +32,14 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       images: [{ url: "/images/nami-editorial-hero.png", width: 1368, height: 768, alt: `Роллы и нигири ${settings.name}` }],
     },
-    icons: { icon: "/icon.svg" },
+    icons: {
+      icon: settings.faviconUrl
+        ? [
+            { url: settings.faviconUrl, type: "image/png", sizes: "512x512" },
+            { url: "/icon.svg", type: "image/svg+xml" },
+          ]
+        : "/icon.svg",
+    },
     robots: { index: true, follow: true },
   }
 }

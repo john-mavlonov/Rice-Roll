@@ -29,6 +29,8 @@ export async function deleteUnusedUpload(url: string) {
     prisma.banner.count({ where: { imageUrl: url } }),
     // Логотип магазина
     prisma.storeSettings.count({ where: { logoUrl: url } }),
+    // Иконка сайта
+    prisma.storeSettings.count({ where: { faviconUrl: url } }),
     // QR-код для оплаты переводом
     prisma.paymentSettings.count({ where: { qrCodeImage: url } }),
   ])

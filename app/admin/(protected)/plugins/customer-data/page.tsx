@@ -82,7 +82,7 @@ export default async function CustomerDataPluginSettingsPage({ searchParams }: {
           <LockKeyhole className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
           <div>
             <h2 className="text-sm font-semibold">Шифрование всегда включено</h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">Данные шифруются AES-256-GCM на сервере и хранятся в HttpOnly cookie с флагом Secure. Скрипты страницы не могут прочитать cookie. Отключить шифрование нельзя.</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Данные шифруются AES-256-GCM на сервере и хранятся в HttpOnly cookie с флагом Secure. Скрипты страницы не могут прочитать cookie. Для сохранения данных сайт должен работать по HTTPS; на HTTP-адресе браузер не примет такую cookie.</p>
           </div>
         </section>
 

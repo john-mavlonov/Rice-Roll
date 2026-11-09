@@ -70,7 +70,7 @@ export type ProductCardData = {
 
 // Публичные настройки магазина (без секретов)
 export type PublicStoreSettings = Pick<StoreSettings,
-  "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "telegramUrl" | "whatsappUrl" | "youtubeUrl" | "email" | "footerNote" | "logoUrl" |
+  "id" | "name" | "brandSubtitle" | "tagline" | "aboutTitle" | "aboutText" | "phone" | "address" | "instagramUrl" | "vkUrl" | "telegramUrl" | "whatsappUrl" | "youtubeUrl" | "email" | "footerNote" | "logoUrl" | "faviconUrl" |
   "primaryColor" | "secondaryColor" | "accentColor" | "darkPrimaryColor" | "darkSecondaryColor" | "darkAccentColor" | "lightBackgroundMode" | "lightBackgroundColor" | "lightBackgroundColor2" | "lightBackgroundAngle" | "darkBackgroundMode" | "darkBackgroundColor" | "darkBackgroundColor2" | "darkBackgroundAngle" | "footerColorLight" | "footerColorDark" | "defaultTheme" | "themeToggleEnabled" | "acceptingOrders" | "preordersEnabled" | "preorderIntervalMinutes" | "deliveryPreorderLeadMinutes" | "pickupPreorderLeadMinutes" | "timeZone" | "statusBannerEnabled" | "statusBannerMode" | "statusBannerText" | "footerVisibility" | "contactWidgetEnabled" | "contactWidgetUrl" | "contactWidgetIcon" | "contactWidgetCustomSvg" | "contactWidgetCustomSvgColor" | "contactWidgetCustomSvgSize" | "contactWidgetCustomSvgOffsetX" | "contactWidgetCustomSvgOffsetY" | "contactWidgetLabel"
 >
 
@@ -226,7 +226,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Основные настройки магазина
     prisma.storeSettings.findUnique({
       where: { id: "default" },
-      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, darkPrimaryColor: true, darkSecondaryColor: true, darkAccentColor: true, lightBackgroundMode: true, lightBackgroundColor: true, lightBackgroundColor2: true, lightBackgroundAngle: true, darkBackgroundMode: true, darkBackgroundColor: true, darkBackgroundColor2: true, darkBackgroundAngle: true, footerColorLight: true, footerColorDark: true, defaultTheme: true, themeToggleEnabled: true, acceptingOrders: true, timeZone: true, statusBannerEnabled: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true, contactWidgetEnabled: true, contactWidgetUrl: true, contactWidgetIcon: true, contactWidgetCustomSvg: true, contactWidgetCustomSvgColor: true, contactWidgetCustomSvgSize: true, contactWidgetCustomSvgOffsetX: true, contactWidgetCustomSvgOffsetY: true, contactWidgetLabel: true, preordersEnabled: true, preorderIntervalMinutes: true, deliveryPreorderLeadMinutes: true, pickupPreorderLeadMinutes: true },
+      select: { id: true, name: true, brandSubtitle: true, tagline: true, aboutTitle: true, aboutText: true, phone: true, address: true, instagramUrl: true, vkUrl: true, telegramUrl: true, whatsappUrl: true, youtubeUrl: true, email: true, footerNote: true, logoUrl: true, faviconUrl: true, primaryColor: true, secondaryColor: true, accentColor: true, darkPrimaryColor: true, darkSecondaryColor: true, darkAccentColor: true, lightBackgroundMode: true, lightBackgroundColor: true, lightBackgroundColor2: true, lightBackgroundAngle: true, darkBackgroundMode: true, darkBackgroundColor: true, darkBackgroundColor2: true, darkBackgroundAngle: true, footerColorLight: true, footerColorDark: true, defaultTheme: true, themeToggleEnabled: true, acceptingOrders: true, timeZone: true, statusBannerEnabled: true, statusBannerMode: true, statusBannerText: true, footerVisibility: true, contactWidgetEnabled: true, contactWidgetUrl: true, contactWidgetIcon: true, contactWidgetCustomSvg: true, contactWidgetCustomSvgColor: true, contactWidgetCustomSvgSize: true, contactWidgetCustomSvgOffsetX: true, contactWidgetCustomSvgOffsetY: true, contactWidgetLabel: true, preordersEnabled: true, preorderIntervalMinutes: true, deliveryPreorderLeadMinutes: true, pickupPreorderLeadMinutes: true },
     }),
     // Настройки доставки
     prisma.deliverySettings.findUnique({
@@ -276,7 +276,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       : DEFAULT_HOME_SECTIONS,
   }
   // Ключ кэша и параметры обновления
-}, ["nami-store-context-v14"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v15"], { revalidate: 120, tags: ["nami-storefront"] })
 
 // Публичная функция получения контекста магазина
 export async function getStoreContext(options: { includeIntegrationConfig?: boolean } = {}): Promise<StoreContext> {

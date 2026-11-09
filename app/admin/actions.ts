@@ -13,6 +13,7 @@ import { redirect as nextRedirect } from "next/navigation"
 import { z } from "zod"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
+import { deleteUnusedUpload } from "@/lib/media"
 // Нормализация и чтение пользовательского пути админки
 import { ADMIN_NOT_FOUND_SLUG, getAdminPath, normalizeAdminPath } from "@/lib/admin-path"
 // Выход из аккаунта
@@ -437,6 +438,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const brandSubtitle = field(formData, "brandSubtitle")
   const tagline = field(formData, "tagline")
   const logoUrl = field(formData, "logoUrl")
+  const faviconUrl = field(formData, "faviconUrl")
   const aboutTitle = field(formData, "aboutTitle")
   const aboutText = field(formData, "aboutText")
   const phone = field(formData, "phone")
@@ -457,10 +459,10 @@ export async function updateStoreSettingsAction(formData: FormData) {
   // Проверка часового пояса
   let validTimeZone = false
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !localImage(logoUrl)) redirect(`${adminPath}/settings?error=check-fields`)
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !localImage(logoUrl) || !localImage(faviconUrl)) redirect(`${adminPath}/settings?error=check-fields`)
 
   // Читаем прежний бренд, чтобы синхронно обновить подписи в теме и тексты витрины
-  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true } })
+  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, faviconUrl: true } })
   const previousName = currentSettings?.name || "NAMI"
   const updateBrandCopy = (value: string) => replaceBrandName(value, previousName, name)
   // Контакты и данные магазина; пустые соцсети сохраняем как null
@@ -469,6 +471,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
     brandSubtitle: updateBrandCopy(brandSubtitle),
     tagline: updateBrandCopy(tagline),
     logoUrl: logoUrl || null,
+    faviconUrl: faviconUrl || null,
     aboutTitle: updateBrandCopy(aboutTitle),
     aboutText: updateBrandCopy(aboutText),
     phone,
@@ -491,6 +494,13 @@ export async function updateStoreSettingsAction(formData: FormData) {
     })
     if (previousName !== name) await replaceStoredBrandCopy(tx, previousName, name)
   })
+  if (currentSettings?.faviconUrl && currentSettings.faviconUrl !== (faviconUrl || null)) {
+    try {
+      await deleteUnusedUpload(currentSettings.faviconUrl)
+    } catch (error) {
+      await logAppEvent({ level: "WARN", category: "admin", event: "store.old_favicon_cleanup_failed", message: "The previous favicon file could not be removed after a settings update.", route: "admin.settings", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    }
+  }
   // Записываем событие
   await logAppEvent({ level: "INFO", category: "admin", event: "store.brand_updated", message: "Store brand and public settings were updated.", route: "admin.settings" })
   // Обновляем витрину
