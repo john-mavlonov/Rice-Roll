@@ -348,6 +348,8 @@ model DeliverySettings {
   extraKmFee                   Decimal  @default(50.00)
   // Порог суммы для бесплатной доставки
   minimumOrder                 Decimal  @default(1000.00)
+  // Минимальная сумма заказа для доставки внутри зоны
+  minimumDeliveryOrder         Decimal  @default(0.00)
   // Включён ли тариф по полному расстоянию в километрах
   deliveryPerKmEnabled         Boolean  @default(true)
   // Включена ли бесплатная доставка от заданной суммы

@@ -81,6 +81,7 @@ export type PublicDeliverySettings = Pick<DeliverySettings,
   radiusKm: string
   deliveryFee: string
   minimumOrder: string
+  minimumDeliveryOrder: string
 }
 
 // Публичные настройки оплаты
@@ -230,7 +231,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Настройки доставки
     prisma.deliverySettings.findUnique({
       where: { id: "default" },
-      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true, pickupDiscountPercent: true, freeDeliveryThresholdEnabled: true },
+      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, minimumOrder: true, minimumDeliveryOrder: true, deliveryEnabled: true, pickupEnabled: true, pickupDiscountPercent: true, freeDeliveryThresholdEnabled: true },
     }),
     // Настройки оплаты
     prisma.paymentSettings.findUnique({
@@ -261,6 +262,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       radiusKm: delivery?.radiusKm.toString() ?? DEFAULT_DELIVERY_SETTINGS.radiusKm,
       deliveryFee: delivery?.deliveryFee.toString() ?? DEFAULT_DELIVERY_SETTINGS.deliveryFee,
       minimumOrder: delivery?.minimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumOrder,
+      minimumDeliveryOrder: delivery?.minimumDeliveryOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumDeliveryOrder,
     },
     // Оплата: по умолчанию, затем из базы
     payment: { ...DEFAULT_PAYMENT_SETTINGS, ...payment },
@@ -274,7 +276,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       : DEFAULT_HOME_SECTIONS,
   }
   // Ключ кэша и параметры обновления
-}, ["nami-store-context-v13"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v14"], { revalidate: 120, tags: ["nami-storefront"] })
 
 // Публичная функция получения контекста магазина
 export async function getStoreContext(options: { includeIntegrationConfig?: boolean } = {}): Promise<StoreContext> {

@@ -5,6 +5,8 @@ export type DeliveryQuote = {
   feeCents: number
   freeDeliveryByThreshold: boolean
   remainingToFreeCents: number
+  belowMinimumDeliveryOrder: boolean
+  remainingToMinimumCents: number
 }
 
 export function calculatePickupDiscountCents(subtotalCents: number, discountPercent: number) {
@@ -19,6 +21,7 @@ export function quoteDelivery(input: {
   deliveryFee: number | string
   subtotalCents: number
   minimumOrder: number | string
+  minimumDeliveryOrder: number | string
   freeDeliveryThresholdEnabled: boolean
 }): DeliveryQuote {
   const radius = Number(input.radiusKm)
@@ -27,11 +30,14 @@ export function quoteDelivery(input: {
   const inZone = Number.isFinite(radius) && safeDistance <= radius
   const subtotalCents = Math.max(0, Math.floor(input.subtotalCents))
   const minimumOrderCents = Math.max(0, toCents(input.minimumOrder))
+  const minimumDeliveryOrderCents = Math.max(0, toCents(input.minimumDeliveryOrder))
+  const belowMinimumDeliveryOrder = inZone && minimumDeliveryOrderCents > 0 && subtotalCents < minimumDeliveryOrderCents
+  const remainingToMinimumCents = inZone ? Math.max(0, minimumDeliveryOrderCents - subtotalCents) : 0
   const freeDeliveryByThreshold = inZone && input.freeDeliveryThresholdEnabled && subtotalCents >= minimumOrderCents
   const remainingToFreeCents = inZone && input.freeDeliveryThresholdEnabled
     ? Math.max(0, minimumOrderCents - subtotalCents)
     : 0
   const feeCents = inZone && !freeDeliveryByThreshold ? Math.max(0, toCents(input.deliveryFee)) : 0
 
-  return { inZone, feeCents, freeDeliveryByThreshold, remainingToFreeCents }
+  return { inZone, feeCents, freeDeliveryByThreshold, remainingToFreeCents, belowMinimumDeliveryOrder, remainingToMinimumCents }
 }

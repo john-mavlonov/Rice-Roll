@@ -39,7 +39,7 @@ import type { PublicDeliverySettings, PublicWorkingHours } from "@/lib/storefron
 import { getTwoGisSearchUrl } from "@/lib/map-links"
 
 // Ответ сервера с расчётом доставки
- type DeliveryEstimate = { databaseReady: boolean; configured: boolean; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; freeDeliveryByThreshold?: boolean; remainingToFree?: string; deliveryFee?: string; error?: string }
+ type DeliveryEstimate = { databaseReady: boolean; configured: boolean; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; freeDeliveryByThreshold?: boolean; remainingToFree?: string; minimumDeliveryOrder?: string; belowMinimumDeliveryOrder?: boolean; remainingToMinimum?: string; deliveryFee?: string; error?: string }
 
 // Ответ сервера на создание заказа
 type OrderResult = { orderNumber?: string; total?: string; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
@@ -176,6 +176,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
   const subtotal = fromCents(subtotalCents)
   // Расчёт считается достоверным, только если сервер вернул расстояние
   const verifiedEstimate = estimate?.configured && typeof estimate.distanceKm === "number" ? estimate : null
+  const deliveryOrderBelowMinimum = Boolean(fulfillment === "DELIVERY" && verifiedEstimate?.belowMinimumDeliveryOrder)
   const minimumCents = Math.round(Number(delivery.minimumOrder) * 100)
   const freeDeliveryThresholdMet = Boolean(verifiedEstimate && !verifiedEstimate.outOfZone && delivery.freeDeliveryThresholdEnabled && subtotalCents >= minimumCents)
   const remainingToFreeCents = verifiedEstimate && !verifiedEstimate.outOfZone && delivery.freeDeliveryThresholdEnabled ? Math.max(0, minimumCents - subtotalCents) : 0
@@ -328,9 +329,11 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
               {estimate?.configured && typeof estimate.distanceKm === "number" && (
                 <Alert className={`mt-3 ${estimate.outOfZone ? "border-store-accent/50 bg-store-accent/10" : "border-primary/25 bg-secondary/40"}`}>
                   {estimate.outOfZone ? <AlertCircle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
-                  <AlertTitle>{estimate.outOfZone ? "Адрес вне зоны доставки" : freeDeliveryThresholdMet ? "Бесплатная доставка от суммы" : deliveryFeeCents > 0 ? "Фиксированная стоимость в зоне" : "Доставка в зоне бесплатная"}</AlertTitle>
+                  <AlertTitle>{estimate.belowMinimumDeliveryOrder ? "Минимальная сумма заказа не достигнута" : estimate.outOfZone ? "Адрес вне зоны доставки" : freeDeliveryThresholdMet ? "Бесплатная доставка от суммы" : deliveryFeeCents > 0 ? "Фиксированная стоимость в зоне" : "Доставка в зоне бесплатная"}</AlertTitle>
                   <AlertDescription>
-                    {estimate.outOfZone ? (
+                    {estimate.belowMinimumDeliveryOrder ? (
+                      <>Минимальная сумма для доставки в зоне — {formatPrice(estimate.minimumDeliveryOrder ?? delivery.minimumDeliveryOrder)}. Добавьте в заказ товаров ещё на {formatPrice(estimate.remainingToMinimum ?? "0")} или выберите самовывоз.</>
+                    ) : estimate.outOfZone ? (
                       <>Адрес находится в {estimate.distanceKm.toFixed(1)} км от ресторана, за пределами радиуса {estimate.radiusKm} км. Закажите курьера самостоятельно{restaurantAddress ? <> на адрес ресторана: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">{restaurantAddress}</a></> : "; адрес ресторана нужно уточнить у магазина"}. Стоимость курьера оплачивается отдельно.</>
                     ) : (
                       <>{estimate.distanceKm.toFixed(1)} км от ресторана · в радиусе {estimate.radiusKm} км{freeDeliveryThresholdMet ? " · бесплатная доставка по сумме заказа" : deliveryFeeCents > 0 ? ` · доставка ${formatPrice(estimate.deliveryFee ?? "0")}` : " · доставка бесплатная"}.</>
@@ -418,7 +421,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">Блюда</span><span className="tabular-nums">{formatPrice(subtotal)}</span></div>
           {pickupDiscountCents > 0 && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Скидка при самовывозе ({delivery.pickupDiscountPercent}%)</span><span className="tabular-nums">−{formatPrice(fromCents(pickupDiscountCents))}</span></div>}
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">Доставка</span><span className="text-right tabular-nums">{fulfillment === "PICKUP" ? "Самовывоз" : verifiedEstimate?.outOfZone ? "Курьер оплачивается отдельно" : verifiedEstimate ? (deliveryFeeCents === 0 ? "Бесплатно" : formatPrice(verifiedEstimate.deliveryFee ?? "0")) : estimate?.configured === false || !geocoderConfigured ? "Уточним вручную" : "Рассчитаем по адресу"}</span></div>
-          {fulfillment === "DELIVERY" && <p className="text-[11px] leading-5 text-muted-foreground">В пределах {delivery.radiusKm} км действует фиксированная стоимость {formatPrice(delivery.deliveryFee)}{delivery.freeDeliveryThresholdEnabled ? ` · бесплатно от ${formatPrice(delivery.minimumOrder)}` : ""}. Вне зоны курьера заказываете и оплачиваете самостоятельно; его цена не входит в этот заказ.</p>}
+          {fulfillment === "DELIVERY" && <p className="text-[11px] leading-5 text-muted-foreground">В пределах {delivery.radiusKm} км действует фиксированная стоимость {formatPrice(delivery.deliveryFee)}{Number(delivery.minimumDeliveryOrder) > 0 ? ` · минимальная сумма заказа ${formatPrice(delivery.minimumDeliveryOrder)}` : ""}{delivery.freeDeliveryThresholdEnabled ? ` · бесплатно от ${formatPrice(delivery.minimumOrder)}` : ""}. Вне зоны курьера заказываете и оплачиваете самостоятельно; его цена не входит в этот заказ.</p>}
           {fulfillment === "DELIVERY" && delivery.freeDeliveryThresholdEnabled && remainingToFreeCents > 0 && (
             <div className="rounded-xl border border-primary/15 bg-secondary/35 p-3 text-xs leading-relaxed">
               <p className="font-semibold">До бесплатной доставки в зоне осталось {formatPrice(fromCents(remainingToFreeCents))}</p>
@@ -428,7 +431,8 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
         </div>
         {/* Итоговая сумма */}
         <div className="mt-5 flex items-end justify-between border-t border-border/70 pt-4"><span className="text-sm font-medium">Итого</span><span className="font-display text-3xl font-semibold tabular-nums">{formatPrice(fromCents(totalCents))}</span></div>
-        <Button type="submit" disabled={pending || (!canDeliver && !canPickup) || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "PICKUP" && !canPickup)} className="mt-5 h-12 w-full rounded-full">
+        {deliveryOrderBelowMinimum && <Alert variant="destructive" className="mt-4"><AlertCircle aria-hidden="true" /><AlertTitle>Сумма меньше минимальной</AlertTitle><AlertDescription>Добавьте в заказ товаров ещё на {formatPrice(verifiedEstimate?.remainingToMinimum ?? "0")} или выберите самовывоз.</AlertDescription></Alert>}
+        <Button type="submit" disabled={pending || (!canDeliver && !canPickup) || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "PICKUP" && !canPickup) || deliveryOrderBelowMinimum} className="mt-5 h-12 w-full rounded-full">
           {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : null}{pending ? "Оформляем…" : "Подтвердить заказ"}
         </Button>
         <p className="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Нажимая кнопку, вы соглашаетесь на обработку данных для выполнения заказа.</p>

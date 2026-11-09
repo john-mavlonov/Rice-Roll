@@ -116,6 +116,8 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   deliveryFee: "250.00",
   // Порог суммы для бесплатной доставки в зоне
   minimumOrder: "1000.00",
+  // Минимальная сумма заказа для доставки в зоне
+  minimumDeliveryOrder: "0.00",
   // Включена ли бесплатная доставка от суммы в зоне
   freeDeliveryThresholdEnabled: true,
   // Включена ли доставка

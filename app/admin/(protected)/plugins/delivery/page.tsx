@@ -70,6 +70,11 @@ export default async function DeliveryPluginPage({ searchParams }: { searchParam
               <Input id="minimumOrder" name="minimumOrder" type="number" min={0} max={99999999} step="0.01" required defaultValue={delivery.minimumOrder} />
               <FieldDescription>Порог применяется только внутри зоны доставки.</FieldDescription>
             </Field>
+            <Field>
+              <FieldLabel htmlFor="minimumDeliveryOrder">Минимальная сумма заказа для доставки в зоне, ₽</FieldLabel>
+              <Input id="minimumDeliveryOrder" name="minimumDeliveryOrder" type="number" min={0} max={99999999} step="0.01" required defaultValue={delivery.minimumDeliveryOrder} />
+              <FieldDescription>Считается по стоимости блюд без доставки. Ниже порога заказ в зоне не оформляется. Вне зоны ограничение не действует — покупатель сам заказывает и оплачивает курьера. 0 отключает минимум.</FieldDescription>
+            </Field>
           </FieldGroup>
           <label className="mt-5 flex items-start gap-3 rounded-2xl border border-border/70 p-4 text-sm">
             <input type="checkbox" name="freeDeliveryThresholdEnabled" defaultChecked={delivery.freeDeliveryThresholdEnabled} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" />

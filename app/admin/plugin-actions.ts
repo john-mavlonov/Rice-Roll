@@ -265,6 +265,7 @@ export async function saveDeliveryPluginSettingsAction(formData: FormData) {
   const radiusKmRaw = formField(formData, "radiusKm")
   const deliveryFeeRaw = formField(formData, "deliveryFee")
   const minimumOrderRaw = formField(formData, "minimumOrder")
+  const minimumDeliveryOrderRaw = formField(formData, "minimumDeliveryOrder")
   const latitudeRaw = formField(formData, "latitude")
   const longitudeRaw = formField(formData, "longitude")
   const geocoderApiKey = formField(formData, "yandexGeocoderApiKey")
@@ -275,10 +276,11 @@ export async function saveDeliveryPluginSettingsAction(formData: FormData) {
   const radiusKm = Number(radiusKmRaw.replace(",", "."))
   const deliveryFee = deliveryFeeRaw.replace(",", ".")
   const minimumOrder = minimumOrderRaw.replace(",", ".")
+  const minimumDeliveryOrder = minimumDeliveryOrderRaw.replace(",", ".")
 
   if (
     !decimalPattern.test(radiusKmRaw) || !Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 150
-    || !decimalPattern.test(deliveryFeeRaw) || !decimalPattern.test(minimumOrderRaw)
+    || !decimalPattern.test(deliveryFeeRaw) || !decimalPattern.test(minimumOrderRaw) || !decimalPattern.test(minimumDeliveryOrderRaw)
     || Boolean(latitudeRaw) !== Boolean(longitudeRaw)
     || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90))
     || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
@@ -315,6 +317,7 @@ export async function saveDeliveryPluginSettingsAction(formData: FormData) {
         longitude,
         deliveryFee,
         minimumOrder,
+        minimumDeliveryOrder,
         freeDeliveryThresholdEnabled: formData.get("freeDeliveryThresholdEnabled") === "on",
       },
       update: {
@@ -323,6 +326,7 @@ export async function saveDeliveryPluginSettingsAction(formData: FormData) {
         longitude,
         deliveryFee,
         minimumOrder,
+        minimumDeliveryOrder,
         freeDeliveryThresholdEnabled: formData.get("freeDeliveryThresholdEnabled") === "on",
       },
     })

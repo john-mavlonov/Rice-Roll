@@ -15,7 +15,7 @@ import { distanceInKm, geocodeAddress, YandexApiError } from "@/lib/geo"
 // Ключи Яндекса
 import { getYandexGeocoderApiKey } from "@/lib/integrations"
 // Перевод между рублями и копейками
-import { fromCents, toCents } from "@/lib/format"
+import { formatPrice, fromCents, toCents } from "@/lib/format"
 // Расчёт стоимости доставки
 import { calculatePickupDiscountCents, quoteDelivery } from "@/lib/delivery"
 import { persistCustomerDataProfile } from "@/lib/customer-data-cookie"
@@ -192,8 +192,13 @@ export async function POST(request: Request) {
               deliveryFee: delivery.deliveryFee.toString(),
               subtotalCents,
               minimumOrder: delivery.minimumOrder.toString(),
+              minimumDeliveryOrder: delivery.minimumDeliveryOrder.toString(),
               freeDeliveryThresholdEnabled: delivery.freeDeliveryThresholdEnabled,
             })
+            if (quote.belowMinimumDeliveryOrder) {
+              await logAppEvent({ level: "WARN", category: "orders", event: "order.minimum_delivery_order_not_met", message: "Delivery order was blocked because the subtotal was below the configured minimum within the delivery zone.", route: "/api/orders", statusCode: 409, metadata: { subtotalCents, minimumDeliveryOrderCents: toCents(delivery.minimumDeliveryOrder.toString()) } })
+              return errorResponse(`Для доставки внутри зоны минимальная сумма заказа — ${formatPrice(delivery.minimumDeliveryOrder.toString())}. Добавьте в заказ товаров ещё на ${formatPrice(fromCents(quote.remainingToMinimumCents))} или выберите самовывоз.`, 409)
+            }
             outOfZone = !quote.inZone
             feeCents = quote.feeCents
             addressVerificationStatus = "VERIFIED"

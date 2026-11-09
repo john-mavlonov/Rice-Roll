@@ -87,6 +87,7 @@ export async function GET(request: Request) {
       deliveryFee: context.delivery.deliveryFee,
       subtotalCents,
       minimumOrder: context.delivery.minimumOrder,
+      minimumDeliveryOrder: context.delivery.minimumDeliveryOrder,
       freeDeliveryThresholdEnabled: context.delivery.freeDeliveryThresholdEnabled,
     })
     await logAppEvent({ level: "INFO", category: "geo", event: "delivery.estimate.completed", message: "Delivery address was checked against the restaurant zone.", route: "/api/delivery/estimate", statusCode: 200, durationMs: Date.now() - startedAt, metadata: { outOfZone: !quote.inZone, deliveryFeeCents: quote.feeCents } })
@@ -98,6 +99,9 @@ export async function GET(request: Request) {
       outOfZone: !quote.inZone,
       freeDeliveryByThreshold: quote.freeDeliveryByThreshold,
       remainingToFree: fromCents(quote.remainingToFreeCents),
+      minimumDeliveryOrder: context.delivery.minimumDeliveryOrder,
+      belowMinimumDeliveryOrder: quote.belowMinimumDeliveryOrder,
+      remainingToMinimum: fromCents(quote.remainingToMinimumCents),
       deliveryFee: fromCents(quote.feeCents),
     }, { headers: noStore })
   } catch (error) {
