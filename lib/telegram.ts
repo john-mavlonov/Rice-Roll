@@ -143,8 +143,10 @@ export async function sendTelegramOrder(order: OrderForNotification) {
     products: order.items.length
       ? order.items.map((item) => `• ${item.productName} × ${item.quantity} — ${formatPrice(item.lineTotal.toString())}`).join("\n")
       : "—",
-    // Стоимость товаров
+    // Стоимость товаров до скидки
     subtotal: formatPrice(order.subtotal.toString()),
+    // Скидка при самовывозе
+    pickup_discount: Number(order.discountAmount.toString()) > 0 ? `−${formatPrice(order.discountAmount.toString())}` : "—",
     // Стоимость доставки
     delivery_price: formatPrice(order.deliveryFee.toString()),
     // Итоговая сумма

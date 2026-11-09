@@ -76,7 +76,7 @@ export type PublicStoreSettings = Pick<StoreSettings,
 
 // Публичные настройки доставки; денежные поля превращены в строки
 export type PublicDeliverySettings = Pick<DeliverySettings,
-  "id" | "restaurantAddress" | "latitude" | "longitude" | "deliveryEnabled" | "pickupEnabled" | "freeDeliveryThresholdEnabled"
+  "id" | "restaurantAddress" | "latitude" | "longitude" | "deliveryEnabled" | "pickupEnabled" | "pickupDiscountPercent" | "freeDeliveryThresholdEnabled"
 > & {
   radiusKm: string
   deliveryFee: string
@@ -230,7 +230,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Настройки доставки
     prisma.deliverySettings.findUnique({
       where: { id: "default" },
-      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true, freeDeliveryThresholdEnabled: true },
+      select: { id: true, restaurantAddress: true, latitude: true, longitude: true, radiusKm: true, deliveryFee: true, minimumOrder: true, deliveryEnabled: true, pickupEnabled: true, pickupDiscountPercent: true, freeDeliveryThresholdEnabled: true },
     }),
     // Настройки оплаты
     prisma.paymentSettings.findUnique({
@@ -274,7 +274,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       : DEFAULT_HOME_SECTIONS,
   }
   // Ключ кэша и параметры обновления
-}, ["nami-store-context-v12"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v13"], { revalidate: 120, tags: ["nami-storefront"] })
 
 // Публичная функция получения контекста магазина
 export async function getStoreContext(options: { includeIntegrationConfig?: boolean } = {}): Promise<StoreContext> {

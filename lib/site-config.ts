@@ -122,6 +122,8 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   deliveryEnabled: true,
   // Включён ли самовывоз
   pickupEnabled: true,
+  // Процент скидки при самовывозе
+  pickupDiscountPercent: 0,
 }
 
 // Настройки оплаты по умолчанию

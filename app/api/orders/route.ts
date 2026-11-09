@@ -17,7 +17,7 @@ import { getYandexGeocoderApiKey } from "@/lib/integrations"
 // Перевод между рублями и копейками
 import { fromCents, toCents } from "@/lib/format"
 // Расчёт стоимости доставки
-import { quoteDelivery } from "@/lib/delivery"
+import { calculatePickupDiscountCents, quoteDelivery } from "@/lib/delivery"
 import { persistCustomerDataProfile } from "@/lib/customer-data-cookie"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
@@ -160,6 +160,8 @@ export async function POST(request: Request) {
     let subtotalCents = 0
     // Суммируем цена × количество
     for (const product of products) subtotalCents += toCents(product.price) * (uniqueItems.get(product.id) ?? 0)
+    // Процент скидки берём из базы, клиент не может назначить его самостоятельно
+    const discountCents = input.fulfillment === "PICKUP" ? calculatePickupDiscountCents(subtotalCents, delivery.pickupDiscountPercent) : 0
     // Расстояние до клиента (если удалось определить)
     let distanceKm: number | null = null
     // Вне зоны доставки ли адрес
@@ -205,8 +207,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // Итого: товары плюс доставка (в копейках)
-    const totalCents = subtotalCents + feeCents
+    // Итого: товары минус скидка плюс доставка (в копейках)
+    const totalCents = subtotalCents - discountCents + feeCents
     // Данные для создания заказа
     const orderData = {
       // Уникальный номер заказа
@@ -229,8 +231,10 @@ export async function POST(request: Request) {
       outOfZone,
       // Статус проверки адреса
       addressVerificationStatus,
-      // Сумма товаров в рублях
+      // Сумма товаров в рублях до скидки
       subtotal: new Prisma.Decimal(fromCents(subtotalCents)),
+      // Скидка в рублях
+      discountAmount: new Prisma.Decimal(fromCents(discountCents)),
       // Стоимость доставки в рублях
       deliveryFee: new Prisma.Decimal(fromCents(feeCents)),
       // Итого в рублях

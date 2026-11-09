@@ -11,6 +11,7 @@ export const DEFAULT_TELEGRAM_ORDER_TEMPLATE = `🍣 Новый заказ №{o
 {products}
 
 💰 Стоимость товаров: {subtotal}
+Скидка при самовывозе: {pickup_discount}
 🚚 Доставка: {delivery_price}
 💵 Итого: {total_price}
 
@@ -31,8 +32,10 @@ export const TELEGRAM_TEMPLATE_VARIABLES = [
   { key: "phone", description: "Телефон клиента." },
   // Состав заказа
   { key: "products", description: "Список товаров, количество и стоимость каждой позиции." },
-  // Сумма товаров
-  { key: "subtotal", description: "Стоимость товаров без доставки." },
+  // Сумма товаров до скидки
+  { key: "subtotal", description: "Стоимость товаров до применения скидки, без доставки." },
+  // Скидка при самовывозе
+  { key: "pickup_discount", description: "Размер скидки при самовывозе; если скидки нет, будет показано «—»." },
   // Стоимость доставки
   { key: "delivery_price", description: "Стоимость доставки; для самовывоза — 0 ₽." },
   // Итоговая сумма

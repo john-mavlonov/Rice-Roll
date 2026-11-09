@@ -7,6 +7,12 @@ export type DeliveryQuote = {
   remainingToFreeCents: number
 }
 
+export function calculatePickupDiscountCents(subtotalCents: number, discountPercent: number) {
+  const safeSubtotalCents = Number.isFinite(subtotalCents) ? Math.max(0, Math.floor(subtotalCents)) : 0
+  const safeDiscountPercent = Number.isFinite(discountPercent) ? Math.min(100, Math.max(0, Math.floor(discountPercent))) : 0
+  return Math.round(safeSubtotalCents * safeDiscountPercent / 100)
+}
+
 export function quoteDelivery(input: {
   distanceKm: number
   radiusKm: number | string

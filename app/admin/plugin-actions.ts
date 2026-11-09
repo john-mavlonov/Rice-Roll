@@ -209,8 +209,13 @@ export async function savePickupPluginSettingsAction(formData: FormData) {
   await requireAdmin()
   const adminPath = await getAdminPath()
   const address = formField(formData, "address")
+  const pickupDiscountPercentRaw = formField(formData, "pickupDiscountPercent")
+  const pickupDiscountPercent = Number(pickupDiscountPercentRaw)
   const currentDelivery = await prisma.deliverySettings.findUnique({ where: { id: "default" }, select: { pickupEnabled: true } })
 
+  if (!/^[0-9]{1,3}$/.test(pickupDiscountPercentRaw) || !Number.isInteger(pickupDiscountPercent) || pickupDiscountPercent < 0 || pickupDiscountPercent > 100) {
+    redirect(`${adminPath}/plugins/pickup?error=plugin-settings`)
+  }
   if (address.length > 300 || (currentDelivery?.pickupEnabled && address.length < 6)) {
     redirect(`${adminPath}/plugins/pickup?error=restaurant-address`)
   }
@@ -223,8 +228,8 @@ export async function savePickupPluginSettingsAction(formData: FormData) {
     }),
     prisma.deliverySettings.upsert({
       where: { id: "default" },
-      create: { id: "default", restaurantAddress: address },
-      update: { restaurantAddress: address },
+      create: { id: "default", restaurantAddress: address, pickupDiscountPercent },
+      update: { restaurantAddress: address, pickupDiscountPercent },
     }),
   ])
 

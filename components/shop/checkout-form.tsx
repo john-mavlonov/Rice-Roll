@@ -29,6 +29,7 @@ import { useCart } from "@/components/shop/cart-context"
 import { formatPrice, fromCents } from "@/lib/format"
 // Проверка доступных интервалов предзаказа
 import { getPreorderTimesAfterLeadTime } from "@/lib/schedule"
+import { calculatePickupDiscountCents } from "@/lib/delivery"
 // Колесо выбора даты и времени
 import { PreorderWheelPicker } from "@/components/shop/preorder-wheel-picker"
 // Тип статуса «открыто/закрыто»
@@ -182,8 +183,10 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
   const deliveryFeeCents = fulfillment === "DELIVERY" && verifiedEstimate && Number.isFinite(estimatedDeliveryFee)
     ? Math.max(0, Math.round(estimatedDeliveryFee * 100))
     : 0
+  // Скидка действует только для самовывоза и рассчитывается от суммы блюд
+  const pickupDiscountCents = fulfillment === "PICKUP" ? calculatePickupDiscountCents(subtotalCents, delivery.pickupDiscountPercent) : 0
   // Итого в копейках
-  const totalCents = subtotalCents + deliveryFeeCents
+  const totalCents = subtotalCents - pickupDiscountCents + deliveryFeeCents
   const canDeliver = delivery.deliveryEnabled
   const canPickup = delivery.pickupEnabled
   // Корзина корректна: есть позиции, у каждой есть id и целое положительное количество
@@ -307,7 +310,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
             {canPickup && (
               <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "PICKUP" ? "border-primary bg-primary/5" : "border-border"}`}>
                 <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} onChange={() => { setFulfillment("PICKUP"); updatePreorderSelection("PICKUP"); saveCustomerProfileField({ fulfillment: "PICKUP" }) }} className="mt-1 accent-[var(--store-primary)]" />
-                <span><span className="flex items-center gap-2 text-sm font-semibold"><Store aria-hidden="true" />Самовывоз</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Получение в ресторане без платы за доставку</span></span>
+                <span><span className="flex items-center gap-2 text-sm font-semibold"><Store aria-hidden="true" />Самовывоз</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{delivery.pickupDiscountPercent > 0 ? `Скидка ${delivery.pickupDiscountPercent}% при самовывозе · без платы за доставку` : "Получение в ресторане без платы за доставку"}</span></span>
               </label>
             )}
             {!canDeliver && !canPickup && <Alert className="sm:col-span-2"><AlertCircle aria-hidden="true" /><AlertTitle>Способы получения временно недоступны</AlertTitle><AlertDescription>Владелец магазина ещё не включил доставку или самовывоз.</AlertDescription></Alert>}
@@ -356,19 +359,21 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
                 </label>
               )}
               {preorderSelected && (
-                <PreorderWheelPicker
-                  minDate={minPreorderDate}
-                  maxDate={maxPreorderDate}
-                  intervalMinutes={preorderIntervalMinutes}
-                  minimumLeadTimeMinutes={preorderLeadTimeMinutes}
-                  timeZone={timeZone}
-                  nowIso={nowIso}
-                  workingHours={workingHours}
-                  selectedDate={scheduledDate}
-                  selectedTime={scheduledTime}
-                  onDateChange={setScheduledDate}
-                  onTimeChange={setScheduledTime}
-                />
+                <div className="mt-4">
+                  <PreorderWheelPicker
+                    minDate={minPreorderDate}
+                    maxDate={maxPreorderDate}
+                    intervalMinutes={preorderIntervalMinutes}
+                    minimumLeadTimeMinutes={preorderLeadTimeMinutes}
+                    timeZone={timeZone}
+                    nowIso={nowIso}
+                    workingHours={workingHours}
+                    selectedDate={scheduledDate}
+                    selectedTime={scheduledTime}
+                    onDateChange={setScheduledDate}
+                    onTimeChange={setScheduledTime}
+                  />
+                </div>
               )}
             </fieldset>
           )}
@@ -377,7 +382,6 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
         {/* Шаг 2: контактные данные */}
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
           <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">02</span><div><h2 className="font-display text-2xl">Контактные данные</h2><p className="mt-1 text-xs text-muted-foreground">Чтобы подтвердить детали заказа</p></div></div>
-          {customerDataCookieEnabled && <p className="mb-4 rounded-xl bg-secondary/35 p-3 text-xs leading-5 text-muted-foreground">Выбранные администратором поля сохраняются в зашифрованной cookie этого браузера и будут подставлены при следующем заказе.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="customerName">Ваше имя</Label><Input id="customerName" autoComplete="name" required minLength={2} maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} onBlur={(event) => saveCustomerProfileField({ customerName: event.currentTarget.value })} className="mt-2" placeholder="Например, Анна" /></div>
             <div className="sm:col-span-2"><Label htmlFor="phone">Телефон</Label><Input id="phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={32} value={phone} onChange={(event) => setPhone(event.target.value)} onBlur={(event) => saveCustomerProfileField({ phone: event.currentTarget.value })} className="mt-2" placeholder="+7 900 000-00-00" /></div>
@@ -412,6 +416,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
         {/* Блюда и доставка */}
         <div className="mt-5 space-y-3 border-t border-border/70 pt-4 text-sm">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">Блюда</span><span className="tabular-nums">{formatPrice(subtotal)}</span></div>
+          {pickupDiscountCents > 0 && <div className="flex justify-between gap-3"><span className="text-muted-foreground">Скидка при самовывозе ({delivery.pickupDiscountPercent}%)</span><span className="tabular-nums">−{formatPrice(fromCents(pickupDiscountCents))}</span></div>}
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">Доставка</span><span className="text-right tabular-nums">{fulfillment === "PICKUP" ? "Самовывоз" : verifiedEstimate?.outOfZone ? "Курьер оплачивается отдельно" : verifiedEstimate ? (deliveryFeeCents === 0 ? "Бесплатно" : formatPrice(verifiedEstimate.deliveryFee ?? "0")) : estimate?.configured === false || !geocoderConfigured ? "Уточним вручную" : "Рассчитаем по адресу"}</span></div>
           {fulfillment === "DELIVERY" && <p className="text-[11px] leading-5 text-muted-foreground">В пределах {delivery.radiusKm} км действует фиксированная стоимость {formatPrice(delivery.deliveryFee)}{delivery.freeDeliveryThresholdEnabled ? ` · бесплатно от ${formatPrice(delivery.minimumOrder)}` : ""}. Вне зоны курьера заказываете и оплачиваете самостоятельно; его цена не входит в этот заказ.</p>}
           {fulfillment === "DELIVERY" && delivery.freeDeliveryThresholdEnabled && remainingToFreeCents > 0 && (

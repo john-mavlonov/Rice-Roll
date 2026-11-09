@@ -51,6 +51,11 @@ export default async function PickupPluginPage({ searchParams }: { searchParams:
               <Input id="pickup-address" name="address" required minLength={6} maxLength={300} defaultValue={address} placeholder="Город, улица, дом" />
               <FieldDescription>Этот адрес будет виден в оформлении заказа, в футере и в ссылке 2ГИС.</FieldDescription>
             </Field>
+            <Field>
+              <FieldLabel htmlFor="pickup-discount-percent">Скидка при самовывозе, %</FieldLabel>
+              <Input id="pickup-discount-percent" name="pickupDiscountPercent" type="number" min={0} max={100} step={1} required defaultValue={context.delivery.pickupDiscountPercent} />
+              <FieldDescription>Укажите целое число от 0 до 100. При 0 скидка не применяется.</FieldDescription>
+            </Field>
           </FieldGroup>
           {address && (
             <a href={getTwoGisSearchUrl(address)} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -58,7 +63,7 @@ export default async function PickupPluginPage({ searchParams }: { searchParams:
             </a>
           )}
         </section>
-        <Button type="submit" className="w-fit">Сохранить адрес</Button>
+        <Button type="submit" className="w-fit">Сохранить настройки</Button>
       </form>
     </div>
   )

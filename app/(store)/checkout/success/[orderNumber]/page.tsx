@@ -39,7 +39,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
   try {
     // Загружаем заказ и реквизиты оплаты параллельно (берём только нужные поля)
     ;[order, payment] = await Promise.all([
-      prisma.order.findUnique({ where: { orderNumber }, select: { orderNumber: true, fulfillment: true, paymentMethod: true, total: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true, createdAt: true } }),
+      prisma.order.findUnique({ where: { orderNumber }, select: { orderNumber: true, fulfillment: true, paymentMethod: true, total: true, discountAmount: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true, createdAt: true } }),
       prisma.paymentSettings.findUnique({ where: { id: "default" } }),
     ])
   } catch {
@@ -67,6 +67,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
         <div className="space-y-5 p-6 sm:p-10">
           {/* Способ получения и сумма к оплате */}
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/20 p-4"><div className="flex items-center gap-3">{order.fulfillment === "PICKUP" ? <Store aria-hidden="true" /> : <MapPin aria-hidden="true" />}<span className="text-sm font-medium">{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</span></div><div className="text-right"><p className="text-xs text-foreground">К оплате</p><p className="font-display text-2xl font-semibold tabular-nums">{formatPrice(order.total.toString())}</p></div></div>
+          {Number(order.discountAmount.toString()) > 0 && <p className="text-sm text-muted-foreground">Учтена скидка при самовывозе: −{formatPrice(order.discountAmount.toString())}</p>}
           {order.scheduledFor && <p className="rounded-2xl border border-primary/20 bg-secondary/30 p-4 text-sm leading-6"><span className="font-semibold">Время получения: </span>{formatDateTime(order.scheduledFor, settings.timeZone)}</p>}
           {/* Вне зоны покупатель самостоятельно заказывает курьера к ресторану */}
           {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес вне зоны доставки. Закажите курьера самостоятельно на адрес ресторана{restaurantAddress ? <>: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{restaurantAddress}</a></> : "; адрес нужно уточнить у ресторана"}. Стоимость курьера оплачивается отдельно и не входит в сумму заказа.</div>}

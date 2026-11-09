@@ -379,6 +379,8 @@ model DeliverySettings {
   deliveryEnabled              Boolean  @default(true)
   // Включён ли самовывоз
   pickupEnabled                Boolean  @default(true)
+  // Скидка в процентах при самовывозе
+  pickupDiscountPercent        Int      @default(0)
   // Дата последнего изменения
   updatedAt                    DateTime @updatedAt
 }
@@ -492,8 +494,10 @@ model Order {
   outOfZone                 Boolean           @default(false)
   // Статус проверки адреса: NOT_REQUIRED, VERIFIED или MANUAL_REVIEW
   addressVerificationStatus String            @default("NOT_REQUIRED")
-  // Сумма товаров
+  // Сумма товаров до скидок
   subtotal                  Decimal
+  // Размер скидки при самовывозе
+  discountAmount            Decimal           @default(0.00)
   // Стоимость доставки
   deliveryFee               Decimal           @default(0.00)
   // Итого к оплате
