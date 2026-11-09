@@ -26,14 +26,6 @@ function mix(a: string, b: string, ratio: number) {
   return `#${channel(ar, br)}${channel(ag, bg)}${channel(ab, bb)}`
 }
 
-// Берёт поканально более светлый цвет, чтобы popover выделялся над обеими точками градиента
-function lighterColor(a: string, b: string) {
-  const [ar, ag, ab] = parse(a)
-  const [br, bg, bb] = parse(b)
-  const channel = (first: number, second: number) => Math.max(first, second).toString(16).padStart(2, "0")
-  return `#${channel(ar, br)}${channel(ag, bg)}${channel(ab, bb)}`
-}
-
 // Выбирает чёрный или белый цвет текста с лучшим контрастом на заданном фоне
 export function readableForeground(hex: string) {
   const channels = parse(safeHex(hex, "#000000")).map((channel) => channel / 255)
@@ -81,8 +73,8 @@ function themeDeclarations(input: ThemeInput) {
     `--store-accent:${accent}`,
     `--primary:${primary}`,
     `--primary-foreground:${dark ? "#ffffff" : readableForeground(primary)}`,
-    `--secondary:${secondary}`,
-    `--secondary-foreground:${readableForeground(secondary)}`,
+    `--secondary:${dark ? primary : secondary}`,
+    `--secondary-foreground:${dark ? "#ffffff" : readableForeground(secondary)}`,
     `--accent:${accent}`,
     `--accent-foreground:${readableForeground(accent)}`,
     `--ring:${primary}`,
@@ -95,19 +87,23 @@ function themeDeclarations(input: ThemeInput) {
     const base = input.backgroundMode === "GRADIENT" ? mix(input.background, input.background2, 0.5) : input.background
     const ink = readableForeground(base) === "#000000" ? "#17211d" : "#f6f3ec"
     const card = dark ? mix(base, "#ffffff", 0.06) : mix(base, "#ffffff", 0.55)
-    const popoverBase = dark && input.backgroundMode === "GRADIENT" ? lighterColor(input.background, input.background2) : base
-    const popover = dark ? mix(popoverBase, "#ffffff", 0.16) : card
+    const popover = dark ? footerBg : card
     lines.push(
       `--background:${base}`,
       `--foreground:${ink}`,
       `--card:${card}`,
       `--card-foreground:${ink}`,
       `--popover:${popover}`,
-      `--popover-foreground:${dark ? readableForeground(popover) : ink}`, 
+      `--popover-foreground:${dark ? readableForeground(footerBg) : ink}`,
       `--muted:${mix(base, ink, 0.07)}`,
       `--muted-foreground:${mix(base, ink, 0.62)}`,
       `--border:${mix(base, ink, 0.16)}`,
       `--input:${mix(base, ink, 0.2)}`,
+    )
+  } else if (dark) {
+    lines.push(
+      `--popover:${footerBg}`,
+      `--popover-foreground:${readableForeground(footerBg)}`,
     )
   }
 
