@@ -76,7 +76,7 @@ function themeDeclarations(input: ThemeInput) {
     `--secondary:${dark ? primary : secondary}`,
     `--secondary-foreground:${dark ? "#ffffff" : readableForeground(secondary)}`,
     `--accent:${accent}`,
-    `--accent-foreground:${readableForeground(accent)}`,
+    `--accent-foreground:${dark ? "#ffffff" : readableForeground(accent)}`,
     `--ring:${primary}`,
     `--footer-bg:${footerBg}`,
     `--footer-fg:${dark ? "#ffffff" : readableForeground(footerBg)}`,
@@ -94,7 +94,7 @@ function themeDeclarations(input: ThemeInput) {
       `--card:${card}`,
       `--card-foreground:${ink}`,
       `--popover:${popover}`,
-      `--popover-foreground:${dark ? readableForeground(footerBg) : ink}`,
+      `--popover-foreground:${dark ? "#ffffff" : ink}`,
       `--muted:${mix(base, ink, 0.07)}`,
       `--muted-foreground:${mix(base, ink, 0.62)}`,
       `--border:${mix(base, ink, 0.16)}`,
@@ -103,7 +103,7 @@ function themeDeclarations(input: ThemeInput) {
   } else if (dark) {
     lines.push(
       `--popover:${footerBg}`,
-      `--popover-foreground:${readableForeground(footerBg)}`,
+      `--popover-foreground:#ffffff`,
     )
   }
 

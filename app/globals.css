@@ -123,7 +123,7 @@
   --card: lab(28 7.7 14.46);
   --card-foreground: oklch(0.945 0.015 84);
   --popover: var(--footer-bg, var(--store-primary));
-  --popover-foreground: var(--footer-fg, #ffffff);
+  --popover-foreground: #ffffff;
   /* В тёмной теме главный цвет светлее, чтобы читаться на тёмном фоне */
   --primary: oklch(0.75 0.09 163);
   --primary-foreground: oklch(0.19 0.03 163);
@@ -132,7 +132,7 @@
   --muted: oklch(0.28 0.025 163);
   --muted-foreground: lab(82 -1.64 -1.5);
   --accent: oklch(0.73 0.13 42);
-  --accent-foreground: oklch(0.18 0.03 42);
+  --accent-foreground: #ffffff;
   --destructive: oklch(0.704 0.191 22.216);
   /* Рамки задаются полупрозрачным белым */
   --border: oklch(1 0 0 / 10%);
