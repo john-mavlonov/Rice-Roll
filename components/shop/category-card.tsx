@@ -42,9 +42,7 @@ export function CategoryCard({ category, shape }: { category: CategoryCardData; 
   )
 }
 
-export function CategoryCarousel({ categories, rows, shape }: { categories: CategoryCardData[]; rows: number; shape: CategoryShape }) {
-  const rowCount = Number.isInteger(rows) ? Math.min(3, Math.max(1, rows)) : 1
-  const columnWidth = shape === "square" ? "min(72vw, 18rem)" : "min(80vw, 24rem)"
+export function CategoryCarousel({ categories, gridTemplateRows, gridAutoColumns, shape }: { categories: CategoryCardData[]; gridTemplateRows: string; gridAutoColumns: string; shape: CategoryShape }) {
 
   return (
     <div
@@ -54,7 +52,7 @@ export function CategoryCarousel({ categories, rows, shape }: { categories: Cate
       tabIndex={0}
       data-category-shape={shape}
       className="mt-7 grid grid-flow-col snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{ gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))`, gridAutoColumns: columnWidth }}
+      style={{ gridTemplateRows, gridAutoColumns }}
     >
       {categories.map((category) => (
         <div key={category.id} className="min-w-0 snap-start">

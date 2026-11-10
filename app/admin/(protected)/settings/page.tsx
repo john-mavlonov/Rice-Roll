@@ -122,7 +122,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             <span><strong>Принимать обычные заказы</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Ручное включение или пауза оформления в рабочее время. Предзаказы настраиваются отдельно в разделе «Плагины».</span></span>
           </label>
           <div className="rounded-2xl border border-border/70 p-4 sm:p-5">
-            <div className="mb-4"><h3 className="text-base font-semibold">Мобильное меню</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Настройте дополнительные кнопки в панели «Ещё». «История заказов» остаётся в меню автоматически, кнопка «Полное меню» убрана.</p></div>
+            <div className="mb-4"><h3 className="text-base font-semibold">Ссылки меню</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Добавьте только те пункты, которые нужны: автоматических ссылок на историю заказов, меню или избранное нет.</p></div>
             <MobileMenuLinksEditor initialValue={settings.mobileMenuLinks} />
           </div>
           <Button type="submit" className="rounded-full">Сохранить оформление</Button>

@@ -20,7 +20,7 @@ import { getStoreThemeCss } from "@/lib/theme-css"
 // Настройки магазина и страницы для футера
 import { getFooterInfoPages, getStoreContext } from "@/lib/storefront"
 import { getRestaurantStatus, getTodayHoursLabel } from "@/lib/schedule"
-import { parseMobileMenuLinks } from "@/lib/navigation-links"
+import { parsePublicMobileMenuLinks } from "@/lib/storefront-navigation"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -32,6 +32,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   // Цвета бренда из настроек
   // Цвета, фон и футер для светлой и тёмной тем
   const themeCss = getStoreThemeCss(context.settings)
+  const navigationLinks = parsePublicMobileMenuLinks(context.settings.mobileMenuLinks)
   const status = context.databaseReady
     ? getRestaurantStatus(context.settings, context.workingHours)
     : { isOpen: false, label: "Меню появится после настройки SQLite", nextOpening: null }
@@ -66,7 +67,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           </div>
         )}
         {/* Шапка сайта */}
-        <SiteHeader settings={context.settings} />
+        <SiteHeader settings={context.settings} links={navigationLinks} />
         {/* Основное содержимое страницы; отступ снизу для мобильной навигации */}
         <main className="min-h-[65vh] pb-24 md:pb-0">{children}</main>
         {/* Подвал сайта */}
@@ -74,7 +75,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           <SiteFooter settings={context.settings} pages={footerPages} />
         </StoreFooter>
         {/* Нижняя навигация для телефонов */}
-        <MobileNav storeName={context.settings.name} links={parseMobileMenuLinks(context.settings.mobileMenuLinks)} />
+        <MobileNav storeName={context.settings.name} links={navigationLinks} />
         {/* Настраиваемая ссылка на внешний чат */}
         <ContactWidget enabled={context.settings.contactWidgetEnabled} url={context.settings.contactWidgetUrl} icon={context.settings.contactWidgetIcon} customSvg={context.settings.contactWidgetCustomSvg} customSvgColor={context.settings.contactWidgetCustomSvgColor} customSvgSize={context.settings.contactWidgetCustomSvgSize} customSvgOffsetX={context.settings.contactWidgetCustomSvgOffsetX} customSvgOffsetY={context.settings.contactWidgetCustomSvgOffsetY} label={context.settings.contactWidgetLabel} />
       </ShopProviders>

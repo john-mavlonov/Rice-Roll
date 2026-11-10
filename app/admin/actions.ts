@@ -42,6 +42,7 @@ import { replaceBrandName } from "@/lib/brand"
 import { CONTACT_WIDGET_SVG_MAX_BYTES, isContactWidgetIcon, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
 import { getInfoPageTextLength, sanitizeInfoPageContent } from "@/lib/info-page-content"
 import { isSafeStoreHref } from "@/lib/navigation-links"
+import { isSafeGridCssValue } from "@/lib/category-grid"
 
 // Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
 function redirect(destination: string): never {
@@ -454,11 +455,18 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const mobileMenuLinksInput = field(formData, "mobileMenuLinks") || "[]"
   let mobileMenuLinks: string
   try {
-    const links = z.array(z.object({
+    const parsedLinks = z.array(z.object({
       id: z.string().trim().min(1).max(80),
       label: z.string().trim().min(1).max(40),
       href: z.string().trim().min(1).max(2048),
+      iconSvg: z.string().max(CONTACT_WIDGET_SVG_MAX_BYTES).optional(),
     }).strict()).max(8).parse(JSON.parse(mobileMenuLinksInput))
+    const links = parsedLinks.map((link) => {
+      const source = link.iconSvg?.trim() ?? ""
+      const iconSvg = source ? sanitizeContactWidgetSvg(source) : ""
+      if (source && !iconSvg) throw new Error("invalid mobile menu SVG")
+      return { ...link, iconSvg }
+    })
     const ids = new Set(links.map((link) => link.id))
     if (ids.size !== links.length || links.some((link) => !isSafeStoreHref(link.href))) throw new Error("invalid mobile menu link")
     mobileMenuLinks = JSON.stringify(links)
@@ -1013,20 +1021,30 @@ export async function saveHomeSectionsAction(formData: FormData) {
   redirect("/admin/homepage?saved=1")
 }
 
-// Сохранение количества рядов категорий на главной странице
+// Сохранение CSS-сетки категорий на главной странице
 export async function saveCategoryDisplaySettingsAction(formData: FormData) {
   await requireAdmin()
   const adminPath = await getAdminPath()
-  const rows = z.enum(["1", "2", "3"]).safeParse(field(formData, "homeCategoryRows"))
+  const gridTemplateRows = z.string().trim().min(1).max(160).safeParse(field(formData, "homeCategoryGridTemplateRows"))
+  const gridAutoColumns = z.string().trim().min(1).max(160).safeParse(field(formData, "homeCategoryGridAutoColumns"))
   const shape = z.enum(["rectangle", "square"]).safeParse(field(formData, "homeCategoryShape"))
-  if (!rows.success || !shape.success) redirect(`${adminPath}/categories?error=check-fields`)
+  if (
+    !gridTemplateRows.success ||
+    !gridAutoColumns.success ||
+    !isSafeGridCssValue(gridTemplateRows.data) ||
+    !isSafeGridCssValue(gridAutoColumns.data) ||
+    !shape.success
+  ) {
+    redirect(`${adminPath}/categories?error=check-fields`)
+  }
 
-  const homeCategoryRows = Number(rows.data)
+  const homeCategoryGridTemplateRows = gridTemplateRows.data
+  const homeCategoryGridAutoColumns = gridAutoColumns.data
   const homeCategoryShape = shape.data
   await prisma.storeSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", homeCategoryRows, homeCategoryShape },
-    update: { homeCategoryRows, homeCategoryShape },
+    create: { id: "default", homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape },
+    update: { homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape },
   })
 
   refreshStorefront()

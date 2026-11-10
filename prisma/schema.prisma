@@ -198,23 +198,23 @@ model Banner {
 // Секция главной страницы (порядок и видимость настраиваются в админке)
 model HomeSection {
   // Уникальный идентификатор
-  id        String   @id @default(uuid())
+  id            String   @id @default(uuid())
   // Технический ключ секции
-  key       String   @unique
+  key           String   @unique
   // Название секции в админке
-  label     String
+  label         String
   // Показывать ли секцию
-  isActive  Boolean  @default(true)
+  isActive      Boolean  @default(true)
   // Порядок показа
-  sortOrder Int      @default(0)
+  sortOrder     Int      @default(0)
   // Отступ перед секцией в пикселях
-  spacingBefore Int @default(24)
+  spacingBefore Int      @default(24)
   // Отступ после секции в пикселях
-  spacingAfter  Int @default(24)
+  spacingAfter  Int      @default(24)
   // Дата создания
-  createdAt DateTime @default(now())
+  createdAt     DateTime @default(now())
   // Дата последнего изменения
-  updatedAt DateTime @updatedAt
+  updatedAt     DateTime @updatedAt
 
   // Индекс для быстрого списка активных секций
   @@index([isActive, sortOrder])
@@ -234,9 +234,13 @@ model StoreSettings {
   aboutTitle                    String   @default("Маленький повод сделать вечер лучше.")
   // Текст блока «О нас»
   aboutText                     String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
-  // Количество рядов категорий на главной странице
+  // Количество рядов категорий на главной странице (legacy-настройка)
   homeCategoryRows              Int      @default(1)
-  // Форма карточек, оставленная для совместимости с миграцией
+  // CSS grid-template-rows для категорий на главной странице
+  homeCategoryGridTemplateRows  String   @default("repeat(1, minmax(0, 1fr))")
+  // CSS grid-auto-columns для категорий на главной странице
+  homeCategoryGridAutoColumns   String   @default("min(80vw, 24rem)")
+  // Форма карточек на главной странице
   homeCategoryShape             String   @default("rectangle")
   // Телефон
   phone                         String   @default("")

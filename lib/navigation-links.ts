@@ -2,6 +2,7 @@ export type StoreNavigationLink = {
   id: string
   label: string
   href: string
+  iconSvg: string
 }
 
 export function isInternalStoreHref(href: string) {
@@ -52,8 +53,9 @@ export function parseMobileMenuLinks(value: string | null | undefined): StoreNav
     const id = typeof link.id === "string" && link.id.length > 0 && link.id.length <= 80 ? link.id : `mobile-link-${index + 1}`
     const label = typeof link.label === "string" ? link.label.trim().slice(0, 40) : ""
     const href = typeof link.href === "string" ? link.href.trim() : ""
+    const iconSvg = typeof link.iconSvg === "string" && link.iconSvg.length <= 24 * 1024 ? link.iconSvg : ""
     if (ids.has(id) || !label || !isSafeStoreHref(href)) return []
     ids.add(id)
-    return [{ id, label, href }]
+    return [{ id, label, href, iconSvg }]
   })
 }

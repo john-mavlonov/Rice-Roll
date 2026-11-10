@@ -9,6 +9,7 @@ import Image from "next/image"
 import { Heart, Search, ShoppingBag } from "lucide-react"
 // Кнопка
 import { Button } from "@/components/ui/button"
+import { isExternalWebHref, isInternalStoreHref, type StoreNavigationLink } from "@/lib/navigation-links"
 // Поле ввода
 import { Input } from "@/components/ui/input"
 // Переключатель темы
@@ -19,7 +20,7 @@ import { useCart } from "@/components/shop/cart-context"
 import type { PublicStoreSettings } from "@/lib/storefront"
 
 // Шапка сайта: логотип, меню, поиск, избранное, тема и корзина
-export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
+export function SiteHeader({ settings, links }: { settings: PublicStoreSettings; links: StoreNavigationLink[] }) {
   const { itemCount, openCart } = useCart()
 
   return (
@@ -37,12 +38,15 @@ export function SiteHeader({ settings }: { settings: PublicStoreSettings }) {
           </span>
         </Link>
 
-        {/* Основное меню только на компьютере (lg и выше) */}
-        <nav className="ml-5 hidden items-center gap-7 text-[13px] font-medium lg:flex" aria-label="Основная навигация">
-          <Link className="nav-link" href="/catalog">Меню</Link>
-          <Link className="nav-link" href="/catalog?sort=popular">Любимое</Link>
-          <Link className="nav-link" href="/history">Мои заказы</Link>
-        </nav>
+        {/* Настраиваемая текстовая навигация для планшетов и компьютеров */}
+        {links.length > 0 && <nav className="hidden min-w-0 flex-1 items-center gap-4 overflow-x-auto text-xs font-medium md:flex lg:gap-7 lg:text-[13px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Основная навигация">
+          {links.map((link) => {
+            const className = "nav-link shrink-0 whitespace-nowrap"
+            if (isInternalStoreHref(link.href)) return <Link key={link.id} className={className} href={link.href}>{link.label}</Link>
+            const opensNewTab = isExternalWebHref(link.href)
+            return <a key={link.id} className={className} href={link.href} target={opensNewTab ? "_blank" : undefined} rel={opensNewTab ? "noopener noreferrer" : undefined}>{link.label}</a>
+          })}
+        </nav>}
 
         {/* Поиск по меню: отправляет запрос в каталог через параметр q */}
         <form action="/catalog" role="search" className="ml-auto hidden w-full max-w-[250px] items-center lg:flex">
