@@ -271,6 +271,11 @@ model StoreSettings {
   darkSecondaryColor            String   @default("#2C3D37")
   // Акцентный цвет бренда для тёмной темы
   darkAccentColor               String   @default("#E8906F")
+  // Цвет карточек и основного текста для каждой темы
+  lightCardColor                String   @default("#FFFEFA")
+  lightTextColor                String   @default("#17211D")
+  darkCardColor                 String   @default("#283731")
+  darkTextColor                 String   @default("#F2F3EF")
   // Фон светлой темы: DEFAULT, SOLID или GRADIENT
   lightBackgroundMode           String   @default("DEFAULT")
   lightBackgroundColor          String   @default("#F5F1E9")

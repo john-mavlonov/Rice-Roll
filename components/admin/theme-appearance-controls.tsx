@@ -10,6 +10,10 @@ export type ThemeAppearanceValues = {
   darkPrimaryColor: string
   darkSecondaryColor: string
   darkAccentColor: string
+  lightCardColor: string
+  lightTextColor: string
+  darkCardColor: string
+  darkTextColor: string
   lightBackgroundMode: string
   lightBackgroundColor: string
   lightBackgroundColor2: string
@@ -100,8 +104,50 @@ function FooterColorField({ id, name, label, initial }: { id: string; name: stri
   )
 }
 
+function relativeLuminance(hex: string) {
+  const value = Number.parseInt(hex.slice(1), 16)
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => channel / 255)
+  const [red = 0, green = 0, blue = 0] = channels.map((channel) =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+  )
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+function ThemeSurfaceFields({ prefix, title, cardColor, textColor, onCardColorChange, onTextColorChange }: {
+  prefix: "light" | "dark"
+  title: string
+  cardColor: string
+  textColor: string
+  onCardColorChange: (value: string) => void
+  onTextColorChange: (value: string) => void
+}) {
+  const lighter = Math.max(relativeLuminance(cardColor), relativeLuminance(textColor))
+  const darker = Math.min(relativeLuminance(cardColor), relativeLuminance(textColor))
+  const contrast = (lighter + 0.05) / (darker + 0.05)
+  const hasAccessibleContrast = contrast >= 4.5
+
+  return (
+    <fieldset className="grid gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
+      <legend className="px-1 text-xs font-semibold">{title}</legend>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ColorField id={`${prefix}-card-color`} name={`${prefix}CardColor`} label="Цвет карточек" value={cardColor} onChange={onCardColorChange} />
+        <ColorField id={`${prefix}-text-color`} name={`${prefix}TextColor`} label="Основной цвет текста" value={textColor} onChange={onTextColorChange} />
+      </div>
+      <div className="rounded-xl border border-border/70 p-4" style={{ backgroundColor: cardColor, color: textColor }}>
+        <p className="text-sm font-semibold">Пример карточки</p>
+        <p className="mt-1 text-sm leading-relaxed">Основной текст на поверхности карточки.</p>
+      </div>
+      <p role="status" aria-live="polite" className={hasAccessibleContrast ? "text-xs text-muted-foreground" : "text-xs text-destructive"}>
+        {hasAccessibleContrast ? `Контраст ${contrast.toFixed(1)}:1.` : `Контраст ${contrast.toFixed(1)}:1 — рекомендуется не ниже 4.5:1.`}
+      </p>
+    </fieldset>
+  )
+}
+
 export function ThemeAppearanceControls({ values }: { values: ThemeAppearanceValues }) {
   const [darkColors, setDarkColors] = useState({ primary: values.darkPrimaryColor, secondary: values.darkSecondaryColor, accent: values.darkAccentColor })
+  const [lightSurfaceColors, setLightSurfaceColors] = useState({ card: values.lightCardColor, text: values.lightTextColor })
+  const [darkSurfaceColors, setDarkSurfaceColors] = useState({ card: values.darkCardColor, text: values.darkTextColor })
 
   return (
     <div className="grid gap-5">
@@ -134,6 +180,13 @@ export function ThemeAppearanceControls({ values }: { values: ThemeAppearanceVal
           <ColorField id="dark-secondary-color" name="darkSecondaryColor" label="Дополнительный цвет" value={darkColors.secondary} onChange={(value) => setDarkColors((current) => ({ ...current, secondary: value }))} />
           <ColorField id="dark-accent-color" name="darkAccentColor" label="Акцентный цвет" value={darkColors.accent} onChange={(value) => setDarkColors((current) => ({ ...current, accent: value }))} />
         </div>
+      </fieldset>
+
+      {/* Карточки и основной текст */}
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 lg:grid-cols-2">
+        <legend className="px-1 text-xs font-semibold">Карточки и основной текст</legend>
+        <ThemeSurfaceFields prefix="light" title="Светлая тема" cardColor={lightSurfaceColors.card} textColor={lightSurfaceColors.text} onCardColorChange={(card) => setLightSurfaceColors((current) => ({ ...current, card }))} onTextColorChange={(text) => setLightSurfaceColors((current) => ({ ...current, text }))} />
+        <ThemeSurfaceFields prefix="dark" title="Тёмная тема" cardColor={darkSurfaceColors.card} textColor={darkSurfaceColors.text} onCardColorChange={(card) => setDarkSurfaceColors((current) => ({ ...current, card }))} onTextColorChange={(text) => setDarkSurfaceColors((current) => ({ ...current, text }))} />
       </fieldset>
 
       {/* Задний фон */}

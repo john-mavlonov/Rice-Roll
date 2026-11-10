@@ -535,6 +535,10 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const darkPrimaryColor = field(formData, "darkPrimaryColor")
   const darkSecondaryColor = field(formData, "darkSecondaryColor")
   const darkAccentColor = field(formData, "darkAccentColor")
+  const lightCardColor = field(formData, "lightCardColor")
+  const lightTextColor = field(formData, "lightTextColor")
+  const darkCardColor = field(formData, "darkCardColor")
+  const darkTextColor = field(formData, "darkTextColor")
   const lightBackgroundMode = field(formData, "lightBackgroundMode")
   const lightBackgroundColor = field(formData, "lightBackgroundColor")
   const lightBackgroundColor2 = field(formData, "lightBackgroundColor2")
@@ -560,7 +564,7 @@ export async function updateThemeSettingsAction(formData: FormData) {
   if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect(`${adminPath}/theme?error=contact-widget-svg`)
   if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect(`${adminPath}/theme?error=contact-widget-svg`)
 
-  const validColors = [primaryColor, secondaryColor, accentColor, darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
+  const validColors = [primaryColor, secondaryColor, accentColor, darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightCardColor, lightTextColor, darkCardColor, darkTextColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
   const validFooterColors = [footerColorLight, footerColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
   const validBackgrounds = ["DEFAULT", "SOLID", "GRADIENT"].includes(lightBackgroundMode) && ["DEFAULT", "SOLID", "GRADIENT"].includes(darkBackgroundMode) && [lightBackgroundAngle, darkBackgroundAngle].every((angle) => Number.isInteger(angle) && angle >= 0 && angle <= 360)
   const validDefaultTheme = ["light", "dark", "system"].includes(defaultTheme)
@@ -589,6 +593,10 @@ export async function updateThemeSettingsAction(formData: FormData) {
     darkPrimaryColor,
     darkSecondaryColor,
     darkAccentColor,
+    lightCardColor,
+    lightTextColor,
+    darkCardColor,
+    darkTextColor,
     lightBackgroundMode,
     lightBackgroundColor,
     lightBackgroundColor2,

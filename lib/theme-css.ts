@@ -55,6 +55,8 @@ type ThemeInput = {
   primary: string
   secondary: string
   accent: string
+  card: string
+  text: string
   backgroundMode: BackgroundMode
   background: string
   background2: string
@@ -65,7 +67,7 @@ type ThemeInput = {
 
 // Собирает набор CSS-переменных для одной темы
 function themeDeclarations(input: ThemeInput) {
-  const { primary, secondary, accent, dark } = input
+  const { primary, secondary, accent, card, text, dark } = input
   const footerBg = input.footer || primary
   const lines = [
     `--store-primary:${primary}`,
@@ -77,22 +79,21 @@ function themeDeclarations(input: ThemeInput) {
     `--secondary-foreground:${dark ? "#ffffff" : readableForeground(secondary)}`,
     `--accent:${accent}`,
     `--accent-foreground:${dark ? "#ffffff" : readableForeground(accent)}`,
+    `--foreground:${text}`,
+    `--card:${card}`,
+    `--card-foreground:${text}`,
     `--ring:${primary}`,
     `--footer-bg:${footerBg}`,
     `--footer-fg:${dark ? "#ffffff" : readableForeground(footerBg)}`,
   ]
 
   if (input.backgroundMode !== "DEFAULT") {
-    // Для градиента опорным считаем средний цвет, чтобы текст и карточки читались на всём фоне
+    // Для градиента опорным считаем средний цвет, чтобы приглушённые элементы читались на всём фоне
     const base = input.backgroundMode === "GRADIENT" ? mix(input.background, input.background2, 0.5) : input.background
     const ink = readableForeground(base) === "#000000" ? "#17211d" : "#f6f3ec"
-    const card = dark ? mix(base, "#ffffff", 0.06) : mix(base, "#ffffff", 0.55)
     const popover = dark ? footerBg : card
     lines.push(
       `--background:${base}`,
-      `--foreground:${ink}`,
-      `--card:${card}`,
-      `--card-foreground:${ink}`,
       `--popover:${popover}`,
       `--popover-foreground:${dark ? "#ffffff" : ink}`,
       `--muted:${mix(base, ink, 0.07)}`,
@@ -126,6 +127,8 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     primary: safeHex(settings.primaryColor, "#183b32"),
     secondary: safeHex(settings.secondaryColor, "#f3eee5"),
     accent: safeHex(settings.accentColor, "#d87958"),
+    card: safeHex(settings.lightCardColor, "#fffefa"),
+    text: safeHex(settings.lightTextColor, "#17211d"),
     backgroundMode: safeBackgroundMode(settings.lightBackgroundMode),
     background: safeHex(settings.lightBackgroundColor, "#f5f1e9"),
     background2: safeHex(settings.lightBackgroundColor2, "#e8dfd0"),
@@ -137,6 +140,8 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     primary: safeHex(settings.darkPrimaryColor, "#7dc4a6"),
     secondary: safeHex(settings.darkSecondaryColor, "#2c3d37"),
     accent: safeHex(settings.darkAccentColor, "#e8906f"),
+    card: safeHex(settings.darkCardColor, "#283731"),
+    text: safeHex(settings.darkTextColor, "#f2f3ef"),
     backgroundMode: safeBackgroundMode(settings.darkBackgroundMode),
     background: safeHex(settings.darkBackgroundColor, "#182c27"),
     background2: safeHex(settings.darkBackgroundColor2, "#0f1f1b"),

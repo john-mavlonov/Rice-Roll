@@ -48,6 +48,11 @@ export const DEFAULT_STORE_SETTINGS = {
   darkPrimaryColor: "#7DC4A6",
   darkSecondaryColor: "#2C3D37",
   darkAccentColor: "#E8906F",
+  // Цвет карточек и основного текста для каждой темы
+  lightCardColor: "#FFFEFA",
+  lightTextColor: "#17211D",
+  darkCardColor: "#283731",
+  darkTextColor: "#F2F3EF",
   // Фон светлой темы
   lightBackgroundMode: "DEFAULT",
   lightBackgroundColor: "#F5F1E9",
