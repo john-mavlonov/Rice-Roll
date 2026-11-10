@@ -282,6 +282,13 @@ model StoreSettings {
   darkSecondaryColor            String   @default("#2C3D37")
   // Акцентный цвет бренда для тёмной темы
   darkAccentColor               String   @default("#E8906F")
+  // Переопределения цвета текста на цветах бренда для каждой темы; пустое значение включает автоматический контраст
+  lightPrimaryForegroundColor   String   @default("")
+  lightSecondaryForegroundColor String   @default("")
+  lightAccentForegroundColor    String   @default("")
+  darkPrimaryForegroundColor    String   @default("")
+  darkSecondaryForegroundColor  String   @default("")
+  darkAccentForegroundColor     String   @default("")
   // Цвет карточек и основного текста для каждой темы
   lightCardColor                String   @default("#FFFEFA")
   lightTextColor                String   @default("#17211D")
@@ -297,9 +304,12 @@ model StoreSettings {
   darkBackgroundColor           String   @default("#182C27")
   darkBackgroundColor2          String   @default("#0F1F1B")
   darkBackgroundAngle           Int      @default(160)
-  // Цвет футера в светлой и тёмной теме; пустая строка — основной цвет бренда
+  // Цвет фона футера в светлой и тёмной теме; пустая строка — основной цвет бренда
   footerColorLight              String   @default("")
   footerColorDark               String   @default("")
+  // Цвет текста футера по темам; пустая строка — автоматический контраст
+  footerTextColorLight          String   @default("")
+  footerTextColorDark           String   @default("")
   // Тема по умолчанию: light, dark или system
   defaultTheme                  String   @default("light")
   // Показывать ли переключатель тем
@@ -328,6 +338,8 @@ model StoreSettings {
   contactWidgetCustomSvg        String?
   // Цвет пользовательской SVG-иконки
   contactWidgetCustomSvgColor   String   @default("#ffffff")
+  // Источник цвета иконки и подписи: CUSTOM или PRIMARY_FOREGROUND
+  contactWidgetColorMode        String   @default("CUSTOM")
   // Размер пользовательской SVG-иконки в пикселях
   contactWidgetCustomSvgSize    Int      @default(24)
   // Смещение пользовательской SVG-иконки по горизонтали

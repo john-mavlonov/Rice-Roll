@@ -1,0 +1,9 @@
+ALTER TABLE "StoreSettings" ADD COLUMN "lightPrimaryForegroundColor" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "lightSecondaryForegroundColor" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "lightAccentForegroundColor" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "darkPrimaryForegroundColor" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "darkSecondaryForegroundColor" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "darkAccentForegroundColor" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "footerTextColorLight" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "footerTextColorDark" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "StoreSettings" ADD COLUMN "contactWidgetColorMode" TEXT NOT NULL DEFAULT 'CUSTOM';

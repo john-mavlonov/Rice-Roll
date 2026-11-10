@@ -3,13 +3,23 @@
 
 import { useState } from "react"
 import { Label } from "@/components/ui/label"
+import { readableForeground, safeHex } from "@/lib/theme-css"
 
 type Mode = "DEFAULT" | "SOLID" | "GRADIENT"
 
 export type ThemeAppearanceValues = {
+  primaryColor: string
+  secondaryColor: string
+  accentColor: string
   darkPrimaryColor: string
   darkSecondaryColor: string
   darkAccentColor: string
+  lightPrimaryForegroundColor: string
+  lightSecondaryForegroundColor: string
+  lightAccentForegroundColor: string
+  darkPrimaryForegroundColor: string
+  darkSecondaryForegroundColor: string
+  darkAccentForegroundColor: string
   lightCardColor: string
   lightTextColor: string
   darkCardColor: string
@@ -24,6 +34,8 @@ export type ThemeAppearanceValues = {
   darkBackgroundAngle: number
   footerColorLight: string
   footerColorDark: string
+  footerTextColorLight: string
+  footerTextColorDark: string
   defaultTheme: string
   themeToggleEnabled: boolean
 }
@@ -82,7 +94,28 @@ function BackgroundFields({ prefix, title, initial }: { prefix: "light" | "dark"
   )
 }
 
-// Поле цвета футера: пустое значение означает основной цвет бренда
+function ColorOverrideField({ id, name, label, initial, fallback }: { id: string; name: string; label: string; initial: string; fallback: string }) {
+  const [custom, setCustom] = useState(Boolean(initial))
+  const [value, setValue] = useState(initial || fallback)
+
+  return (
+    <div className="rounded-xl border border-border/70 bg-background/60 p-4">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.target.checked)} className="size-4 accent-[var(--store-primary)]" />
+        {label}
+      </label>
+      <input type="hidden" name={name} value={custom ? value : ""} />
+      {custom ? (
+        <div className="mt-3 flex items-center gap-3">
+          <Label htmlFor={id} className="sr-only">{label}</Label>
+          <input id={id} type="color" value={value} onChange={(event) => setValue(event.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-input bg-background p-1" />
+
+        </div>
+      ) : <p className="mt-2 text-xs leading-5 text-muted-foreground">Автоматический подбор цвета с сохранением контраста.</p>}
+    </div>
+  )
+}
+
 function FooterColorField({ id, name, label, initial }: { id: string; name: string; label: string; initial: string }) {
   const [custom, setCustom] = useState(Boolean(initial))
   const [value, setValue] = useState(initial || "#183b32")
@@ -97,10 +130,26 @@ function FooterColorField({ id, name, label, initial }: { id: string; name: stri
       {custom ? (
         <div className="mt-3">
           <Label htmlFor={id} className="sr-only">{label}</Label>
-          <input id={id} type="color" value={value} onChange={(event) => setValue(event.target.value)} className={colorInputClass} />
+          <input id={id} type="color" value={value} onChange={(event) => setValue(event.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-input bg-background p-1" />
         </div>
       ) : <p className="mt-2 text-xs leading-5 text-muted-foreground">Используется основной цвет бренда для этой темы.</p>}
     </div>
+  )
+}
+
+function ThemeForegroundFields({ prefix, title, values, fallbacks }: {
+  prefix: "light" | "dark"
+  title: string
+  values: { primary: string; secondary: string; accent: string }
+  fallbacks: { primary: string; secondary: string; accent: string }
+}) {
+  return (
+    <fieldset className="grid gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
+      <legend className="px-1 text-xs font-semibold">{title}</legend>
+      <ColorOverrideField id={`${prefix}-primary-foreground`} name={`${prefix}PrimaryForegroundColor`} label="Текст на основном цвете (--primary-foreground)" initial={values.primary} fallback={fallbacks.primary} />
+      <ColorOverrideField id={`${prefix}-secondary-foreground`} name={`${prefix}SecondaryForegroundColor`} label="Текст на дополнительном цвете (--secondary-foreground)" initial={values.secondary} fallback={fallbacks.secondary} />
+      <ColorOverrideField id={`${prefix}-accent-foreground`} name={`${prefix}AccentForegroundColor`} label="Текст на акцентном цвете (--accent-foreground)" initial={values.accent} fallback={fallbacks.accent} />
+    </fieldset>
   )
 }
 
@@ -182,6 +231,13 @@ export function ThemeAppearanceControls({ values }: { values: ThemeAppearanceVal
         </div>
       </fieldset>
 
+      {/* Цвет текста на цветах бренда */}
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 lg:grid-cols-2">
+        <legend className="px-1 text-xs font-semibold">Цвета текста на цветах бренда</legend>
+        <ThemeForegroundFields prefix="light" title="Светлая тема" values={{ primary: values.lightPrimaryForegroundColor, secondary: values.lightSecondaryForegroundColor, accent: values.lightAccentForegroundColor }} fallbacks={{ primary: readableForeground(values.primaryColor), secondary: readableForeground(values.secondaryColor), accent: readableForeground(values.accentColor) }} />
+        <ThemeForegroundFields prefix="dark" title="Тёмная тема" values={{ primary: values.darkPrimaryForegroundColor, secondary: values.darkSecondaryForegroundColor, accent: values.darkAccentForegroundColor }} fallbacks={{ primary: "#ffffff", secondary: "#ffffff", accent: "#ffffff" }} />
+      </fieldset>
+
       {/* Карточки и основной текст */}
       <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 lg:grid-cols-2">
         <legend className="px-1 text-xs font-semibold">Карточки и основной текст</legend>
@@ -197,10 +253,18 @@ export function ThemeAppearanceControls({ values }: { values: ThemeAppearanceVal
       </fieldset>
 
       {/* Футер */}
-      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-2">
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 lg:grid-cols-2">
         <legend className="px-1 text-xs font-semibold">Цвет футера</legend>
-        <FooterColorField id="footer-color-light" name="footerColorLight" label="Свой цвет для светлой темы" initial={values.footerColorLight} />
-        <FooterColorField id="footer-color-dark" name="footerColorDark" label="Свой цвет для тёмной темы" initial={values.footerColorDark} />
+        <fieldset className="grid gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
+          <legend className="px-1 text-xs font-semibold">Светлая тема</legend>
+          <FooterColorField id="footer-color-light" name="footerColorLight" label="Свой цвет фона" initial={values.footerColorLight} />
+          <ColorOverrideField id="footer-text-color-light" name="footerTextColorLight" label="Свой цвет текста (--footer-fg)" initial={values.footerTextColorLight} fallback={readableForeground(safeHex(values.footerColorLight, values.primaryColor))} />
+        </fieldset>
+        <fieldset className="grid gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
+          <legend className="px-1 text-xs font-semibold">Тёмная тема</legend>
+          <FooterColorField id="footer-color-dark" name="footerColorDark" label="Свой цвет фона" initial={values.footerColorDark} />
+          <ColorOverrideField id="footer-text-color-dark" name="footerTextColorDark" label="Свой цвет текста (--footer-fg)" initial={values.footerTextColorDark} fallback="#ffffff" />
+        </fieldset>
       </fieldset>
     </div>
   )

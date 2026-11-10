@@ -62,29 +62,42 @@ type ThemeInput = {
   background2: string
   angle: number
   footer: string
+  footerText: string
+  primaryForeground: string
+  secondaryForeground: string
+  accentForeground: string
   dark: boolean
+}
+
+function foregroundColor(value: string, background: string, dark: boolean) {
+  const fallback = dark ? "#ffffff" : readableForeground(background)
+  return value ? safeHex(value, fallback) : fallback
 }
 
 // Собирает набор CSS-переменных для одной темы
 function themeDeclarations(input: ThemeInput) {
   const { primary, secondary, accent, card, text, dark } = input
   const footerBg = input.footer || primary
+  const primaryForeground = foregroundColor(input.primaryForeground, primary, dark)
+  const secondaryForeground = foregroundColor(input.secondaryForeground, dark ? primary : secondary, dark)
+  const accentForeground = foregroundColor(input.accentForeground, accent, dark)
+  const footerForeground = foregroundColor(input.footerText, footerBg, dark)
   const lines = [
     `--store-primary:${primary}`,
     `--store-secondary:${secondary}`,
     `--store-accent:${accent}`,
     `--primary:${primary}`,
-    `--primary-foreground:${dark ? "#ffffff" : readableForeground(primary)}`,
+    `--primary-foreground:${primaryForeground}`,
     `--secondary:${dark ? primary : secondary}`,
-    `--secondary-foreground:${dark ? "#ffffff" : readableForeground(secondary)}`,
+    `--secondary-foreground:${secondaryForeground}`,
     `--accent:${accent}`,
-    `--accent-foreground:${dark ? "#ffffff" : readableForeground(accent)}`,
+    `--accent-foreground:${accentForeground}`,
     `--foreground:${text}`,
     `--card:${card}`,
     `--card-foreground:${text}`,
     `--ring:${primary}`,
     `--footer-bg:${footerBg}`,
-    `--footer-fg:${dark ? "#ffffff" : readableForeground(footerBg)}`,
+    `--footer-fg:${footerForeground}`,
   ]
 
   if (input.backgroundMode !== "DEFAULT") {
@@ -127,6 +140,9 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     primary: safeHex(settings.primaryColor, "#183b32"),
     secondary: safeHex(settings.secondaryColor, "#f3eee5"),
     accent: safeHex(settings.accentColor, "#d87958"),
+    primaryForeground: settings.lightPrimaryForegroundColor,
+    secondaryForeground: settings.lightSecondaryForegroundColor,
+    accentForeground: settings.lightAccentForegroundColor,
     card: safeHex(settings.lightCardColor, "#fffefa"),
     text: safeHex(settings.lightTextColor, "#17211d"),
     backgroundMode: safeBackgroundMode(settings.lightBackgroundMode),
@@ -134,12 +150,16 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     background2: safeHex(settings.lightBackgroundColor2, "#e8dfd0"),
     angle: safeAngle(settings.lightBackgroundAngle),
     footer: settings.footerColorLight ? safeHex(settings.footerColorLight, "") : "",
+    footerText: settings.footerTextColorLight,
     dark: false,
   }
   const dark: ThemeInput = {
     primary: safeHex(settings.darkPrimaryColor, "#7dc4a6"),
     secondary: safeHex(settings.darkSecondaryColor, "#2c3d37"),
     accent: safeHex(settings.darkAccentColor, "#e8906f"),
+    primaryForeground: settings.darkPrimaryForegroundColor,
+    secondaryForeground: settings.darkSecondaryForegroundColor,
+    accentForeground: settings.darkAccentForegroundColor,
     card: safeHex(settings.darkCardColor, "#283731"),
     text: safeHex(settings.darkTextColor, "#f2f3ef"),
     backgroundMode: safeBackgroundMode(settings.darkBackgroundMode),
@@ -147,6 +167,7 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     background2: safeHex(settings.darkBackgroundColor2, "#0f1f1b"),
     angle: safeAngle(settings.darkBackgroundAngle),
     footer: settings.footerColorDark ? safeHex(settings.footerColorDark, "") : "",
+    footerText: settings.footerTextColorDark,
     dark: true,
   }
 
@@ -171,10 +192,10 @@ function adminSurfaceDeclarations(settings: PublicStoreSettings, dark: boolean) 
   const accent = safeHex(dark ? settings.darkAccentColor : settings.accentColor, dark ? "#e8906f" : "#d87958")
 
   return [
-    `--primary-foreground:${readableForeground(primary)}`,
+    `--primary-foreground:${foregroundColor(dark ? settings.darkPrimaryForegroundColor : settings.lightPrimaryForegroundColor, primary, dark)}`,
     `--secondary:${secondary}`,
-    `--secondary-foreground:${readableForeground(secondary)}`,
-    `--accent-foreground:${readableForeground(accent)}`,
+    `--secondary-foreground:${foregroundColor(dark ? settings.darkSecondaryForegroundColor : settings.lightSecondaryForegroundColor, secondary, dark)}`,
+    `--accent-foreground:${foregroundColor(dark ? settings.darkAccentForegroundColor : settings.lightAccentForegroundColor, accent, dark)}`,
     `--popover:${card}`,
     `--popover-foreground:${text}`,
     `--muted:${mix(base, text, 0.07)}`,

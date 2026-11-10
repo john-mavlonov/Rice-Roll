@@ -8,6 +8,7 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLab
 type ContactWidgetSvgControlsProps = {
   initialSvg: string | null
   initialColor: string
+  initialColorMode: string
   initialSize: number
   initialOffsetX: number
   initialOffsetY: number
@@ -30,12 +31,14 @@ function toSvgDataUri(svg: string) {
 export function ContactWidgetSvgControls({
   initialSvg,
   initialColor,
+  initialColorMode,
   initialSize,
   initialOffsetX,
   initialOffsetY,
   hasStoredSvg,
 }: ContactWidgetSvgControlsProps) {
   const [iconColor, setIconColor] = useState(initialColor)
+  const [colorMode, setColorMode] = useState(initialColorMode === "PRIMARY_FOREGROUND" ? "PRIMARY_FOREGROUND" : "CUSTOM")
   const [iconSize, setIconSize] = useState(String(initialSize))
   const [offsetX, setOffsetX] = useState(String(initialOffsetX))
   const [offsetY, setOffsetY] = useState(String(initialOffsetY))
@@ -51,7 +54,8 @@ export function ContactWidgetSvgControls({
   const parsedOffsetY = Number(offsetY)
   const previewOffsetX = Number.isInteger(parsedOffsetX) ? clamp(parsedOffsetX, -maxOffset, maxOffset) : 0
   const previewOffsetY = Number.isInteger(parsedOffsetY) ? clamp(parsedOffsetY, -maxOffset, maxOffset) : 0
-  const previewColor = /^#[0-9a-f]{6}$/i.test(iconColor) ? iconColor : "#ffffff"
+  const usePrimaryForeground = colorMode === "PRIMARY_FOREGROUND"
+  const previewColor = usePrimaryForeground ? "var(--primary-foreground)" : /^#[0-9a-f]{6}$/i.test(iconColor) ? iconColor : "#ffffff"
   const maskImage = previewSvg ? `url("${toSvgDataUri(previewSvg)}")` : undefined
   const previewStyle = {
     width: `${previewSize}px`,
@@ -98,9 +102,17 @@ export function ContactWidgetSvgControls({
 
   return (
     <FieldSet className="sm:col-span-2 rounded-2xl border border-border/70 p-4">
-      <FieldLegend>Своя SVG-иконка</FieldLegend>
-      <FieldDescription>Загрузите SVG до 24 КБ. Цвет, размер и положение можно настроить ниже; ссылка чата останется прежней.</FieldDescription>
+      <FieldLegend>Иконка и цвет подписи</FieldLegend>
+      <FieldDescription>Загрузите SVG до 24 КБ или выберите встроенную иконку выше. Настройки цвета применяются к иконке и подписи кнопки.</FieldDescription>
       <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field className="sm:col-span-2">
+          <FieldLabel htmlFor="contact-widget-color-mode">Цвет иконки и подписи</FieldLabel>
+          <select id="contact-widget-color-mode" name="contactWidgetColorMode" value={colorMode} onChange={(event) => setColorMode(event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">
+            <option value="CUSTOM">Указать свой цвет</option>
+            <option value="PRIMARY_FOREGROUND">Использовать --primary-foreground</option>
+          </select>
+          <FieldDescription>{usePrimaryForeground ? "Цвет будет меняться вместе с переменной активной темы." : "Выбранный вручную цвет применяется к встроенной и своей иконке, а также к подписи."}</FieldDescription>
+        </Field>
         <Field className="sm:col-span-2">
           <FieldLabel htmlFor="contact-widget-svg-file">Файл SVG</FieldLabel>
           <Input id="contact-widget-svg-file" name="contactWidgetSvgFile" type="file" accept=".svg,image/svg+xml" onChange={handleSvgChange} />
@@ -116,12 +128,16 @@ export function ContactWidgetSvgControls({
           </Field>
         )}
         <Field>
-          <FieldLabel htmlFor="contact-widget-svg-color">Цвет иконки</FieldLabel>
-          <div className="flex items-center gap-3">
-            <Input id="contact-widget-svg-color" name="contactWidgetCustomSvgColor" type="color" value={iconColor} onChange={(event) => setIconColor(event.target.value)} className="h-10 w-16 p-1" />
-            <span className="text-sm font-mono text-muted-foreground">{previewColor.toUpperCase()}</span>
-          </div>
-          <FieldDescription>Иконка станет одноцветной; исходные заливки и подпись кнопки будут использовать выбранный цвет.</FieldDescription>
+          {usePrimaryForeground ? <p className="text-sm font-medium">Ручной цвет</p> : <FieldLabel htmlFor="contact-widget-svg-color">Ручной цвет</FieldLabel>}
+          {usePrimaryForeground ? (
+            <input type="hidden" name="contactWidgetCustomSvgColor" value={iconColor} />
+          ) : (
+            <div className="flex items-center gap-3">
+              <Input id="contact-widget-svg-color" name="contactWidgetCustomSvgColor" type="color" value={iconColor} onChange={(event) => setIconColor(event.target.value)} className="h-10 w-16 p-1" />
+              <span className="text-sm font-mono text-muted-foreground">{iconColor.toUpperCase()}</span>
+            </div>
+          )}
+          <FieldDescription>{usePrimaryForeground ? "Ручной цвет сохранён и вернётся при выборе своего цвета." : "Один цвет для встроенной или своей иконки и текста подписи."}</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="contact-widget-svg-size">Размер, px</FieldLabel>
@@ -140,12 +156,13 @@ export function ContactWidgetSvgControls({
         </Field>
       </FieldGroup>
       <div className="flex items-center gap-4 rounded-xl bg-secondary/40 p-4">
-        <div aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary">
+        <div aria-hidden="true" className="flex min-h-14 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4" style={{ color: previewColor }}>
           {maskImage ? <span className="block shrink-0" style={previewStyle} /> : <MessageCircle className="shrink-0" style={{ width: previewSize, height: previewSize, color: previewColor, transform: `translate(${previewOffsetX}px, ${previewOffsetY}px)` }} />}
+          <span className="text-xs font-medium">Написать нам</span>
         </div>
         <div>
           <p className="text-sm font-medium">Предпросмотр кнопки</p>
-          <p className="text-xs leading-5 text-muted-foreground">{previewSvg ? "Цвет, размер и положение обновляются сразу." : "Загрузите SVG, чтобы увидеть итоговый значок."}</p>
+          <p className="text-xs leading-5 text-muted-foreground">Цвет иконки и подписи обновляется сразу.</p>
         </div>
       </div>
     </FieldSet>

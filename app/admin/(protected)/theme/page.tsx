@@ -45,13 +45,13 @@ export default async function ThemePage({ searchParams }: { searchParams: Search
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Выберите фирменную палитру и настройте светлую, тёмную темы и футер.</p>
           <div className="mt-5 flex flex-col gap-5">
             <BrandPaletteControls initialColors={{ primaryColor: settings.primaryColor, secondaryColor: settings.secondaryColor, accentColor: settings.accentColor }} palettes={palettes} />
-            <ThemeAppearanceControls values={{ darkPrimaryColor: settings.darkPrimaryColor, darkSecondaryColor: settings.darkSecondaryColor, darkAccentColor: settings.darkAccentColor, lightCardColor: settings.lightCardColor, lightTextColor: settings.lightTextColor, darkCardColor: settings.darkCardColor, darkTextColor: settings.darkTextColor, lightBackgroundMode: settings.lightBackgroundMode, lightBackgroundColor: settings.lightBackgroundColor, lightBackgroundColor2: settings.lightBackgroundColor2, lightBackgroundAngle: settings.lightBackgroundAngle, darkBackgroundMode: settings.darkBackgroundMode, darkBackgroundColor: settings.darkBackgroundColor, darkBackgroundColor2: settings.darkBackgroundColor2, darkBackgroundAngle: settings.darkBackgroundAngle, footerColorLight: settings.footerColorLight, footerColorDark: settings.footerColorDark, defaultTheme: settings.defaultTheme, themeToggleEnabled: settings.themeToggleEnabled }} />
+            <ThemeAppearanceControls values={{ primaryColor: settings.primaryColor, secondaryColor: settings.secondaryColor, accentColor: settings.accentColor, darkPrimaryColor: settings.darkPrimaryColor, darkSecondaryColor: settings.darkSecondaryColor, darkAccentColor: settings.darkAccentColor, lightPrimaryForegroundColor: settings.lightPrimaryForegroundColor, lightSecondaryForegroundColor: settings.lightSecondaryForegroundColor, lightAccentForegroundColor: settings.lightAccentForegroundColor, darkPrimaryForegroundColor: settings.darkPrimaryForegroundColor, darkSecondaryForegroundColor: settings.darkSecondaryForegroundColor, darkAccentForegroundColor: settings.darkAccentForegroundColor, lightCardColor: settings.lightCardColor, lightTextColor: settings.lightTextColor, darkCardColor: settings.darkCardColor, darkTextColor: settings.darkTextColor, lightBackgroundMode: settings.lightBackgroundMode, lightBackgroundColor: settings.lightBackgroundColor, lightBackgroundColor2: settings.lightBackgroundColor2, lightBackgroundAngle: settings.lightBackgroundAngle, darkBackgroundMode: settings.darkBackgroundMode, darkBackgroundColor: settings.darkBackgroundColor, darkBackgroundColor2: settings.darkBackgroundColor2, darkBackgroundAngle: settings.darkBackgroundAngle, footerColorLight: settings.footerColorLight, footerColorDark: settings.footerColorDark, footerTextColorLight: settings.footerTextColorLight, footerTextColorDark: settings.footerTextColorDark, defaultTheme: settings.defaultTheme, themeToggleEnabled: settings.themeToggleEnabled }} />
           </div>
         </section>
 
         <section className="rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-          <h2 className="font-display text-2xl">Плавающая кнопка иконки</h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">Настройте кнопку внешнего чата и её значок. Ссылка должна начинаться с http:// или https://.</p>
+          <h2 className="font-display text-2xl">Плавающая кнопка</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Настройте кнопку внешнего чата, её значок и цвет. Ссылка должна начинаться с http:// или https://.</p>
           <div className="mt-5 flex flex-col gap-5">
             <label className="flex items-start gap-3 rounded-xl bg-secondary/40 p-4">
               <input id="contact-widget-enabled" name="contactWidgetEnabled" type="checkbox" defaultChecked={settings.contactWidgetEnabled} className="mt-1 size-4 accent-[var(--store-primary)]" />
@@ -73,7 +73,7 @@ export default async function ThemePage({ searchParams }: { searchParams: Search
                 <Input id="contact-widget-label" name="contactWidgetLabel" maxLength={60} defaultValue={settings.contactWidgetLabel} placeholder="Заказать через бота" />
               </Field>
             </FieldGroup>
-            <ContactWidgetSvgControls initialSvg={customContactWidgetSvg} initialColor={settings.contactWidgetCustomSvgColor} initialSize={settings.contactWidgetCustomSvgSize} initialOffsetX={settings.contactWidgetCustomSvgOffsetX} initialOffsetY={settings.contactWidgetCustomSvgOffsetY} hasStoredSvg={Boolean(settings.contactWidgetCustomSvg)} />
+            <ContactWidgetSvgControls initialSvg={customContactWidgetSvg} initialColor={settings.contactWidgetCustomSvgColor} initialColorMode={settings.contactWidgetColorMode} initialSize={settings.contactWidgetCustomSvgSize} initialOffsetX={settings.contactWidgetCustomSvgOffsetX} initialOffsetY={settings.contactWidgetCustomSvgOffsetY} hasStoredSvg={Boolean(settings.contactWidgetCustomSvg)} />
           </div>
         </section>
         <Button type="submit" className="w-fit rounded-full">Сохранить тему</Button>

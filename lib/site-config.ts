@@ -62,6 +62,13 @@ export const DEFAULT_STORE_SETTINGS = {
   darkPrimaryColor: "#7DC4A6",
   darkSecondaryColor: "#2C3D37",
   darkAccentColor: "#E8906F",
+  // Пустые значения цвета текста включают автоматический подбор контраста
+  lightPrimaryForegroundColor: "",
+  lightSecondaryForegroundColor: "",
+  lightAccentForegroundColor: "",
+  darkPrimaryForegroundColor: "",
+  darkSecondaryForegroundColor: "",
+  darkAccentForegroundColor: "",
   // Цвет карточек и основного текста для каждой темы
   lightCardColor: "#FFFEFA",
   lightTextColor: "#17211D",
@@ -80,6 +87,9 @@ export const DEFAULT_STORE_SETTINGS = {
   // Цвет футера по темам (пусто — основной цвет бренда)
   footerColorLight: "",
   footerColorDark: "",
+  // Пустые значения текста футера включают автоматический подбор контраста
+  footerTextColorLight: "",
+  footerTextColorDark: "",
   // Тема по умолчанию и переключатель
   defaultTheme: "light",
   themeToggleEnabled: true,
@@ -107,6 +117,8 @@ export const DEFAULT_STORE_SETTINGS = {
   contactWidgetCustomSvg: null,
   // Цвет SVG-иконки чата
   contactWidgetCustomSvgColor: "#ffffff",
+  // Источник цвета иконки и подписи плавающей кнопки
+  contactWidgetColorMode: "CUSTOM",
   // Размер SVG-иконки чата
   contactWidgetCustomSvgSize: 24,
   // Смещение SVG-иконки чата по горизонтали

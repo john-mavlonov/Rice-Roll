@@ -544,6 +544,12 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const darkPrimaryColor = field(formData, "darkPrimaryColor")
   const darkSecondaryColor = field(formData, "darkSecondaryColor")
   const darkAccentColor = field(formData, "darkAccentColor")
+  const lightPrimaryForegroundColor = field(formData, "lightPrimaryForegroundColor")
+  const lightSecondaryForegroundColor = field(formData, "lightSecondaryForegroundColor")
+  const lightAccentForegroundColor = field(formData, "lightAccentForegroundColor")
+  const darkPrimaryForegroundColor = field(formData, "darkPrimaryForegroundColor")
+  const darkSecondaryForegroundColor = field(formData, "darkSecondaryForegroundColor")
+  const darkAccentForegroundColor = field(formData, "darkAccentForegroundColor")
   const lightCardColor = field(formData, "lightCardColor")
   const lightTextColor = field(formData, "lightTextColor")
   const darkCardColor = field(formData, "darkCardColor")
@@ -558,6 +564,8 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const darkBackgroundAngle = Number(field(formData, "darkBackgroundAngle"))
   const footerColorLight = field(formData, "footerColorLight")
   const footerColorDark = field(formData, "footerColorDark")
+  const footerTextColorLight = field(formData, "footerTextColorLight")
+  const footerTextColorDark = field(formData, "footerTextColorDark")
   const defaultTheme = field(formData, "defaultTheme")
   const themeToggleEnabled = formData.get("themeToggleEnabled") === "on"
   const contactWidgetEnabled = formData.get("contactWidgetEnabled") === "on"
@@ -566,6 +574,7 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const contactWidgetLabel = field(formData, "contactWidgetLabel")
   const contactWidgetSvgFile = formData.get("contactWidgetSvgFile")
   const contactWidgetCustomSvgColor = field(formData, "contactWidgetCustomSvgColor")
+  const contactWidgetColorMode = field(formData, "contactWidgetColorMode")
   const contactWidgetCustomSvgSize = Number(field(formData, "contactWidgetCustomSvgSize"))
   const contactWidgetCustomSvgOffsetX = Number(field(formData, "contactWidgetCustomSvgOffsetX"))
   const contactWidgetCustomSvgOffsetY = Number(field(formData, "contactWidgetCustomSvgOffsetY"))
@@ -574,16 +583,19 @@ export async function updateThemeSettingsAction(formData: FormData) {
   if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect(`${adminPath}/theme?error=contact-widget-svg`)
 
   const validColors = [primaryColor, secondaryColor, accentColor, darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightCardColor, lightTextColor, darkCardColor, darkTextColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
+  const validForegroundColors = [lightPrimaryForegroundColor, lightSecondaryForegroundColor, lightAccentForegroundColor, darkPrimaryForegroundColor, darkSecondaryForegroundColor, darkAccentForegroundColor].every((color) => !color || hexColorSchema.safeParse(color).success)
   const validFooterColors = [footerColorLight, footerColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
+  const validFooterTextColors = [footerTextColorLight, footerTextColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
   const validBackgrounds = ["DEFAULT", "SOLID", "GRADIENT"].includes(lightBackgroundMode) && ["DEFAULT", "SOLID", "GRADIENT"].includes(darkBackgroundMode) && [lightBackgroundAngle, darkBackgroundAngle].every((angle) => Number.isInteger(angle) && angle >= 0 && angle <= 360)
   const validDefaultTheme = ["light", "dark", "system"].includes(defaultTheme)
   const validContactWidgetUrl = contactWidgetUrl.length <= 2048 && (!contactWidgetUrl || (() => { try { const url = new URL(contactWidgetUrl); return url.protocol === "https:" || url.protocol === "http:" } catch { return false } })()) && (!contactWidgetEnabled || Boolean(contactWidgetUrl))
   const validContactWidgetIcon = isContactWidgetIcon(contactWidgetIcon)
+  const validContactWidgetColorMode = ["CUSTOM", "PRIMARY_FOREGROUND"].includes(contactWidgetColorMode)
   const validContactWidgetLabel = contactWidgetLabel.length <= 60
   const maxSvgOffset = Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 ? Math.max(0, Math.floor(56 / (2 * Math.SQRT2) - contactWidgetCustomSvgSize / 2)) : -1
   const validSvgAppearance = /^#[0-9a-f]{6}$/i.test(contactWidgetCustomSvgColor) && Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 && Number.isInteger(contactWidgetCustomSvgOffsetX) && Number.isInteger(contactWidgetCustomSvgOffsetY) && Math.abs(contactWidgetCustomSvgOffsetX) <= maxSvgOffset && Math.abs(contactWidgetCustomSvgOffsetY) <= maxSvgOffset
 
-  if (!validColors || !validFooterColors || !validBackgrounds || !validDefaultTheme) redirect(`${adminPath}/theme?error=check-fields`)
+  if (!validColors || !validForegroundColors || !validFooterColors || !validFooterTextColors || !validBackgrounds || !validDefaultTheme || !validContactWidgetColorMode) redirect(`${adminPath}/theme?error=check-fields`)
   if (!validSvgAppearance) redirect(`${adminPath}/theme?error=contact-widget-appearance`)
   if (!validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel) redirect(`${adminPath}/theme?error=check-fields`)
 
@@ -602,6 +614,12 @@ export async function updateThemeSettingsAction(formData: FormData) {
     darkPrimaryColor,
     darkSecondaryColor,
     darkAccentColor,
+    lightPrimaryForegroundColor,
+    lightSecondaryForegroundColor,
+    lightAccentForegroundColor,
+    darkPrimaryForegroundColor,
+    darkSecondaryForegroundColor,
+    darkAccentForegroundColor,
     lightCardColor,
     lightTextColor,
     darkCardColor,
@@ -616,6 +634,8 @@ export async function updateThemeSettingsAction(formData: FormData) {
     darkBackgroundAngle,
     footerColorLight,
     footerColorDark,
+    footerTextColorLight,
+    footerTextColorDark,
     defaultTheme,
     themeToggleEnabled,
     contactWidgetEnabled,
@@ -623,6 +643,7 @@ export async function updateThemeSettingsAction(formData: FormData) {
     contactWidgetIcon,
     contactWidgetCustomSvg,
     contactWidgetCustomSvgColor,
+    contactWidgetColorMode,
     contactWidgetCustomSvgSize,
     contactWidgetCustomSvgOffsetX,
     contactWidgetCustomSvgOffsetY,
