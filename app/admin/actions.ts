@@ -1013,6 +1013,24 @@ export async function saveHomeSectionsAction(formData: FormData) {
   redirect("/admin/homepage?saved=1")
 }
 
+// Сохранение количества рядов категорий на главной странице
+export async function saveCategoryDisplaySettingsAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const rows = z.enum(["1", "2", "3"]).safeParse(field(formData, "homeCategoryRows"))
+  if (!rows.success) redirect(`${adminPath}/categories?error=check-fields`)
+
+  const homeCategoryRows = Number(rows.data)
+  await prisma.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", homeCategoryRows },
+    update: { homeCategoryRows },
+  })
+
+  refreshStorefront()
+  redirect(`${adminPath}/categories?saved=1`)
+}
+
 // Удаление заказа
 export async function deleteOrderAction(formData: FormData) {
   // Только для администратора

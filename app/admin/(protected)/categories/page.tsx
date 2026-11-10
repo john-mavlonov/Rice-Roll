@@ -4,6 +4,8 @@ import { Trash2 } from "lucide-react"
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+// Настройки отображения категорий на главной
+import { CategoryDisplaySettings } from "@/components/admin/category-display-settings"
 // Форма создания и правки категории
 import { CategoryForm } from "@/components/admin/category-form"
 // Кнопка и статусы
@@ -23,8 +25,11 @@ type SearchParams = Promise<{ error?: string; saved?: string; deleted?: string }
 export default async function AdminCategoriesPage({ searchParams }: { searchParams: SearchParams }) {
   // Читаем параметры адреса
   const params = await searchParams
-  // Все категории с числом товаров, по порядку и названию
-  const categories = await prisma.category.findMany({ include: { _count: { select: { products: true } } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] })
+  // Категории и число рядов для главной загружаются параллельно
+  const [categories, settings] = await Promise.all([
+    prisma.category.findMany({ include: { _count: { select: { products: true } } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryRows: true } }),
+  ])
   return (
     <div>
       <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -33,9 +38,12 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           <h1 className="font-serif mt-2 text-4xl tracking-tight">Категории</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Разделы меню, порядок показа и видимость.</p>
         </div>
-        <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию">
-          <CategoryForm />
-        </AdminFormDialog>
+        <div className="flex items-center gap-2">
+          <CategoryDisplaySettings initialRows={settings?.homeCategoryRows ?? 1} />
+          <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию">
+            <CategoryForm />
+          </AdminFormDialog>
+        </div>
       </header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
