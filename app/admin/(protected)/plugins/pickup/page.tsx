@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowLeft, ExternalLink, Power } from "lucide-react"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -33,12 +34,15 @@ export default async function PickupPluginPage({ searchParams }: { searchParams:
           </div>
           <Badge variant={pickupEnabled ? "secondary" : "outline"}>{pickupEnabled ? "Включён" : "Выключен"}</Badge>
         </div>
-        <form action={togglePickupPluginAction}>
+        <ConfirmActionForm
+          action={togglePickupPluginAction}
+          confirmation={pickupEnabled ? { title: "Отключить плагин «Самовывоз»?", description: "Покупатели не смогут выбрать самовывоз. Плагин можно будет включить снова.", confirmLabel: "Отключить" } : undefined}
+        >
           <input type="hidden" name="enabled" value={pickupEnabled ? "false" : "true"} />
           <Button size="sm" variant={pickupEnabled ? "secondary" : "default"}>
             <Power data-icon="inline-start" aria-hidden="true" />{pickupEnabled ? "Отключить самовывоз" : "Включить самовывоз"}
           </Button>
-        </form>
+        </ConfirmActionForm>
       </header>
       <AdminFeedback searchParams={params} />
 

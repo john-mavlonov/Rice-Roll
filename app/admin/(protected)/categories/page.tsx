@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react"
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 // Настройки отображения категорий на главной
 import { CategoryDisplaySettings } from "@/components/admin/category-display-settings"
 // Форма создания и правки категории
@@ -68,12 +69,15 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
                 <AdminFormDialog mode="edit" title={category.name} description="Измените название, порядок, изображение или видимость раздела." triggerLabel="Редактировать">
                   <CategoryForm category={{ id: category.id, name: category.name, description: category.description, imageUrl: category.imageUrl, sortOrder: category.sortOrder, isActive: category.isActive }} />
                 </AdminFormDialog>
-                <form action={deleteCategoryAction}>
+                <ConfirmActionForm
+                  action={deleteCategoryAction}
+                  confirmation={{ title: `Удалить категорию «${category.name}»?`, description: "Категория будет удалена из меню. Это действие нельзя отменить.", confirmLabel: "Удалить" }}
+                >
                   <input type="hidden" name="id" value={category.id} />
                   <Button type="submit" variant="ghost" size="icon-sm" aria-label={`Удалить категорию ${category.name}`} disabled={category._count.products > 0} title={category._count.products > 0 ? "Сначала перенесите блюда в другой раздел" : "Удалить категорию"} className="text-destructive hover:text-destructive">
                     <Trash2 aria-hidden="true" />
                   </Button>
-                </form>
+                </ConfirmActionForm>
               </div>
             </article>
           ))}

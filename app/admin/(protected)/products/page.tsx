@@ -7,6 +7,7 @@ import { FolderPlus, Search, Trash2 } from "lucide-react"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 // Диалог добавления и редактирования
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 // Форма создания и правки товара
 import { ProductForm } from "@/components/admin/product-form"
 // Бейдж
@@ -120,12 +121,15 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
                 <AdminFormDialog mode="edit" title={product.name} description="Обновите карточку блюда, состав, изображения или статус." triggerLabel="Редактировать">
                   <ProductForm product={product} categories={categories} />
                 </AdminFormDialog>
-                <form action={deleteProductAction}>
+                <ConfirmActionForm
+                  action={deleteProductAction}
+                  confirmation={{ title: `Удалить товар «${product.name}»?`, description: "Товар будет удалён из каталога. Это действие нельзя отменить.", confirmLabel: "Удалить" }}
+                >
                   <input type="hidden" name="id" value={product.id} />
                   <Button type="submit" variant="ghost" size="icon-sm" aria-label={`Удалить товар ${product.name}`} className="text-destructive hover:text-destructive">
                     <Trash2 aria-hidden="true" />
                   </Button>
-                </form>
+                </ConfirmActionForm>
               </div>
             </article>
           ))}

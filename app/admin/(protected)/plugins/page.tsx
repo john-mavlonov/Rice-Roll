@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { CalendarDays, Clock3, MapPin, Power, Send, ShieldCheck, Store } from "lucide-react"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { toggleCustomerDataCookiePluginAction, toggleDeliveryPluginAction, togglePickupPluginAction, togglePreordersPluginAction, toggleStatusBannerPluginAction, toggleTelegramPluginAction } from "@/app/admin/plugin-actions"
@@ -66,12 +67,15 @@ export default async function PluginsPage({ searchParams }: { searchParams: Sear
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
                   <Link href={plugin.href} className={buttonVariants({ variant: "outline", size: "sm" })}>Настроить</Link>
-                  <form action={plugin.toggleAction}>
+                  <ConfirmActionForm
+                    action={plugin.toggleAction}
+                    confirmation={plugin.enabled ? { title: `Отключить плагин «${plugin.title}»?`, description: "Покупатели перестанут пользоваться его функциями. Плагин можно будет включить снова.", confirmLabel: "Отключить" } : undefined}
+                  >
                     <input type="hidden" name="enabled" value={plugin.enabled ? "false" : "true"} />
                     <Button type="submit" size="sm" variant={plugin.enabled ? "secondary" : "default"} aria-label={`${plugin.enabled ? "Отключить" : "Включить"} плагин «${plugin.title}»`}>
                       <Power data-icon="inline-start" aria-hidden="true" />{plugin.enabled ? "Отключить" : "Включить"}
                     </Button>
-                  </form>
+                  </ConfirmActionForm>
                 </div>
               </article>
             )

@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react"
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 import { InfoPageRichEditor } from "@/components/admin/info-page-rich-editor"
 // Статус публикации
 import { Badge } from "@/components/ui/badge"
@@ -91,12 +92,15 @@ export default async function AdminPagesPage({ searchParams }: { searchParams: S
                 <AdminFormDialog mode="edit" title={page.title} description="Обновите текст, адрес страницы, порядок и параметры публикации." triggerLabel="Редактировать">
                   <InfoPageForm idPrefix={page.id} page={{ id: page.id, title: page.title, slug: page.slug, content: page.content, sortOrder: page.sortOrder, isPublished: page.isPublished, showInFooter: page.showInFooter }} />
                 </AdminFormDialog>
-                <form action={deleteInfoPageAction}>
+                <ConfirmActionForm
+                  action={deleteInfoPageAction}
+                  confirmation={{ title: `Удалить страницу «${page.title}»?`, description: "Страница будет удалена с сайта. Это действие нельзя отменить.", confirmLabel: "Удалить" }}
+                >
                   <input type="hidden" name="id" value={page.id} />
                   <Button type="submit" variant="ghost" size="icon-sm" aria-label={`Удалить страницу ${page.title}`} className="text-destructive hover:text-destructive">
                     <Trash2 aria-hidden="true" />
                   </Button>
-                </form>
+                </ConfirmActionForm>
               </div>
             </article>
           ))}

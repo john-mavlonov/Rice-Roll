@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowLeft, Power } from "lucide-react"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -32,12 +33,15 @@ export default async function PreordersPluginPage({ searchParams }: { searchPara
           </div>
           <Badge variant={enabled ? "secondary" : "outline"}>{enabled ? "Включён" : "Выключен"}</Badge>
         </div>
-        <form action={togglePreordersPluginAction}>
+        <ConfirmActionForm
+          action={togglePreordersPluginAction}
+          confirmation={enabled ? { title: "Отключить плагин «Предзаказ»?", description: "Покупатели не смогут выбрать дату и время предзаказа. Плагин можно будет включить снова.", confirmLabel: "Отключить" } : undefined}
+        >
           <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />
           <Button size="sm" variant={enabled ? "secondary" : "default"}>
             <Power data-icon="inline-start" aria-hidden="true" />{enabled ? "Отключить предзаказ" : "Включить предзаказ"}
           </Button>
-        </form>
+        </ConfirmActionForm>
       </header>
       <AdminFeedback searchParams={params} />
 

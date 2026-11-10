@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowLeft, Power } from "lucide-react"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 import { DeliveryZoneMap } from "@/components/admin/delivery-zone-map"
 import { YandexTestButton } from "@/components/admin/yandex-test-button"
 import { Badge } from "@/components/ui/badge"
@@ -41,12 +42,15 @@ export default async function DeliveryPluginPage({ searchParams }: { searchParam
           </div>
           <Badge variant={deliveryEnabled ? "secondary" : "outline"}>{deliveryEnabled ? "Включён" : "Выключен"}</Badge>
         </div>
-        <form action={toggleDeliveryPluginAction}>
+        <ConfirmActionForm
+          action={toggleDeliveryPluginAction}
+          confirmation={deliveryEnabled ? { title: "Отключить плагин «Доставка»?", description: "Покупатели не смогут выбрать доставку. Плагин можно будет включить снова.", confirmLabel: "Отключить" } : undefined}
+        >
           <input type="hidden" name="enabled" value={deliveryEnabled ? "false" : "true"} />
           <Button size="sm" variant={deliveryEnabled ? "secondary" : "default"}>
             <Power data-icon="inline-start" aria-hidden="true" />{deliveryEnabled ? "Отключить доставку" : "Включить доставку"}
           </Button>
-        </form>
+        </ConfirmActionForm>
       </header>
       <AdminFeedback searchParams={params} />
 

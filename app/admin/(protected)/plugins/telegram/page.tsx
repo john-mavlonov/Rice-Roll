@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowLeft, Power, Send } from "lucide-react"
 import { updateIntegrationSettingsAction } from "@/app/admin/actions"
 import { AdminFeedback } from "@/components/admin/admin-feedback"
+import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 import { TelegramTemplateEditor } from "@/components/admin/telegram-template-editor"
 import { TelegramTestButton } from "@/components/admin/telegram-test-button"
 import { Badge } from "@/components/ui/badge"
@@ -43,12 +44,15 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
           </div>
           <Badge variant={enabled ? "secondary" : "outline"}>{enabled ? "Включён" : "Выключен"}</Badge>
         </div>
-        <form action={toggleTelegramPluginAction}>
+        <ConfirmActionForm
+          action={toggleTelegramPluginAction}
+          confirmation={enabled ? { title: "Отключить плагин «Telegram»?", description: "Уведомления о новых заказах перестанут отправляться. Плагин можно будет включить снова.", confirmLabel: "Отключить" } : undefined}
+        >
           <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />
           <Button size="sm" variant={enabled ? "secondary" : "default"}>
             <Power data-icon="inline-start" aria-hidden="true" />{enabled ? "Отключить Telegram" : "Включить Telegram"}
           </Button>
-        </form>
+        </ConfirmActionForm>
       </header>
       <AdminFeedback searchParams={params} />
 
