@@ -19,11 +19,13 @@ type AdminFormDialogProps = {
   description: string
   triggerLabel: string
   children: ReactNode
+  headerPosition?: "sticky" | "relative"
 }
 
-export function AdminFormDialog({ mode, title, description, triggerLabel, children }: AdminFormDialogProps) {
+export function AdminFormDialog({ mode, title, description, triggerLabel, children, headerPosition = "sticky" }: AdminFormDialogProps) {
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
   const isCreate = mode === "create"
+  const headerPositionClass = headerPosition === "relative" ? "relative" : "sticky top-0"
 
   useEffect(() => {
     setPortalContainer(document.getElementById("admin-brand-root"))
@@ -44,7 +46,7 @@ export function AdminFormDialog({ mode, title, description, triggerLabel, childr
         {triggerLabel}
       </DialogTrigger>
       <DialogContent showCloseButton={false} portalContainer={portalContainer} className="left-0 top-0 flex h-[100dvh] max-h-[100dvh] min-h-0 min-w-0 max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto overscroll-contain touch-pan-y rounded-none border-0 bg-card p-0 shadow-2xl [scrollbar-color:var(--store-primary)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-primary/40 [&::-webkit-scrollbar-track]:bg-transparent sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[92dvh] sm:max-w-3xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border">
-        <DialogHeader className="sticky top-0 z-10 shrink-0 border-b border-primary/15 bg-secondary/55 px-5 py-5 pr-14 text-secondary-foreground sm:px-7">
+        <DialogHeader className={`${headerPositionClass} z-10 shrink-0 border-b border-primary/15 bg-secondary/55 px-5 py-5 pr-14 text-secondary-foreground sm:px-7`}>
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-secondary-foreground/75">
             {isCreate ? "НОВАЯ ЗАПИСЬ" : "РЕДАКТИРОВАНИЕ"}
           </p>

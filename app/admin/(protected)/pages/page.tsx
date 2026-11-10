@@ -67,7 +67,7 @@ export default async function AdminPagesPage({ searchParams }: { searchParams: S
           <h1 className="font-serif mt-2 text-4xl tracking-tight">Страницы сайта</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Информация о компании, доставке, оплате и правилах.</p>
         </div>
-        <AdminFormDialog mode="create" title="Новая страница" description="Добавьте информационную страницу и решите, публиковать ли её сразу." triggerLabel="Добавить страницу">
+        <AdminFormDialog mode="create" title="Новая страница" description="Добавьте информационную страницу и решите, публиковать ли её сразу." triggerLabel="Добавить страницу" headerPosition="relative">
           <InfoPageForm idPrefix="new" page={{ title: "", slug: "", content: "", sortOrder: pages.length * 10 + 10, isPublished: true, showInFooter: true }} />
         </AdminFormDialog>
       </header>
@@ -89,7 +89,7 @@ export default async function AdminPagesPage({ searchParams }: { searchParams: S
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2 sm:justify-end">
-                <AdminFormDialog mode="edit" title={page.title} description="Обновите текст, адрес страницы, порядок и параметры публикации." triggerLabel="Редактировать">
+                <AdminFormDialog mode="edit" title={page.title} description="Обновите текст, адрес страницы, порядок и параметры публикации." triggerLabel="Редактировать" headerPosition="relative">
                   <InfoPageForm idPrefix={page.id} page={{ id: page.id, title: page.title, slug: page.slug, content: page.content, sortOrder: page.sortOrder, isPublished: page.isPublished, showInFooter: page.showInFooter }} />
                 </AdminFormDialog>
                 <ConfirmActionForm
