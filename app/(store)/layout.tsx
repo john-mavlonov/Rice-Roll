@@ -20,6 +20,7 @@ import { getStoreThemeCss } from "@/lib/theme-css"
 // Настройки магазина и страницы для футера
 import { getFooterInfoPages, getStoreContext } from "@/lib/storefront"
 import { getRestaurantStatus, getTodayHoursLabel } from "@/lib/schedule"
+import { parseMobileMenuLinks } from "@/lib/navigation-links"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -73,7 +74,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           <SiteFooter settings={context.settings} pages={footerPages} />
         </StoreFooter>
         {/* Нижняя навигация для телефонов */}
-        <MobileNav storeName={context.settings.name} />
+        <MobileNav storeName={context.settings.name} links={parseMobileMenuLinks(context.settings.mobileMenuLinks)} />
         {/* Настраиваемая ссылка на внешний чат */}
         <ContactWidget enabled={context.settings.contactWidgetEnabled} url={context.settings.contactWidgetUrl} icon={context.settings.contactWidgetIcon} customSvg={context.settings.contactWidgetCustomSvg} customSvgColor={context.settings.contactWidgetCustomSvgColor} customSvgSize={context.settings.contactWidgetCustomSvgSize} customSvgOffsetX={context.settings.contactWidgetCustomSvgOffsetX} customSvgOffsetY={context.settings.contactWidgetCustomSvgOffsetY} label={context.settings.contactWidgetLabel} />
       </ShopProviders>

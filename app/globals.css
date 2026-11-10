@@ -192,7 +192,7 @@
   .bg-store-primary {
     background-color: var(--store-primary);
   }
-  /* Фон второстепенного цвета магазина */
+  /* Фон второстепенного цвета бренда */
   .bg-store-secondary {
     background-color: var(--store-secondary);
   }
@@ -200,4 +200,23 @@
   .text-store-accent {
     color: var(--store-accent);
   }
+}
+
+@layer components {
+  .rich-page-content img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-block: 1.5rem;
+    border-radius: 1rem;
+  }
+
+  .rich-page-content img[data-image-width="25"] { width: 25%; }
+  .rich-page-content img[data-image-width="50"] { width: 50%; }
+  .rich-page-content img[data-image-width="75"] { width: 75%; }
+  .rich-page-content img[data-image-width="100"] { width: 100%; }
+
+  .rich-page-content img[data-image-align="left"] { margin-left: 0; margin-right: auto; }
+  .rich-page-content img[data-image-align="center"] { margin-left: auto; margin-right: auto; }
+  .rich-page-content img[data-image-align="right"] { margin-left: auto; margin-right: 0; }
 }

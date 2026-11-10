@@ -164,8 +164,10 @@ model Banner {
   description    String
   // Текст кнопки
   buttonText     String   @default("Смотреть меню")
-  // Куда ведёт кнопка
+  // Куда ведёт старая кнопка (для совместимости)
   href           String   @default("/catalog")
+  // Настройки группы CTA-кнопок в формате JSON
+  ctaSettings    String   @default("{}")
   // Картинка баннера для компьютера
   imageUrl       String
   // Картинка для планшета (необязательная)
@@ -298,6 +300,8 @@ model StoreSettings {
   statusBannerText              String   @default("")
   // Какие блоки показывать в футере (JSON-строка)
   footerVisibility              String   @default("{}")
+  // Дополнительные ссылки в мобильном меню (JSON-строка)
+  mobileMenuLinks               String   @default("[]")
   // Показывать ли плавающую ссылку на внешний чат
   contactWidgetEnabled          Boolean  @default(false)
   // Внешняя ссылка кнопки связи

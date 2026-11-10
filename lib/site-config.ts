@@ -1,3 +1,5 @@
+import { DEFAULT_BANNER_CTA_SETTINGS } from "@/lib/banner-cta"
+
 // Настройки магазина по умолчанию (используются, пока база пуста или недоступна)
 export const DEFAULT_STORE_SETTINGS = {
   // Идентификатор единственной записи настроек
@@ -74,6 +76,8 @@ export const DEFAULT_STORE_SETTINGS = {
   statusBannerText: "",
   // Настройки видимости футера (JSON)
   footerVisibility: "{}",
+  // Дополнительные ссылки в мобильном меню (JSON)
+  mobileMenuLinks: "[]",
   // Плавающая ссылка на внешний чат выключена до настройки
   contactWidgetEnabled: false,
   // Адрес внешнего чата
@@ -159,6 +163,7 @@ export const DEFAULT_BANNER = {
   theme: "BOTH" as const,
   isActive: true,
   sortOrder: 0,
+  ctaSettings: DEFAULT_BANNER_CTA_SETTINGS,
 }
 
 // Секции главной страницы по умолчанию и их порядок

@@ -103,7 +103,7 @@ async function prepareUploadFile(file: File) {
 }
 
 // Отправляет сжатое изображение и возвращает его адрес
-async function uploadImage(file: File) {
+export async function uploadAdminImage(file: File) {
   const preparedFile = await prepareUploadFile(file)
   const form = new FormData()
   form.set("file", preparedFile)
@@ -159,7 +159,7 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
       if (!remaining) throw new Error("Можно добавить не более 8 изображений")
       // Загружаем по одному, чтобы не перегружать обработку изображений на сервере
       for (const file of files.slice(0, remaining)) {
-        const url = await uploadImage(file)
+        const url = await uploadAdminImage(file)
         setImages((current) => [...current, { url, alt: `${productName || "Блюдо"} — фото ${current.length + 1}` }].slice(0, 8))
       }
     } catch (uploadError) {
@@ -201,7 +201,7 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
 }
 
 // Поле одной картинки (логотип, баннер, QR-код): загрузка файлом и удаление
-export function ImageUrlField({ name, initialUrl, label, previewAspect = "desktop" }: { name: string; initialUrl: string; label: string; previewAspect?: "desktop" | "tablet" | "mobile" }) {
+export function ImageUrlField({ name, initialUrl, label, previewAspect = "desktop", onUrlChange }: { name: string; initialUrl: string; label: string; previewAspect?: "desktop" | "tablet" | "mobile"; onUrlChange?: (url: string) => void }) {
   const previewAspectClass = previewAspect === "mobile" ? "aspect-[4/5]" : previewAspect === "tablet" ? "aspect-video" : "aspect-[2.35/1]"
   // Адрес текущей картинки
   const [url, setUrl] = useState(initialUrl)
@@ -221,7 +221,9 @@ export function ImageUrlField({ name, initialUrl, label, previewAspect = "deskto
     setError("")
     try {
       // После загрузки сохраняем адрес новой картинки
-      setUrl(await uploadImage(file))
+      const nextUrl = await uploadAdminImage(file)
+      setUrl(nextUrl)
+      onUrlChange?.(nextUrl)
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить изображение")
     } finally {
@@ -243,7 +245,7 @@ export function ImageUrlField({ name, initialUrl, label, previewAspect = "deskto
           {pending ? "Загружаем…" : "Загрузить изображение"}
         </label>
         {/* Удалить картинку (очищает адрес) */}
-        {url && <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => setUrl("")}>Удалить</Button>}
+        {url && <Button type="button" variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => { setUrl(""); onUrlChange?.("") }}>Удалить</Button>}
       </div>
       <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP, AVIF или HEIC; исходный файл до 16 МБ. Изображение автоматически уменьшается и сохраняется в WebP.</p>
       {/* Ошибка загрузки */}

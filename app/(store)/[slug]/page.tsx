@@ -40,7 +40,7 @@ export default async function InfoPage({ params }: { params: Params }) {
         <h1 className="font-display mt-2 text-balance text-4xl font-medium tracking-[-0.04em] sm:text-5xl">{page.title}</h1>
       </header>
       {/* Содержимое проходит серверную очистку от небезопасной разметки */}
-      <div className="text-pretty leading-7 text-foreground/85 [&_a]:text-primary [&_a]:underline [&_blockquote]:my-5 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_h2]:font-display [&_h2]:mt-10 [&_h2]:text-2xl [&_h3]:font-display [&_h3]:mt-8 [&_h3]:text-xl [&_li]:my-1 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_p:first-child]:mt-0 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6" dangerouslySetInnerHTML={{ __html: sanitizeInfoPageContent(page.content) }} />
+      <div className="rich-page-content text-pretty leading-7 text-foreground/85 [&_a]:text-primary [&_a]:underline [&_blockquote]:my-5 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_h2]:font-display [&_h2]:mt-10 [&_h2]:text-2xl [&_h3]:font-display [&_h3]:mt-8 [&_h3]:text-xl [&_li]:my-1 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_p:first-child]:mt-0 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_img]:h-auto [&_img]:max-w-full" dangerouslySetInnerHTML={{ __html: sanitizeInfoPageContent(page.content) }} />
     </article>
   )
 }

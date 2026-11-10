@@ -41,6 +41,7 @@ import { replaceBrandName } from "@/lib/brand"
 // Разрешённые иконки плавающей кнопки
 import { CONTACT_WIDGET_SVG_MAX_BYTES, isContactWidgetIcon, sanitizeContactWidgetSvg } from "@/lib/contact-widget"
 import { getInfoPageTextLength, sanitizeInfoPageContent } from "@/lib/info-page-content"
+import { isSafeStoreHref } from "@/lib/navigation-links"
 
 // Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
 function redirect(destination: string): never {
@@ -450,6 +451,20 @@ export async function updateStoreSettingsAction(formData: FormData) {
   const email = field(formData, "email")
   const footerNote = field(formData, "footerNote")
   const timeZone = field(formData, "timeZone")
+  const mobileMenuLinksInput = field(formData, "mobileMenuLinks") || "[]"
+  let mobileMenuLinks: string
+  try {
+    const links = z.array(z.object({
+      id: z.string().trim().min(1).max(80),
+      label: z.string().trim().min(1).max(40),
+      href: z.string().trim().min(1).max(2048),
+    }).strict()).max(8).parse(JSON.parse(mobileMenuLinksInput))
+    const ids = new Set(links.map((link) => link.id))
+    if (ids.size !== links.length || links.some((link) => !isSafeStoreHref(link.href))) throw new Error("invalid mobile menu link")
+    mobileMenuLinks = JSON.stringify(links)
+  } catch {
+    redirect(`${adminPath}/settings?error=check-fields`)
+  }
   // Проверка длины текстовых полей
   const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32
   // Ссылки на соцсети должны быть https или пустыми
@@ -482,6 +497,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
     youtubeUrl: youtubeUrl || null,
     email,
     footerNote: updateBrandCopy(footerNote),
+    mobileMenuLinks,
     acceptingOrders: formData.get("acceptingOrders") === "on",
     timeZone,
   }
@@ -863,6 +879,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
 // Создание и редактирование баннера главной страницы
 export async function saveBannerAction(formData: FormData) {
   await requireAdmin()
+  const adminPath = await getAdminPath()
   const id = field(formData, "id")
   const imageUrl = field(formData, "imageUrl")
   const tabletImageUrl = field(formData, "tabletImageUrl")
@@ -872,6 +889,28 @@ export async function saveBannerAction(formData: FormData) {
   const overlayOpacity = Number(field(formData, "overlayOpacity"))
   const sortOrder = Number(field(formData, "sortOrder") || "0")
   const isActive = formData.get("isActive") === "on"
+  let ctaSettings: string
+
+  try {
+    const parsed = z.object({
+      buttons: z.array(z.object({
+        id: z.string().trim().min(1).max(80),
+        label: z.string().trim().min(1).max(48),
+        href: z.string().trim().min(1).max(2048),
+        backgroundColor: hexColorSchema,
+        textColor: hexColorSchema,
+      }).strict()).max(6),
+      verticalPosition: z.enum(["top", "center", "bottom"]),
+      horizontalAlignment: z.enum(["left", "center", "right"]),
+      direction: z.enum(["row", "column"]),
+      gap: z.number().int().min(0).max(32),
+    }).strict().parse(JSON.parse(field(formData, "ctaSettings")))
+    const ids = new Set(parsed.buttons.map((button) => button.id))
+    if (ids.size !== parsed.buttons.length || parsed.buttons.some((button) => !isSafeStoreHref(button.href))) throw new Error("invalid banner CTA")
+    ctaSettings = JSON.stringify(parsed)
+  } catch {
+    redirect(`${adminPath}/homepage?error=banner`)
+  }
 
   if (
     !imageUrl || !localImage(imageUrl) ||
@@ -880,13 +919,14 @@ export async function saveBannerAction(formData: FormData) {
     !["LIGHT", "DARK", "BOTH"].includes(theme) ||
     !Number.isInteger(overlayOpacity) || overlayOpacity < 0 || overlayOpacity > 100 ||
     !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000
-  ) redirect("/admin/homepage?error=banner")
+  ) redirect(`${adminPath}/homepage?error=banner`)
 
   const data = {
     title: "Баннер",
     description: "",
     buttonText: "",
     href: "/catalog",
+    ctaSettings,
     imageUrl,
     tabletImageUrl: tabletImageUrl || null,
     mobileImageUrl: mobileImageUrl || null,
@@ -899,14 +939,15 @@ export async function saveBannerAction(formData: FormData) {
   }
 
   if (id) {
-    if (!z.string().uuid().safeParse(id).success) redirect("/admin/homepage?error=banner")
+    if (!z.string().uuid().safeParse(id).success) redirect(`${adminPath}/homepage?error=banner`)
     await prisma.banner.update({ where: { id }, data })
   } else {
     await prisma.banner.create({ data })
   }
 
   refreshStorefront()
-  redirect("/admin/homepage?saved=1")
+  revalidatePath(`${adminPath}/homepage`)
+  redirect(`${adminPath}/homepage?saved=1`)
 }
 
 // Удаление баннера

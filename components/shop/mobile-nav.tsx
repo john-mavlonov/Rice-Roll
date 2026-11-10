@@ -9,6 +9,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 // Иконки пунктов нижнего меню
 import { Clock3, Heart, Home, Menu, ShoppingBag, UtensilsCrossed } from "lucide-react"
+import { isExternalWebHref, isInternalStoreHref, type StoreNavigationLink } from "@/lib/navigation-links"
 // Кнопка
 import { Button } from "@/components/ui/button"
 // Выдвижная панель «Ещё»
@@ -24,7 +25,7 @@ const navItems = [
 ]
 
 // Нижняя навигация для телефонов (скрыта на md и выше)
-export function MobileNav({ storeName }: { storeName: string }) {
+export function MobileNav({ storeName, links }: { storeName: string; links: StoreNavigationLink[] }) {
   const pathname = usePathname()
   // Открыта ли панель «Ещё»
   const [moreOpen, setMoreOpen] = useState(false)
@@ -73,10 +74,16 @@ export function MobileNav({ storeName }: { storeName: string }) {
             <SheetTitle className="font-display text-2xl">Ещё от {storeName}</SheetTitle>
             <SheetDescription>Всё важное — рядом.</SheetDescription>
           </SheetHeader>
-          <div className="grid gap-2 px-4 pb-2">
+          <div className="grid max-h-[65dvh] gap-2 overflow-y-auto overscroll-contain px-4 pb-2">
             {/* При переходе закрываем панель */}
             <Link href="/history" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl bg-secondary p-4 text-sm font-medium text-secondary-foreground"><Clock3 aria-hidden="true" />История заказов</Link>
-            <Link href="/catalog" onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl bg-secondary p-4 text-sm font-medium text-secondary-foreground"><UtensilsCrossed aria-hidden="true" />Полное меню</Link>
+            {links.map((link) => {
+              const className = "flex min-h-12 items-center rounded-2xl bg-secondary p-4 text-sm font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              const closeMenu = () => setMoreOpen(false)
+              if (isInternalStoreHref(link.href)) return <Link key={link.id} href={link.href} onClick={closeMenu} className={className}>{link.label}</Link>
+              const opensNewTab = isExternalWebHref(link.href)
+              return <a key={link.id} href={link.href} onClick={closeMenu} target={opensNewTab ? "_blank" : undefined} rel={opensNewTab ? "noopener noreferrer" : undefined} className={className}>{link.label}</a>
+            })}
           </div>
         </SheetContent>
       </Sheet>
