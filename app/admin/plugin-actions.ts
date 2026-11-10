@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath, updateTag } from "next/cache"
-import { redirect } from "next/navigation"
+import { redirect as nextRedirect } from "next/navigation"
 import { z } from "zod"
 import { getAdminPath } from "@/lib/admin-path"
 import { requireAdmin } from "@/lib/admin-auth"
@@ -11,6 +11,11 @@ import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 import { logAppEvent } from "@/lib/app-logger"
 
 const retentionOptions = [7, 30, 90, 365] as const
+
+function redirect(destination: string): never {
+  const separator = destination.includes("?") ? "&" : "?"
+  nextRedirect(`${destination}${separator}_notice=${crypto.randomUUID()}`)
+}
 
 async function refreshPluginPages(adminPath: string) {
   updateTag("nami-storefront")

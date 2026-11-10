@@ -46,9 +46,10 @@ import { isSafeGridCssValue } from "@/lib/category-grid"
 
 // Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
 function redirect(destination: string): never {
-  if (destination.startsWith("/admin/") && destination.includes("?")) {
+  if (destination.includes("?") && (destination.startsWith("/admin/") || destination.includes("/plugins/"))) {
     const separator = destination.includes("?") ? "&" : "?"
-    nextRedirect(`${destination}${separator}_notice=${Date.now().toString(36)}`)
+    const notice = destination.includes("/plugins/") ? crypto.randomUUID() : Date.now().toString(36)
+    nextRedirect(`${destination}${separator}_notice=${notice}`)
   }
   nextRedirect(destination)
 }
