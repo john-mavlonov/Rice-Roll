@@ -69,6 +69,18 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/20 p-4"><div className="flex items-center gap-3">{order.fulfillment === "PICKUP" ? <Store aria-hidden="true" /> : <MapPin aria-hidden="true" />}<span className="text-sm font-medium">{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</span></div><div className="text-right"><p className="text-xs text-foreground">К оплате</p><p className="font-display text-2xl font-semibold tabular-nums">{formatPrice(order.total.toString())}</p></div></div>
           {Number(order.discountAmount.toString()) > 0 && <p className="text-sm text-muted-foreground">Учтена скидка при самовывозе: −{formatPrice(order.discountAmount.toString())}</p>}
           {order.scheduledFor && <p className="rounded-2xl border border-primary/20 bg-secondary/30 p-4 text-sm leading-6"><span className="font-semibold">Время получения: </span>{formatDateTime(order.scheduledFor, settings.timeZone)}</p>}
+          {/* Адрес самовывоза с ссылкой на 2ГИС */}
+          {order.fulfillment === "PICKUP" && (
+            <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm leading-6">
+              <p className="font-semibold">Адрес самовывоза</p>
+              {restaurantAddress ? (
+                <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" aria-label={`Открыть адрес самовывоза в 2ГИС: ${restaurantAddress}`} className="mt-2 inline-flex items-center gap-2 font-medium text-primary underline underline-offset-4 hover:opacity-80">
+                  <MapPin aria-hidden="true" className="size-4" />
+                  {restaurantAddress}
+                </a>
+              ) : <p className="mt-2 text-muted-foreground">Адрес нужно уточнить у ресторана.</p>}
+            </div>
+          )}
           {/* Вне зоны покупатель самостоятельно заказывает курьера к ресторану */}
           {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес вне зоны доставки. Закажите курьера самостоятельно на адрес ресторана{restaurantAddress ? <>: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{restaurantAddress}</a></> : "; адрес нужно уточнить у ресторана"}. Стоимость курьера оплачивается отдельно и не входит в сумму заказа.</div>}
           {/* Предупреждение: адрес не удалось проверить автоматически */}

@@ -742,7 +742,7 @@ export async function updatePaymentSettingsAction(formData: FormData) {
   const recipientName = field(formData, "recipientName")
   const transferDetails = field(formData, "transferDetails")
   const instructions = field(formData, "instructions")
-  const showInstructions = formData.get("showInstructions") === "on"
+  const showInstructions = formData.getAll("showInstructions").includes("true")
   const qrCodeImage = field(formData, "qrCodeImage")
   // Проверяем длины и безопасность картинки QR
   if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) redirect(`${adminPath}/settings?error=payment`)
