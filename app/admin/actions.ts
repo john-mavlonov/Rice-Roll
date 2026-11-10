@@ -1028,12 +1028,18 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
   const gridTemplateRows = z.string().trim().min(1).max(160).safeParse(field(formData, "homeCategoryGridTemplateRows"))
   const gridAutoColumns = z.string().trim().min(1).max(160).safeParse(field(formData, "homeCategoryGridAutoColumns"))
   const shape = z.enum(["rectangle", "square"]).safeParse(field(formData, "homeCategoryShape"))
+  const showText = z.enum(["true", "false"]).safeParse(field(formData, "homeCategoryShowText"))
+  const showArrow = z.enum(["true", "false"]).safeParse(field(formData, "homeCategoryShowArrow"))
+  const hoverAnimation = z.enum(["true", "false"]).safeParse(field(formData, "homeCategoryHoverAnimation"))
   if (
     !gridTemplateRows.success ||
     !gridAutoColumns.success ||
     !isSafeGridCssValue(gridTemplateRows.data) ||
     !isSafeGridCssValue(gridAutoColumns.data) ||
-    !shape.success
+    !shape.success ||
+    !showText.success ||
+    !showArrow.success ||
+    !hoverAnimation.success
   ) {
     redirect(`${adminPath}/categories?error=check-fields`)
   }
@@ -1041,10 +1047,13 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
   const homeCategoryGridTemplateRows = gridTemplateRows.data
   const homeCategoryGridAutoColumns = gridAutoColumns.data
   const homeCategoryShape = shape.data
+  const homeCategoryShowText = showText.data === "true"
+  const homeCategoryShowArrow = showArrow.data === "true"
+  const homeCategoryHoverAnimation = hoverAnimation.data === "true"
   await prisma.storeSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape },
-    update: { homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape },
+    create: { id: "default", homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape, homeCategoryShowText, homeCategoryShowArrow, homeCategoryHoverAnimation },
+    update: { homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape, homeCategoryShowText, homeCategoryShowArrow, homeCategoryHoverAnimation },
   })
 
   refreshStorefront()

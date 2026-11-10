@@ -24,6 +24,12 @@ export const DEFAULT_STORE_SETTINGS = {
   homeCategoryGridAutoColumns: "min(80vw, 24rem)",
   // Форма карточек категорий на главной странице
   homeCategoryShape: "rectangle",
+  // Показывать название и описание категорий
+  homeCategoryShowText: true,
+  // Показывать стрелку перехода на карточках категорий
+  homeCategoryShowArrow: true,
+  // Поднимать карточку при наведении или нажатии
+  homeCategoryHoverAnimation: true,
   // Телефон
   phone: "",
   // Адрес ресторана

@@ -242,6 +242,12 @@ model StoreSettings {
   homeCategoryGridAutoColumns   String   @default("min(80vw, 24rem)")
   // Форма карточек на главной странице
   homeCategoryShape             String   @default("rectangle")
+  // Показывать название и описание категорий на главной странице
+  homeCategoryShowText           Boolean  @default(true)
+  // Показывать стрелку перехода на карточках категорий
+  homeCategoryShowArrow          Boolean  @default(true)
+  // Поднимать карточку при наведении или нажатии
+  homeCategoryHoverAnimation     Boolean  @default(true)
   // Телефон
   phone                         String   @default("")
   // Адрес ресторана

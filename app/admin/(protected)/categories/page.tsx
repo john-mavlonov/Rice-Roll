@@ -28,7 +28,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
   // Категории и число рядов для главной загружаются параллельно
   const [categories, settings] = await Promise.all([
     prisma.category.findMany({ include: { _count: { select: { products: true } } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
-    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryGridTemplateRows: true, homeCategoryGridAutoColumns: true, homeCategoryShape: true } }),
+    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryGridTemplateRows: true, homeCategoryGridAutoColumns: true, homeCategoryShape: true, homeCategoryShowText: true, homeCategoryShowArrow: true, homeCategoryHoverAnimation: true } }),
   ])
   return (
     <div>
@@ -39,7 +39,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Разделы меню, порядок показа и видимость.</p>
         </div>
         <div className="flex items-center gap-2">
-          <CategoryDisplaySettings initialGridTemplateRows={settings?.homeCategoryGridTemplateRows ?? "repeat(1, minmax(0, 1fr))"} initialGridAutoColumns={settings?.homeCategoryGridAutoColumns ?? "min(80vw, 24rem)"} initialShape={settings?.homeCategoryShape ?? "rectangle"} />
+          <CategoryDisplaySettings initialGridTemplateRows={settings?.homeCategoryGridTemplateRows ?? "repeat(1, minmax(0, 1fr))"} initialGridAutoColumns={settings?.homeCategoryGridAutoColumns ?? "min(80vw, 24rem)"} initialShape={settings?.homeCategoryShape ?? "rectangle"} initialShowText={settings?.homeCategoryShowText ?? true} initialShowArrow={settings?.homeCategoryShowArrow ?? true} initialHoverAnimation={settings?.homeCategoryHoverAnimation ?? true} previewCategories={categories.filter((category) => category.isActive).slice(0, 6).map(({ id, name, description, imageUrl }) => ({ id, name, description, imageUrl }))} />
           <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию">
             <CategoryForm />
           </AdminFormDialog>
