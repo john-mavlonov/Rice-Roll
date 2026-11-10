@@ -12,7 +12,7 @@ import { getTwoGisSearchUrl } from "@/lib/map-links"
 type FooterPage = { slug: string; title: string }
 
 // Общий стиль ссылок подвала
-const linkClass = "w-fit text-sm opacity-80 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-store-accent"
+const linkClass = "w-fit text-sm opacity-80 transition-colors hover:text-store-link-hover hover:opacity-100 active:text-store-link-hover focus:text-store-link-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-store-link-hover"
 
 // Подвал сайта: название, меню, страницы, контакты и соцсети
 export function SiteFooter({ settings, pages }: { settings: PublicStoreSettings; pages: FooterPage[] }) {

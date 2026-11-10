@@ -36,6 +36,8 @@ export type ThemeAppearanceValues = {
   footerColorDark: string
   footerTextColorLight: string
   footerTextColorDark: string
+  linkHoverColorLight: string
+  linkHoverColorDark: string
   defaultTheme: string
   themeToggleEnabled: boolean
 }
@@ -133,6 +135,28 @@ function FooterColorField({ id, name, label, initial }: { id: string; name: stri
           <input id={id} type="color" value={value} onChange={(event) => setValue(event.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-input bg-background p-1" />
         </div>
       ) : <p className="mt-2 text-xs leading-5 text-muted-foreground">Используется основной цвет бренда для этой темы.</p>}
+    </div>
+  )
+}
+
+function LinkHoverColorField({ id, name, initial, fallback }: { id: string; name: string; initial: string; fallback: string }) {
+  const [custom, setCustom] = useState(Boolean(initial))
+  const [value, setValue] = useState(initial || fallback)
+  const label = "Цвет ссылок при наведении и нажатии"
+
+  return (
+    <div className="rounded-xl border border-border/70 bg-background/60 p-4">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.target.checked)} className="size-4 accent-[var(--store-primary)]" />
+        Задать свой цвет
+      </label>
+      <input type="hidden" name={name} value={custom ? value : ""} />
+      {custom ? (
+        <div className="mt-3">
+          <Label htmlFor={id} className="sr-only">{label}</Label>
+          <input id={id} type="color" value={value} onChange={(event) => setValue(event.target.value)} className="h-10 w-16 cursor-pointer rounded-lg border border-input bg-background p-1" />
+        </div>
+      ) : <p className="mt-2 text-xs leading-5 text-muted-foreground">Используется акцентный цвет текущей темы.</p>}
     </div>
   )
 }
@@ -264,6 +288,18 @@ export function ThemeAppearanceControls({ values }: { values: ThemeAppearanceVal
           <legend className="px-1 text-xs font-semibold">Тёмная тема</legend>
           <FooterColorField id="footer-color-dark" name="footerColorDark" label="Свой цвет фона" initial={values.footerColorDark} />
           <ColorOverrideField id="footer-text-color-dark" name="footerTextColorDark" label="Свой цвет текста (--footer-fg)" initial={values.footerTextColorDark} fallback="#ffffff" />
+        </fieldset>
+      </fieldset>
+
+      <fieldset className="grid gap-4 rounded-2xl bg-secondary/40 p-4 lg:grid-cols-2">
+        <legend className="px-1 text-xs font-semibold">Цвет ссылок при наведении и нажатии</legend>
+        <fieldset className="grid gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
+          <legend className="px-1 text-xs font-semibold">Светлая тема</legend>
+          <LinkHoverColorField id="link-hover-light" name="linkHoverColorLight" initial={values.linkHoverColorLight} fallback={values.accentColor} />
+        </fieldset>
+        <fieldset className="grid gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
+          <legend className="px-1 text-xs font-semibold">Тёмная тема</legend>
+          <LinkHoverColorField id="link-hover-dark" name="linkHoverColorDark" initial={values.linkHoverColorDark} fallback={values.darkAccentColor} />
         </fieldset>
       </fieldset>
     </div>

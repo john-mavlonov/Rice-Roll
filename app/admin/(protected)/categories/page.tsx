@@ -1,22 +1,17 @@
 import Image from "next/image"
-import { Trash2 } from "lucide-react"
 // Диалог добавления и редактирования
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
-import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
+import { DeleteCategoryForm } from "@/components/admin/delete-category-form"
 // Настройки отображения категорий на главной
 import { CategoryDisplaySettings } from "@/components/admin/category-display-settings"
 // Форма создания и правки категории
 import { CategoryForm } from "@/components/admin/category-form"
-// Кнопка и статусы
+// Статусы категории
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
-// Серверное действие: удаление категории
-import { deleteCategoryAction } from "@/app/admin/actions"
-
 // Страница всегда строится заново, чтобы данные были свежими
 export const dynamic = "force-dynamic"
 // Параметры адреса: сообщения после действий
@@ -41,7 +36,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
         </div>
         <div className="flex items-center gap-2">
           <CategoryDisplaySettings initialGridTemplateRows={settings?.homeCategoryGridTemplateRows ?? "repeat(1, minmax(0, 1fr))"} initialGridAutoColumns={settings?.homeCategoryGridAutoColumns ?? "min(80vw, 24rem)"} initialShape={settings?.homeCategoryShape ?? "rectangle"} initialShowText={settings?.homeCategoryShowText ?? true} initialShowArrow={settings?.homeCategoryShowArrow ?? true} initialHoverAnimation={settings?.homeCategoryHoverAnimation ?? true} previewCategories={categories.filter((category) => category.isActive).slice(0, 6).map(({ id, name, description, imageUrl }) => ({ id, name, description, imageUrl }))} />
-          <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию">
+          <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию" overlayClassName="bg-background">
             <CategoryForm />
           </AdminFormDialog>
         </div>
@@ -69,15 +64,12 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
                 <AdminFormDialog mode="edit" title={category.name} description="Измените название, порядок, изображение или видимость раздела." triggerLabel="Редактировать">
                   <CategoryForm category={{ id: category.id, name: category.name, description: category.description, imageUrl: category.imageUrl, sortOrder: category.sortOrder, isActive: category.isActive }} />
                 </AdminFormDialog>
-                <ConfirmActionForm
-                  action={deleteCategoryAction}
-                  confirmation={{ title: `Удалить категорию «${category.name}»?`, description: "Категория будет удалена из меню. Это действие нельзя отменить.", confirmLabel: "Удалить" }}
-                >
-                  <input type="hidden" name="id" value={category.id} />
-                  <Button type="submit" variant="ghost" size="icon-sm" aria-label={`Удалить категорию ${category.name}`} disabled={category._count.products > 0} title={category._count.products > 0 ? "Сначала перенесите блюда в другой раздел" : "Удалить категорию"} className="text-destructive hover:text-destructive">
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </ConfirmActionForm>
+                <DeleteCategoryForm
+                  categoryId={category.id}
+                  categoryName={category.name}
+                  productCount={category._count.products}
+                  categories={categories.filter((item) => item.id !== category.id).map(({ id, name }) => ({ id, name }))}
+                />
               </div>
             </article>
           ))}

@@ -84,7 +84,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Карточки меню, фотографии, цены и доступность.</p>
         </div>
         {categories.length ? (
-          <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар">
+          <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар" headerPosition="relative">
             <ProductForm categories={categories} />
           </AdminFormDialog>
         ) : (

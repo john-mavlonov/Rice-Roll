@@ -310,6 +310,9 @@ model StoreSettings {
   // Цвет текста футера по темам; пустая строка — автоматический контраст
   footerTextColorLight          String   @default("")
   footerTextColorDark           String   @default("")
+  // Цвет ссылок при наведении или нажатии; пустая строка использует цвет акцента темы
+  linkHoverColorLight           String   @default("")
+  linkHoverColorDark            String   @default("")
   // Тема по умолчанию: light, dark или system
   defaultTheme                  String   @default("light")
   // Показывать ли переключатель тем

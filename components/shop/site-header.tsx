@@ -41,7 +41,7 @@ export function SiteHeader({ settings, links }: { settings: PublicStoreSettings;
         {/* Настраиваемая текстовая навигация для планшетов и компьютеров */}
         {links.length > 0 && <nav className="hidden min-w-0 flex-1 items-center gap-4 overflow-x-auto text-xs font-medium md:flex lg:gap-7 lg:text-[13px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Основная навигация">
           {links.map((link) => {
-            const className = "nav-link shrink-0 whitespace-nowrap"
+            const className = "nav-link shrink-0 whitespace-nowrap transition-colors hover:text-store-link-hover active:text-store-link-hover focus:text-store-link-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-store-link-hover"
             if (isInternalStoreHref(link.href)) return <Link key={link.id} className={className} href={link.href}>{link.label}</Link>
             const opensNewTab = isExternalWebHref(link.href)
             return <a key={link.id} className={className} href={link.href} target={opensNewTab ? "_blank" : undefined} rel={opensNewTab ? "noopener noreferrer" : undefined}>{link.label}</a>

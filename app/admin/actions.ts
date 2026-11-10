@@ -391,12 +391,23 @@ export async function deleteCategoryAction(formData: FormData) {
   const id = field(formData, "id")
   // Должен быть UUID
   if (!z.string().uuid().safeParse(id).success) redirect("/admin/categories?error=invalid-id")
-  // Считаем товары в категории
+  const category = await prisma.category.findUnique({ where: { id }, select: { id: true } })
+  if (!category) redirect("/admin/categories?error=invalid-id")
+
+  // Если в категории есть товары, переносим их до удаления, чтобы не терять записи и не оставлять товар без категории.
   const productCount = await prisma.product.count({ where: { categoryId: id } })
-  // Непустую категорию удалять нельзя
-  if (productCount > 0) redirect("/admin/categories?error=category-not-empty")
-  // Удаляем категорию
-  await prisma.category.delete({ where: { id } })
+  const targetCategoryId = field(formData, "targetCategoryId")
+  if (productCount > 0) {
+    if (!z.string().uuid().safeParse(targetCategoryId).success || targetCategoryId === id) redirect("/admin/categories?error=category-target")
+    const targetCategory = await prisma.category.findUnique({ where: { id: targetCategoryId }, select: { id: true } })
+    if (!targetCategory) redirect("/admin/categories?error=category-target")
+    await prisma.$transaction([
+      prisma.product.updateMany({ where: { categoryId: id }, data: { categoryId: targetCategory.id } }),
+      prisma.category.delete({ where: { id } }),
+    ])
+  } else {
+    await prisma.category.delete({ where: { id } })
+  }
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
@@ -566,6 +577,8 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const footerColorDark = field(formData, "footerColorDark")
   const footerTextColorLight = field(formData, "footerTextColorLight")
   const footerTextColorDark = field(formData, "footerTextColorDark")
+  const linkHoverColorLight = field(formData, "linkHoverColorLight")
+  const linkHoverColorDark = field(formData, "linkHoverColorDark")
   const defaultTheme = field(formData, "defaultTheme")
   const themeToggleEnabled = formData.get("themeToggleEnabled") === "on"
   const contactWidgetEnabled = formData.get("contactWidgetEnabled") === "on"
@@ -586,6 +599,7 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const validForegroundColors = [lightPrimaryForegroundColor, lightSecondaryForegroundColor, lightAccentForegroundColor, darkPrimaryForegroundColor, darkSecondaryForegroundColor, darkAccentForegroundColor].every((color) => !color || hexColorSchema.safeParse(color).success)
   const validFooterColors = [footerColorLight, footerColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
   const validFooterTextColors = [footerTextColorLight, footerTextColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
+  const validLinkHoverColors = [linkHoverColorLight, linkHoverColorDark].every((color) => !color || hexColorSchema.safeParse(color).success)
   const validBackgrounds = ["DEFAULT", "SOLID", "GRADIENT"].includes(lightBackgroundMode) && ["DEFAULT", "SOLID", "GRADIENT"].includes(darkBackgroundMode) && [lightBackgroundAngle, darkBackgroundAngle].every((angle) => Number.isInteger(angle) && angle >= 0 && angle <= 360)
   const validDefaultTheme = ["light", "dark", "system"].includes(defaultTheme)
   const validContactWidgetUrl = contactWidgetUrl.length <= 2048 && (!contactWidgetUrl || (() => { try { const url = new URL(contactWidgetUrl); return url.protocol === "https:" || url.protocol === "http:" } catch { return false } })()) && (!contactWidgetEnabled || Boolean(contactWidgetUrl))
@@ -595,7 +609,7 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const maxSvgOffset = Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 ? Math.max(0, Math.floor(56 / (2 * Math.SQRT2) - contactWidgetCustomSvgSize / 2)) : -1
   const validSvgAppearance = /^#[0-9a-f]{6}$/i.test(contactWidgetCustomSvgColor) && Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 && Number.isInteger(contactWidgetCustomSvgOffsetX) && Number.isInteger(contactWidgetCustomSvgOffsetY) && Math.abs(contactWidgetCustomSvgOffsetX) <= maxSvgOffset && Math.abs(contactWidgetCustomSvgOffsetY) <= maxSvgOffset
 
-  if (!validColors || !validForegroundColors || !validFooterColors || !validFooterTextColors || !validBackgrounds || !validDefaultTheme || !validContactWidgetColorMode) redirect(`${adminPath}/theme?error=check-fields`)
+  if (!validColors || !validForegroundColors || !validFooterColors || !validFooterTextColors || !validLinkHoverColors || !validBackgrounds || !validDefaultTheme || !validContactWidgetColorMode) redirect(`${adminPath}/theme?error=check-fields`)
   if (!validSvgAppearance) redirect(`${adminPath}/theme?error=contact-widget-appearance`)
   if (!validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel) redirect(`${adminPath}/theme?error=check-fields`)
 
@@ -636,6 +650,8 @@ export async function updateThemeSettingsAction(formData: FormData) {
     footerColorDark,
     footerTextColorLight,
     footerTextColorDark,
+    linkHoverColorLight,
+    linkHoverColorDark,
     defaultTheme,
     themeToggleEnabled,
     contactWidgetEnabled,

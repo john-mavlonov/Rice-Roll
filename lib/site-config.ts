@@ -90,6 +90,9 @@ export const DEFAULT_STORE_SETTINGS = {
   // Пустые значения текста футера включают автоматический подбор контраста
   footerTextColorLight: "",
   footerTextColorDark: "",
+  // Пустые значения ссылок используют цвет акцента текущей темы
+  linkHoverColorLight: "",
+  linkHoverColorDark: "",
   // Тема по умолчанию и переключатель
   defaultTheme: "light",
   themeToggleEnabled: true,

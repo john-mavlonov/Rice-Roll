@@ -63,6 +63,7 @@ type ThemeInput = {
   angle: number
   footer: string
   footerText: string
+  linkHoverColor: string
   primaryForeground: string
   secondaryForeground: string
   accentForeground: string
@@ -82,6 +83,7 @@ function themeDeclarations(input: ThemeInput) {
   const secondaryForeground = foregroundColor(input.secondaryForeground, dark ? primary : secondary, dark)
   const accentForeground = foregroundColor(input.accentForeground, accent, dark)
   const footerForeground = foregroundColor(input.footerText, footerBg, dark)
+  const linkHoverColor = input.linkHoverColor ? safeHex(input.linkHoverColor, accent) : accent
   const lines = [
     `--store-primary:${primary}`,
     `--store-secondary:${secondary}`,
@@ -98,6 +100,7 @@ function themeDeclarations(input: ThemeInput) {
     `--ring:${primary}`,
     `--footer-bg:${footerBg}`,
     `--footer-fg:${footerForeground}`,
+    `--store-link-hover:${linkHoverColor}`,
   ]
 
   if (input.backgroundMode !== "DEFAULT") {
@@ -151,6 +154,7 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     angle: safeAngle(settings.lightBackgroundAngle),
     footer: settings.footerColorLight ? safeHex(settings.footerColorLight, "") : "",
     footerText: settings.footerTextColorLight,
+    linkHoverColor: settings.linkHoverColorLight,
     dark: false,
   }
   const dark: ThemeInput = {
@@ -168,6 +172,7 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     angle: safeAngle(settings.darkBackgroundAngle),
     footer: settings.footerColorDark ? safeHex(settings.footerColorDark, "") : "",
     footerText: settings.footerTextColorDark,
+    linkHoverColor: settings.linkHoverColorDark,
     dark: true,
   }
 
