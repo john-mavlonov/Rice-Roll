@@ -10,8 +10,8 @@ import { LoginForm } from "@/components/admin/login-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
-// Цвета бренда в виде CSS-переменных
-import { getBrandStyle } from "@/lib/brand-style"
+// Цвета, фон и поверхности интерфейса из настроек витрины
+import { getAdminThemeCss } from "@/lib/theme-css"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
 // Проверки базы данных
@@ -48,8 +48,10 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
   // Настройки магазина и настраиваемый адрес админки
   const [{ settings }, adminPath] = await Promise.all([getStoreContext(), getAdminPath()])
   return (
-    // Две колонки на больших экранах: фирменная панель слева, форма справа
-    <main style={getBrandStyle(settings)} className="grid min-h-dvh bg-background lg:grid-cols-[1fr_0.9fr]">
+    <>
+      <style dangerouslySetInnerHTML={{ __html: getAdminThemeCss(settings) }} />
+      {/* Две колонки на больших экранах: фирменная панель слева, форма справа */}
+      <main className="grid min-h-dvh bg-transparent lg:grid-cols-[1fr_0.9fr]">
       {/* Фирменная панель (скрыта на мобильных) */}
       <section className="relative hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12">
         {/* Логотип и название */}
@@ -84,6 +86,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
           <p className="mt-6 text-center text-[10px] leading-5 text-muted-foreground">Сессия администратора действует до 12 часов. Если сайт не запрашивает пароль повторно, в браузере ещё активна сессия; нажмите «Выйти» в панели, чтобы завершить её.</p>
         </div>
       </section>
-    </main>
+      </main>
+    </>
   )
 }

@@ -60,7 +60,7 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
   }, [])
 
   return (
-    <div className="min-h-dvh min-w-0 overflow-x-clip bg-background text-foreground">
+    <div className="min-h-dvh min-w-0 overflow-x-clip bg-transparent text-foreground">
       {/* Боковая панель: видна только на широких экранах (lg и выше) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-card lg:flex">
         {/* Логотип, название и переключатель темы */}

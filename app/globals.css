@@ -203,6 +203,14 @@
 }
 
 @layer components {
+  .home-category-card {
+    aspect-ratio: 16 / 9;
+  }
+
+  [data-category-shape="square"] .home-category-card {
+    aspect-ratio: 1;
+  }
+
   .rich-page-content img {
     display: block;
     max-width: 100%;

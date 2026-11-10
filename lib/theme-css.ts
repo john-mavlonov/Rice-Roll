@@ -118,7 +118,7 @@ function gradientRule(selector: string, input: ThemeInput) {
     input.backgroundMode === "GRADIENT"
       ? `linear-gradient(${input.angle}deg,${input.background},${input.background2})`
       : input.background
-  return `${selector}{background-color:${input.background};background-image:${input.backgroundMode === "GRADIENT" ? background : "none"};background-attachment:fixed;background-repeat:no-repeat;background-size:cover}${selector} body,${selector} #store-brand-root{background:transparent}`
+  return `${selector}{background-color:${input.background};background-image:${input.backgroundMode === "GRADIENT" ? background : "none"};background-attachment:fixed;background-repeat:no-repeat;background-size:cover}${selector} body,${selector} #store-brand-root,${selector} #admin-brand-root{background:transparent}`
 }
 
 // Готовый CSS обеих тем для вставки в <style>; значения предварительно проверены
@@ -155,5 +155,44 @@ export function getStoreThemeCss(settings: PublicStoreSettings) {
     `:root.dark{${themeDeclarations(dark)}}`,
     gradientRule(":root:not(.dark)", light),
     gradientRule(":root.dark", dark),
+  ].join("\n")
+}
+
+function adminSurfaceDeclarations(settings: PublicStoreSettings, dark: boolean) {
+  const fallbackBackground = dark ? "#182c27" : "#f5f1e9"
+  const mode = safeBackgroundMode(dark ? settings.darkBackgroundMode : settings.lightBackgroundMode)
+  const background = safeHex(dark ? settings.darkBackgroundColor : settings.lightBackgroundColor, fallbackBackground)
+  const background2 = safeHex(dark ? settings.darkBackgroundColor2 : settings.lightBackgroundColor2, fallbackBackground)
+  const base = mode === "GRADIENT" ? mix(background, background2, 0.5) : mode === "SOLID" ? background : fallbackBackground
+  const card = safeHex(dark ? settings.darkCardColor : settings.lightCardColor, dark ? "#283731" : "#fffefa")
+  const text = safeHex(dark ? settings.darkTextColor : settings.lightTextColor, dark ? "#f2f3ef" : "#17211d")
+  const primary = safeHex(dark ? settings.darkPrimaryColor : settings.primaryColor, dark ? "#7dc4a6" : "#183b32")
+  const secondary = safeHex(dark ? settings.darkSecondaryColor : settings.secondaryColor, dark ? "#2c3d37" : "#f3eee5")
+  const accent = safeHex(dark ? settings.darkAccentColor : settings.accentColor, dark ? "#e8906f" : "#d87958")
+
+  return [
+    `--primary-foreground:${readableForeground(primary)}`,
+    `--secondary:${secondary}`,
+    `--secondary-foreground:${readableForeground(secondary)}`,
+    `--accent-foreground:${readableForeground(accent)}`,
+    `--popover:${card}`,
+    `--popover-foreground:${text}`,
+    `--muted:${mix(base, text, 0.07)}`,
+    `--muted-foreground:${mix(base, text, 0.62)}`,
+    `--border:${mix(base, text, 0.16)}`,
+    `--input:${mix(base, text, 0.2)}`,
+    `--chart-1:${primary}`,
+    `--chart-2:${accent}`,
+    `--chart-3:${secondary}`,
+    `--chart-4:${primary}`,
+    `--chart-5:${accent}`,
+  ].join(";")
+}
+
+export function getAdminThemeCss(settings: PublicStoreSettings) {
+  return [
+    getStoreThemeCss(settings),
+    `:root:not(.dark){${adminSurfaceDeclarations(settings, false)}}`,
+    `:root.dark{${adminSurfaceDeclarations(settings, true)}}`,
   ].join("\n")
 }

@@ -28,7 +28,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
   // Категории и число рядов для главной загружаются параллельно
   const [categories, settings] = await Promise.all([
     prisma.category.findMany({ include: { _count: { select: { products: true } } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
-    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryRows: true } }),
+    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryRows: true, homeCategoryShape: true } }),
   ])
   return (
     <div>
@@ -39,7 +39,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Разделы меню, порядок показа и видимость.</p>
         </div>
         <div className="flex items-center gap-2">
-          <CategoryDisplaySettings initialRows={settings?.homeCategoryRows ?? 1} />
+          <CategoryDisplaySettings initialRows={settings?.homeCategoryRows ?? 1} initialShape={settings?.homeCategoryShape ?? "rectangle"} />
           <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию">
             <CategoryForm />
           </AdminFormDialog>

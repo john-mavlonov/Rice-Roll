@@ -73,7 +73,7 @@ export default async function HomePage() {
     sections.set("categories", (
       <section id="categories" key="categories" className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10" style={sectionSpacing("categories")}>
         <SectionHeading eyebrow="НАЙДИТЕ СВОЁ" title={sectionLabel("categories", "С чего начнём?")} href="/catalog" linkLabel="Всё меню" />
-        <CategoryCarousel categories={categoryResult.categories} rows={context.settings.homeCategoryRows} />
+        <CategoryCarousel categories={categoryResult.categories} rows={context.settings.homeCategoryRows} shape={context.settings.homeCategoryShape === "square" ? "square" : "rectangle"} />
       </section>
     ))
   }

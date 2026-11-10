@@ -10,8 +10,8 @@ import { AdminDatabaseGate } from "@/components/admin/database-gate"
 import { Toaster } from "@/components/ui/sonner"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
-// Цвета бренда в виде CSS-переменных
-import { getBrandStyle } from "@/lib/brand-style"
+// Цвета, фон и поверхности интерфейса из настроек витрины
+import { getAdminThemeCss } from "@/lib/theme-css"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
 // Настраиваемый путь панели
@@ -36,9 +36,15 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   const context = await getStoreContext()
   // Если база недоступна — показываем заглушку вместо панели
   if (!context.databaseReady) return <AdminDatabaseGate adminPath={adminPath} />
-  // Цвета бренда для админки
-  const brandStyle = getBrandStyle(context.settings)
-  // Оборачиваем страницу в оболочку и подключаем уведомления
-  return <div id="admin-brand-root" data-admin-path={adminPath} style={brandStyle}><AdminShell adminPath={adminPath} storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell><Toaster position="top-right" richColors style={brandStyle} /></div>
+  // Тема магазина для корня админки и портальных компонентов (например, диалогов)
+  const adminThemeCss = getAdminThemeCss(context.settings)
+  // Оборачиваем страницу и подключаем цвета, фон и уведомления
+  return (
+    <div id="admin-brand-root" data-admin-path={adminPath}>
+      <style dangerouslySetInnerHTML={{ __html: adminThemeCss }} />
+      <AdminShell adminPath={adminPath} storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell>
+      <Toaster position="top-right" richColors />
+    </div>
+  )
 
 }

@@ -18,12 +18,14 @@ export type CategoryCardData = {
 }
 
 // Карточка категории: фото на фоне, название и стрелка
-export function CategoryCard({ category }: { category: CategoryCardData }) {
+export type CategoryShape = "rectangle" | "square"
+
+export function CategoryCard({ category, shape }: { category: CategoryCardData; shape: CategoryShape }) {
   return (
     // Вся карточка — ссылка на страницу категории; group нужен для эффектов при наведении
-    <Link href={`/catalog/${category.slug}`} className="group relative flex min-h-[180px] overflow-hidden rounded-[1.4rem] bg-secondary sm:min-h-[220px]">
+    <Link href={`/catalog/${category.slug}`} className="home-category-card group relative flex w-full overflow-hidden rounded-[1.4rem] bg-secondary">
       {/* Фото категории; при наведении слегка увеличивается */}
-      {category.imageUrl && <Image src={category.imageUrl} alt="" fill sizes="(max-width: 640px) 80vw, 384px" className="object-cover transition-transform duration-700 group-hover:scale-105" />}
+      {category.imageUrl && <Image src={category.imageUrl} alt="" fill sizes={shape === "square" ? "(max-width: 640px) 72vw, 288px" : "(max-width: 640px) 80vw, 384px"} className="object-cover transition-transform duration-700 group-hover:scale-105" />}
       {/* Тёмный градиент снизу, чтобы белый текст читался на любом фото */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
       <div className="relative mt-auto flex w-full items-end justify-between gap-3 p-4 text-white sm:p-5">
@@ -40,8 +42,9 @@ export function CategoryCard({ category }: { category: CategoryCardData }) {
   )
 }
 
-export function CategoryCarousel({ categories, rows }: { categories: CategoryCardData[]; rows: number }) {
+export function CategoryCarousel({ categories, rows, shape }: { categories: CategoryCardData[]; rows: number; shape: CategoryShape }) {
   const rowCount = Number.isInteger(rows) ? Math.min(3, Math.max(1, rows)) : 1
+  const columnWidth = shape === "square" ? "min(72vw, 18rem)" : "min(80vw, 24rem)"
 
   return (
     <div
@@ -49,12 +52,13 @@ export function CategoryCarousel({ categories, rows }: { categories: CategoryCar
       aria-label="Категории товаров"
       aria-roledescription="карусель"
       tabIndex={0}
+      data-category-shape={shape}
       className="mt-7 grid grid-flow-col snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{ gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))`, gridAutoColumns: "min(80vw, 24rem)" }}
+      style={{ gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))`, gridAutoColumns: columnWidth }}
     >
       {categories.map((category) => (
         <div key={category.id} className="min-w-0 snap-start">
-          <CategoryCard category={category} />
+          <CategoryCard category={category} shape={shape} />
         </div>
       ))}
     </div>
