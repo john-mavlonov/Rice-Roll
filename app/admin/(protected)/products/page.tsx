@@ -25,6 +25,7 @@ import { AdminListPagination } from "@/components/admin/admin-list-pagination"
 import { deleteProductAction } from "@/app/admin/actions"
 // Тип данных карточки товара
 import type { ProductCardData } from "@/lib/storefront"
+import { getAdminPath } from "@/lib/admin-path"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -41,6 +42,7 @@ type AdminProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude
 export default async function AdminProductsPage({ searchParams }: { searchParams: SearchParams }) {
   // Читаем параметры адреса
   const params = await searchParams
+  const adminPath = await getAdminPath()
   // Поисковый запрос и ограниченный выбор размера страницы
   const query = params.q?.trim().slice(0, 100) ?? ""
   const requestedPageSize = Number.parseInt(params.perPage ?? "20", 10)
@@ -119,14 +121,14 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
               <ProductForm categories={categories} />
             </AdminFormDialog>
           ) : (
-            <Button nativeButton={false} render={<Link href="/admin/categories" />} className="rounded-full"><FolderPlus data-icon="inline-start" aria-hidden="true" />Создать категорию</Button>
+            <Button nativeButton={false} render={<Link href={`${adminPath}/categories`} />} className="rounded-full"><FolderPlus data-icon="inline-start" aria-hidden="true" />Создать категорию</Button>
           )}
         </div>
       </header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
       {/* Форма поиска товаров */}
-      <form action="/admin/products" className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><input type="hidden" name="perPage" value={pageSize} /><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
+      <form action={`${adminPath}/products`} className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><input type="hidden" name="perPage" value={pageSize} /><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
           <p className="text-sm font-medium">Каталог</p>
@@ -168,7 +170,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           {!products.length ? <p className="px-6 py-14 text-center text-sm text-muted-foreground">Товары не найдены. Используйте кнопку «Добавить товар».</p> : null}
         </div>
       </section>
-      <AdminListPagination pathname="/admin/products" page={page} pageCount={pageCount} pageSize={pageSize} totalItems={count} itemLabel="товаров" filters={{ q: query || undefined }} />
+      <AdminListPagination pathname={`${adminPath}/products`} page={page} pageCount={pageCount} pageSize={pageSize} totalItems={count} itemLabel="товаров" filters={{ q: query || undefined }} />
     </div>
   )
 }

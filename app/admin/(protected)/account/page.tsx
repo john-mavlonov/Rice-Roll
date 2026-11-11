@@ -14,6 +14,7 @@ import { AdminFeedback } from "@/components/admin/admin-feedback"
 import { requireAdmin } from "@/lib/admin-auth"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
+import { getAdminPath } from "@/lib/admin-path"
 
 // Заголовок вкладки; страница закрыта от поисковиков
 export const metadata = {
@@ -38,14 +39,14 @@ type SearchParams = Promise<{ error?: string }>
 // Страница настройки учётной записи администратора
 export default async function AdminAccountPage({ searchParams }: { searchParams: SearchParams }) {
   // Одновременно читаем параметры и проверяем вход
-  const [params, user] = await Promise.all([searchParams, requireAdmin()])
+  const [params, user, adminPath] = await Promise.all([searchParams, requireAdmin(), getAdminPath()])
   // Загружаем из базы только email администратора
   const admin = await prisma.admin.findUnique({
     where: { id: user.id },
     select: { email: true },
   })
   // Аккаунт не найден (например, удалён) — отправляем на вход
-  if (!admin) redirect("/admin/login")
+  if (!admin) redirect(`${adminPath}/login`)
 
   // Текст ошибки для показа (если есть)
   const errorMessage = params.error ? errorMessages[params.error] : null

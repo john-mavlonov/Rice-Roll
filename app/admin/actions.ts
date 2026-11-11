@@ -15,7 +15,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { deleteUnusedUpload } from "@/lib/media"
 // Нормализация и чтение пользовательского пути админки
-import { ADMIN_NOT_FOUND_SLUG, getAdminPath, normalizeAdminPath } from "@/lib/admin-path"
+import { ADMIN_NOT_FOUND_SLUG, getAdminPath, normalizeAdminPath, resolveAdminRedirect } from "@/lib/admin-path"
 // Выход из аккаунта
 import { signOut } from "@/auth"
 // Проверка, что действие выполняет администратор
@@ -44,14 +44,19 @@ import { getInfoPageTextLength, sanitizeInfoPageContent } from "@/lib/info-page-
 import { isSafeStoreHref } from "@/lib/navigation-links"
 import { isSafeGridCssValue } from "@/lib/category-grid"
 
-// Добавляем уникальный маркер к результату, чтобы повторное сохранение показывало новый toast.
-function redirect(destination: string): never {
-  if (destination.includes("?") && (destination.startsWith("/admin/") || destination.includes("/plugins/"))) {
-    const separator = destination.includes("?") ? "&" : "?"
-    const notice = destination.includes("/plugins/") ? crypto.randomUUID() : Date.now().toString(36)
-    nextRedirect(`${destination}${separator}_notice=${notice}`)
+// Приводим старые внутренние адреса админки к текущему пути и добавляем маркер уведомления.
+async function redirectAdminAction(destination: string): Promise<never> {
+  const adminPath = await getAdminPath()
+  const resolvedDestination = resolveAdminRedirect(destination, adminPath)
+  const isAdminDestination = resolvedDestination === adminPath || resolvedDestination.startsWith(`${adminPath}/`)
+
+  if (resolvedDestination.includes("?") && (isAdminDestination || resolvedDestination.includes("/plugins/"))) {
+    const separator = resolvedDestination.includes("?") ? "&" : "?"
+    const notice = resolvedDestination.includes("/plugins/") ? crypto.randomUUID() : Date.now().toString(36)
+    nextRedirect(`${resolvedDestination}${separator}_notice=${notice}`)
   }
-  nextRedirect(destination)
+
+  nextRedirect(resolvedDestination)
 }
 
 // Обновляет только сохранённые тексты, чтобы новое название бренда появилось в меню и контенте.
@@ -198,7 +203,7 @@ export async function logoutAction() {
   // Только для администратора
   await requireAdmin()
   // Завершаем сессию и ведём на страницу входа
-  await signOut({ redirectTo: "/admin/login" })
+  await signOut({ redirectTo: `${await getAdminPath()}/login` })
 }
 
 // Создание и редактирование товара
@@ -237,7 +242,7 @@ export async function saveProductAction(formData: FormData) {
     images: field(formData, "images"),
   })
   // Если данные неверные — возвращаем на список с ошибкой
-  if (!parsed.success) redirect("/admin/products?error=check-fields")
+  if (!parsed.success) return redirectAdminAction("/admin/products?error=check-fields")
 
   // Список фотографий
   let images: z.infer<typeof imageListSchema>
@@ -246,18 +251,18 @@ export async function saveProductAction(formData: FormData) {
     images = imageListSchema.parse(JSON.parse(parsed.data.images))
   } catch {
     // Нужна хотя бы одна корректная фотография
-    redirect("/admin/products?error=add-image")
+    return redirectAdminAction("/admin/products?error=add-image")
   }
   // Цена как Decimal
   const price = decimal(parsed.data.price)
   // Старая цена как Decimal или пусто
   const oldPrice = parsed.data.oldPrice ? decimal(parsed.data.oldPrice) : null
   // Старая цена должна быть больше новой
-  if (oldPrice && oldPrice.lessThanOrEqualTo(price)) redirect("/admin/products?error=old-price")
+  if (oldPrice && oldPrice.lessThanOrEqualTo(price)) return redirectAdminAction("/admin/products?error=old-price")
   // Проверяем, что категория существует
   const category = await prisma.category.findUnique({ where: { id: parsed.data.categoryId }, select: { id: true } })
   // Если категории нет — ошибка
-  if (!category) redirect("/admin/products?error=category")
+  if (!category) return redirectAdminAction("/admin/products?error=category")
 
   // Идентификатор (если редактируем)
   const id = parsed.data.id || undefined
@@ -309,7 +314,7 @@ export async function saveProductAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список с сообщением об успехе
-  redirect("/admin/products?saved=1")
+  return redirectAdminAction("/admin/products?saved=1")
 }
 
 // Удаление товара
@@ -319,13 +324,13 @@ export async function deleteProductAction(formData: FormData) {
   // Идентификатор из формы
   const id = field(formData, "id")
   // Идентификатор должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) redirect("/admin/products?error=invalid-id")
+  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/products?error=invalid-id")
   // Удаляем товар (фото удалятся каскадом)
   await prisma.product.delete({ where: { id } })
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  redirect("/admin/products?deleted=1")
+  return redirectAdminAction("/admin/products?deleted=1")
 }
 
 // Быстрая смена статуса товара (в продаже, нет в наличии, скрыт)
@@ -337,13 +342,13 @@ export async function updateProductStatusAction(formData: FormData) {
   // Новый статус
   const status = field(formData, "status")
   // Проверяем идентификатор и допустимый статус
-  if (!z.string().uuid().safeParse(id).success || !["ACTIVE", "OUT_OF_STOCK", "HIDDEN"].includes(status)) redirect("/admin/products?error=invalid-status")
+  if (!z.string().uuid().safeParse(id).success || !["ACTIVE", "OUT_OF_STOCK", "HIDDEN"].includes(status)) return redirectAdminAction("/admin/products?error=invalid-status")
   // Обновляем статус
   await prisma.product.update({ where: { id }, data: { status: status as "ACTIVE" | "OUT_OF_STOCK" | "HIDDEN" } })
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  redirect("/admin/products?saved=1")
+  return redirectAdminAction("/admin/products?saved=1")
 }
 
 // Создание и редактирование категории
@@ -361,7 +366,7 @@ export async function saveCategoryAction(formData: FormData) {
     isActive: formData.get("isActive") === "on" ? "on" : "",
   })
   // Неверные данные или небезопасная картинка — ошибка
-  if (!parsed.success || !localImage(parsed.data.imageUrl)) redirect("/admin/categories?error=check-fields")
+  if (!parsed.success || !localImage(parsed.data.imageUrl)) return redirectAdminAction("/admin/categories?error=check-fields")
   // Идентификатор (если редактируем)
   const id = parsed.data.id || undefined
   // Данные для сохранения
@@ -380,7 +385,7 @@ export async function saveCategoryAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  redirect("/admin/categories?saved=1")
+  return redirectAdminAction("/admin/categories?saved=1")
 }
 
 // Удаление категории
@@ -390,17 +395,17 @@ export async function deleteCategoryAction(formData: FormData) {
   // Идентификатор категории
   const id = field(formData, "id")
   // Должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) redirect("/admin/categories?error=invalid-id")
+  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/categories?error=invalid-id")
   const category = await prisma.category.findUnique({ where: { id }, select: { id: true } })
-  if (!category) redirect("/admin/categories?error=invalid-id")
+  if (!category) return redirectAdminAction("/admin/categories?error=invalid-id")
 
   // Если в категории есть товары, переносим их до удаления, чтобы не терять записи и не оставлять товар без категории.
   const productCount = await prisma.product.count({ where: { categoryId: id } })
   const targetCategoryId = field(formData, "targetCategoryId")
   if (productCount > 0) {
-    if (!z.string().uuid().safeParse(targetCategoryId).success || targetCategoryId === id) redirect("/admin/categories?error=category-target")
+    if (!z.string().uuid().safeParse(targetCategoryId).success || targetCategoryId === id) return redirectAdminAction("/admin/categories?error=category-target")
     const targetCategory = await prisma.category.findUnique({ where: { id: targetCategoryId }, select: { id: true } })
-    if (!targetCategory) redirect("/admin/categories?error=category-target")
+    if (!targetCategory) return redirectAdminAction("/admin/categories?error=category-target")
     await prisma.$transaction([
       prisma.product.updateMany({ where: { categoryId: id }, data: { categoryId: targetCategory.id } }),
       prisma.category.delete({ where: { id } }),
@@ -411,7 +416,7 @@ export async function deleteCategoryAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  redirect("/admin/categories?deleted=1")
+  return redirectAdminAction("/admin/categories?deleted=1")
 }
 
 // Сохранение URL-пути панели управления
@@ -421,7 +426,7 @@ export async function updateAdminPathAction(formData: FormData) {
   const currentAdminPath = await getAdminPath()
   // Нормализуем и проверяем путь из формы
   const adminPath = normalizeAdminPath(field(formData, "adminPath"))
-  if (!adminPath) redirect(`${currentAdminPath}/settings?error=admin-path`)
+  if (!adminPath) return redirectAdminAction(`${currentAdminPath}/settings?error=admin-path`)
 
   // Не занимаем адрес уже созданной информационной страницы
   if (adminPath !== "/admin") {
@@ -429,7 +434,7 @@ export async function updateAdminPathAction(formData: FormData) {
       where: { slug: adminPath.slice(1) },
       select: { id: true },
     })
-    if (conflictingPage) redirect(`${currentAdminPath}/settings?error=admin-path-conflict`)
+    if (conflictingPage) return redirectAdminAction(`${currentAdminPath}/settings?error=admin-path-conflict`)
   }
 
   // Настройка хранится отдельно от пользовательских данных и не меняет каталог
@@ -483,7 +488,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
     if (ids.size !== links.length || links.some((link) => !isSafeStoreHref(link.href))) throw new Error("invalid mobile menu link")
     mobileMenuLinks = JSON.stringify(links)
   } catch {
-    redirect(`${adminPath}/settings?error=check-fields`)
+    return redirectAdminAction(`${adminPath}/settings?error=check-fields`)
   }
   // Проверка длины текстовых полей
   const validText = name.length >= 2 && name.length <= 100 && brandSubtitle.length <= 80 && tagline.length <= 180 && aboutTitle.length <= 180 && aboutText.length <= 2000 && phone.length <= 32
@@ -494,7 +499,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   // Проверка часового пояса
   let validTimeZone = false
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !localImage(logoUrl) || !localImage(faviconUrl)) redirect(`${adminPath}/settings?error=check-fields`)
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !localImage(logoUrl) || !localImage(faviconUrl)) return redirectAdminAction(`${adminPath}/settings?error=check-fields`)
 
   // Читаем прежний бренд, чтобы синхронно обновить подписи в теме и тексты витрины
   const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, faviconUrl: true } })
@@ -542,7 +547,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/settings`)
-  redirect(`${adminPath}/settings?saved=1`)
+  return redirectAdminAction(`${adminPath}/settings?saved=1`)
 }
 
 // Сохраняет оформление и плавающую кнопку отдельно от рабочих настроек магазина.
@@ -592,8 +597,8 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const contactWidgetCustomSvgOffsetX = Number(field(formData, "contactWidgetCustomSvgOffsetX"))
   const contactWidgetCustomSvgOffsetY = Number(field(formData, "contactWidgetCustomSvgOffsetY"))
 
-  if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) redirect(`${adminPath}/theme?error=contact-widget-svg`)
-  if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) redirect(`${adminPath}/theme?error=contact-widget-svg`)
+  if (contactWidgetSvgFile !== null && !(contactWidgetSvgFile instanceof File)) return redirectAdminAction(`${adminPath}/theme?error=contact-widget-svg`)
+  if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0 && (contactWidgetSvgFile.size > CONTACT_WIDGET_SVG_MAX_BYTES || (contactWidgetSvgFile.type !== "image/svg+xml" && !contactWidgetSvgFile.name.toLowerCase().endsWith(".svg")))) return redirectAdminAction(`${adminPath}/theme?error=contact-widget-svg`)
 
   const validColors = [primaryColor, secondaryColor, accentColor, darkPrimaryColor, darkSecondaryColor, darkAccentColor, lightCardColor, lightTextColor, darkCardColor, darkTextColor, lightBackgroundColor, lightBackgroundColor2, darkBackgroundColor, darkBackgroundColor2].every((color) => hexColorSchema.safeParse(color).success)
   const validForegroundColors = [lightPrimaryForegroundColor, lightSecondaryForegroundColor, lightAccentForegroundColor, darkPrimaryForegroundColor, darkSecondaryForegroundColor, darkAccentForegroundColor].every((color) => !color || hexColorSchema.safeParse(color).success)
@@ -609,15 +614,15 @@ export async function updateThemeSettingsAction(formData: FormData) {
   const maxSvgOffset = Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 ? Math.max(0, Math.floor(56 / (2 * Math.SQRT2) - contactWidgetCustomSvgSize / 2)) : -1
   const validSvgAppearance = /^#[0-9a-f]{6}$/i.test(contactWidgetCustomSvgColor) && Number.isInteger(contactWidgetCustomSvgSize) && contactWidgetCustomSvgSize >= 12 && contactWidgetCustomSvgSize <= 40 && Number.isInteger(contactWidgetCustomSvgOffsetX) && Number.isInteger(contactWidgetCustomSvgOffsetY) && Math.abs(contactWidgetCustomSvgOffsetX) <= maxSvgOffset && Math.abs(contactWidgetCustomSvgOffsetY) <= maxSvgOffset
 
-  if (!validColors || !validForegroundColors || !validFooterColors || !validFooterTextColors || !validLinkHoverColors || !validBackgrounds || !validDefaultTheme || !validContactWidgetColorMode) redirect(`${adminPath}/theme?error=check-fields`)
-  if (!validSvgAppearance) redirect(`${adminPath}/theme?error=contact-widget-appearance`)
-  if (!validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel) redirect(`${adminPath}/theme?error=check-fields`)
+  if (!validColors || !validForegroundColors || !validFooterColors || !validFooterTextColors || !validLinkHoverColors || !validBackgrounds || !validDefaultTheme || !validContactWidgetColorMode) return redirectAdminAction(`${adminPath}/theme?error=check-fields`)
+  if (!validSvgAppearance) return redirectAdminAction(`${adminPath}/theme?error=contact-widget-appearance`)
+  if (!validContactWidgetUrl || !validContactWidgetIcon || !validContactWidgetLabel) return redirectAdminAction(`${adminPath}/theme?error=check-fields`)
 
   const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { contactWidgetCustomSvg: true } })
   let contactWidgetCustomSvg = formData.get("clearContactWidgetCustomSvg") === "on" ? null : currentSettings?.contactWidgetCustomSvg ?? null
   if (contactWidgetSvgFile instanceof File && contactWidgetSvgFile.size > 0) {
     const sanitizedSvg = sanitizeContactWidgetSvg(await contactWidgetSvgFile.text())
-    if (!sanitizedSvg) redirect(`${adminPath}/theme?error=contact-widget-svg`)
+    if (!sanitizedSvg) return redirectAdminAction(`${adminPath}/theme?error=contact-widget-svg`)
     contactWidgetCustomSvg = sanitizedSvg
   }
 
@@ -674,7 +679,7 @@ export async function updateThemeSettingsAction(formData: FormData) {
   await logAppEvent({ level: "INFO", category: "admin", event: "store.theme_updated", message: "Store theme settings were updated.", route: "admin.theme" })
   refreshStorefront()
   revalidatePath(`${adminPath}/theme`)
-  redirect(`${adminPath}/theme?saved=1`)
+  return redirectAdminAction(`${adminPath}/theme?saved=1`)
 }
 
 // Сохраняет выбранные цвета для повторного применения в настройках темы.
@@ -729,7 +734,7 @@ export async function updateFooterVisibilityAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/settings`)
-  redirect(`${adminPath}/settings?saved=1`)
+  return redirectAdminAction(`${adminPath}/settings?saved=1`)
 }
 
 // Настройки оплаты переводом
@@ -745,7 +750,7 @@ export async function updatePaymentSettingsAction(formData: FormData) {
   const showInstructions = formData.getAll("showInstructions").includes("true")
   const qrCodeImage = field(formData, "qrCodeImage")
   // Проверяем длины и безопасность картинки QR
-  if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) redirect(`${adminPath}/settings?error=payment`)
+  if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) return redirectAdminAction(`${adminPath}/settings?error=payment`)
   // Создаём или обновляем настройки оплаты
   await prisma.paymentSettings.upsert({
     where: { id: "default" },
@@ -756,7 +761,7 @@ export async function updatePaymentSettingsAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/settings`)
-  redirect(`${adminPath}/settings?saved=1`)
+  return redirectAdminAction(`${adminPath}/settings?saved=1`)
 }
 
 // Разбирает строку интервалов вида "11:00-15:00, 17:00-23:00"
@@ -805,7 +810,7 @@ export async function updateWorkingHoursAction(formData: FormData) {
     }
   } catch {
     // Ошибка в расписании
-    redirect(`${adminPath}/settings?error=hours`)
+    return redirectAdminAction(`${adminPath}/settings?error=hours`)
   }
   // Сохраняем все 7 дней одной транзакцией
   await prisma.$transaction(days.map((day) => prisma.workingHours.upsert({
@@ -816,7 +821,7 @@ export async function updateWorkingHoursAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/settings`)
-  redirect(`${adminPath}/settings?saved=1`)
+  return redirectAdminAction(`${adminPath}/settings?saved=1`)
 }
 
 // Настройки интеграций: Telegram и Яндекс
@@ -860,15 +865,15 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Ключ Яндекса: допустимые символы и длина
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   // Неверные значения интеграций
-  if (!validTelegramToken || !validChatId || !validYandexKey) redirect(`${adminPath}/plugins/telegram?error=integration`)
+  if (!validTelegramToken || !validChatId || !validYandexKey) return redirectAdminAction(`${adminPath}/plugins/telegram?error=integration`)
   if (!validTelegramTransport || !validWorkerUrl || !validWorkerSecret || (telegramTransport === "CLOUDFLARE_WORKER" && (!telegramWorkerUrl || !hasWorkerSecret))) {
-    redirect(`${adminPath}/plugins/telegram?error=telegram-worker`)
+    return redirectAdminAction(`${adminPath}/plugins/telegram?error=telegram-worker`)
   }
   // Неверный шаблон
-  if (!validTelegramTemplate) redirect(`${adminPath}/plugins/telegram?error=telegram-template`)
+  if (!validTelegramTemplate) return redirectAdminAction(`${adminPath}/plugins/telegram?error=telegram-template`)
   // Для шифрования секретов нужен AUTH_SECRET длиной от 32 символов
   if ((telegramBotToken || telegramWorkerSecret || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
-    redirect(`${adminPath}/plugins/telegram?error=auth-secret`)
+    return redirectAdminAction(`${adminPath}/plugins/telegram?error=auth-secret`)
   }
 
   // Текущие сохранённые настройки уже загружены выше
@@ -891,7 +896,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
     else if (yandexGeocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(yandexGeocoderApiKey)
   } catch {
   // Не удалось зашифровать — проблема с секретом
-  redirect(`${adminPath}/plugins/telegram?error=auth-secret`)
+  return redirectAdminAction(`${adminPath}/plugins/telegram?error=auth-secret`)
   }
 
   // Сохраняем настройки (секреты только в зашифрованном виде)
@@ -927,7 +932,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/plugins/telegram`)
-  redirect(`${adminPath}/plugins/telegram?saved=1`)
+  return redirectAdminAction(`${adminPath}/plugins/telegram?saved=1`)
 }
 
 // Создание и редактирование баннера главной страницы
@@ -963,7 +968,7 @@ export async function saveBannerAction(formData: FormData) {
     if (ids.size !== parsed.buttons.length || parsed.buttons.some((button) => !isSafeStoreHref(button.href))) throw new Error("invalid banner CTA")
     ctaSettings = JSON.stringify(parsed)
   } catch {
-    redirect(`${adminPath}/homepage?error=banner`)
+    return redirectAdminAction(`${adminPath}/homepage?error=banner`)
   }
 
   if (
@@ -973,7 +978,7 @@ export async function saveBannerAction(formData: FormData) {
     !["LIGHT", "DARK", "BOTH"].includes(theme) ||
     !Number.isInteger(overlayOpacity) || overlayOpacity < 0 || overlayOpacity > 100 ||
     !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000
-  ) redirect(`${adminPath}/homepage?error=banner`)
+  ) return redirectAdminAction(`${adminPath}/homepage?error=banner`)
 
   const data = {
     title: "Баннер",
@@ -993,7 +998,7 @@ export async function saveBannerAction(formData: FormData) {
   }
 
   if (id) {
-    if (!z.string().uuid().safeParse(id).success) redirect(`${adminPath}/homepage?error=banner`)
+    if (!z.string().uuid().safeParse(id).success) return redirectAdminAction(`${adminPath}/homepage?error=banner`)
     await prisma.banner.update({ where: { id }, data })
   } else {
     await prisma.banner.create({ data })
@@ -1001,7 +1006,7 @@ export async function saveBannerAction(formData: FormData) {
 
   refreshStorefront()
   revalidatePath(`${adminPath}/homepage`)
-  redirect(`${adminPath}/homepage?saved=1`)
+  return redirectAdminAction(`${adminPath}/homepage?saved=1`)
 }
 
 // Удаление баннера
@@ -1011,13 +1016,13 @@ export async function deleteBannerAction(formData: FormData) {
   // Идентификатор баннера
   const id = field(formData, "id")
   // Должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) redirect("/admin/homepage?error=invalid-id")
+  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/homepage?error=invalid-id")
   // Удаляем баннер
   await prisma.banner.delete({ where: { id } })
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем на страницу главной
-  redirect("/admin/homepage?deleted=1")
+  return redirectAdminAction("/admin/homepage?deleted=1")
 }
 
 // Порядок и видимость секций главной страницы
@@ -1045,7 +1050,7 @@ export async function saveHomeSectionsAction(formData: FormData) {
     sections = parsed
   } catch {
     // Неверные данные секций
-    redirect("/admin/homepage?error=sections")
+    return redirectAdminAction("/admin/homepage?error=sections")
   }
   // Сохраняем все секции одной транзакцией
   await prisma.$transaction(sections.map((section) => prisma.homeSection.upsert({
@@ -1056,7 +1061,7 @@ export async function saveHomeSectionsAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем на страницу главной
-  redirect("/admin/homepage?saved=1")
+  return redirectAdminAction("/admin/homepage?saved=1")
 }
 
 // Сохранение CSS-сетки категорий на главной странице
@@ -1079,7 +1084,7 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
     !showArrow.success ||
     !hoverAnimation.success
   ) {
-    redirect(`${adminPath}/categories?error=check-fields`)
+    return redirectAdminAction(`${adminPath}/categories?error=check-fields`)
   }
 
   const homeCategoryGridTemplateRows = gridTemplateRows.data
@@ -1095,7 +1100,7 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
   })
 
   refreshStorefront()
-  redirect(`${adminPath}/categories?saved=1`)
+  return redirectAdminAction(`${adminPath}/categories?saved=1`)
 }
 
 // Удаление заказа
@@ -1105,13 +1110,13 @@ export async function deleteOrderAction(formData: FormData) {
   // Идентификатор заказа
   const id = field(formData, "id")
   // Должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) redirect("/admin/orders?error=invalid-id")
+  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/orders?error=invalid-id")
   // Удаляем заказ (позиции удалятся каскадом)
   await prisma.order.delete({ where: { id } })
   // Обновляем список заказов
   revalidatePath("/admin/orders")
   // Возвращаем в список
-  redirect("/admin/orders?deleted=1")
+  return redirectAdminAction("/admin/orders?deleted=1")
 }
 
 // Повторная отправка заказа в Telegram
@@ -1121,11 +1126,11 @@ export async function retryTelegramAction(formData: FormData) {
   // Идентификатор заказа
   const id = field(formData, "id")
   // Должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) redirect("/admin/orders?error=invalid-id")
+  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/orders?error=invalid-id")
   // Загружаем заказ вместе с позициями
   const order = await prisma.order.findUnique({ where: { id }, include: { items: { orderBy: { productName: "asc" } } } })
   // Если заказа нет — ошибка
-  if (!order) redirect("/admin/orders?error=not-found")
+  if (!order) return redirectAdminAction("/admin/orders?error=not-found")
   // Пробуем отправить
   try {
   // Повторная отправка также подчиняется переключателю плагина
@@ -1138,12 +1143,12 @@ export async function retryTelegramAction(formData: FormData) {
     // Сохраняем пометку об ошибке
     await prisma.order.update({ where: { id }, data: { telegramError: "Не удалось отправить уведомление в Telegram." } })
     // Показываем ошибку в списке
-    redirect("/admin/orders?error=telegram")
+    return redirectAdminAction("/admin/orders?error=telegram")
   }
   // Обновляем список заказов
   revalidatePath("/admin/orders")
   // Возвращаем в список
-  redirect("/admin/orders?saved=1")
+  return redirectAdminAction("/admin/orders?saved=1")
 }
 
 // Смена email и пароля администратора
@@ -1156,7 +1161,7 @@ export async function updateAdminAccountAction(formData: FormData) {
     select: { id: true, email: true, passwordHash: true },
   })
   // Если записи нет — на страницу входа
-  if (!admin) redirect("/admin/login")
+  if (!admin) return redirectAdminAction("/admin/login")
 
   // Текущий пароль для подтверждения
   const currentPassword = rawField(formData, "currentPassword")
@@ -1172,31 +1177,31 @@ export async function updateAdminAccountAction(formData: FormData) {
 
   // Некорректный новый email
   if (newEmail && !z.string().email().max(254).safeParse(newEmail).success) {
-    redirect("/admin/account?error=invalid-email")
+    return redirectAdminAction("/admin/account?error=invalid-email")
   }
   // Пароли не совпадают
   if (passwordRequested && newPassword !== confirmPassword) {
-    redirect("/admin/account?error=password-mismatch")
+    return redirectAdminAction("/admin/account?error=password-mismatch")
   }
   // Пароль слишком короткий (меньше 12 символов) или длиннее лимита bcrypt (72 байта)
   if (passwordRequested && ([...newPassword].length < 12 || Buffer.byteLength(newPassword, "utf8") > 72)) {
-    redirect("/admin/account?error=weak-password")
+    return redirectAdminAction("/admin/account?error=weak-password")
   }
   // Менять нечего
   if (!emailChanged && !passwordRequested) {
-    redirect("/admin/account?error=no-changes")
+    return redirectAdminAction("/admin/account?error=no-changes")
   }
   // Текущий пароль обязателен
   if (!currentPassword || currentPassword.length > 200) {
-    redirect("/admin/account?error=current-password")
+    return redirectAdminAction("/admin/account?error=current-password")
   }
   // Не более 5 попыток за 15 минут
   if (!consumeRateLimit(`admin-account-change:${admin.id}`, 5, 15 * 60_000).allowed) {
-    redirect("/admin/account?error=rate-limit")
+    return redirectAdminAction("/admin/account?error=rate-limit")
   }
   // Проверяем текущий пароль
   if (!(await compare(currentPassword, admin.passwordHash))) {
-    redirect("/admin/account?error=current-password")
+    return redirectAdminAction("/admin/account?error=current-password")
   }
 
   // Что именно обновляем
@@ -1212,14 +1217,14 @@ export async function updateAdminAccountAction(formData: FormData) {
   } catch (error) {
     // P2002 — такой email уже занят
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      redirect("/admin/account?error=email-in-use")
+      return redirectAdminAction("/admin/account?error=email-in-use")
     }
     // Остальные ошибки пробрасываем дальше
     throw error
   }
 
   // После смены данных выходим из аккаунта, чтобы войти заново
-  await signOut({ redirectTo: "/admin/login?accountUpdated=1" })
+  await signOut({ redirectTo: `${await getAdminPath()}/login?accountUpdated=1` })
 }
 
 // Идентификаторы старых страниц из миграции и новых страниц из Prisma
@@ -1264,21 +1269,21 @@ export async function saveInfoPageAction(formData: FormData) {
     sortOrder: rawField(formData, "sortOrder") || "0",
   })
   // Неверные данные
-  if (!parsed.success) redirect(`${adminPath}/pages?error=check-fields`)
+  if (!parsed.success) return redirectAdminAction(`${adminPath}/pages?error=check-fields`)
   // Распаковываем проверенные данные
   const { id, title, content, sortOrder } = parsed.data
   const richContent = sanitizeInfoPageContent(content)
-  if (getInfoPageTextLength(richContent) > 20000) redirect(`${adminPath}/pages?error=check-fields`)
+  if (getInfoPageTextLength(richContent) > 20000) return redirectAdminAction(`${adminPath}/pages?error=check-fields`)
   // Адрес: из поля slug или из заголовка
   const slug = slugify(parsed.data.slug || title) || "page"
   // Адреса, которые заняты системными страницами или панелью управления
   const reserved = ["catalog", "product", "favorites", "history", "checkout", "admin", "api", "uploads", ADMIN_NOT_FOUND_SLUG, adminPath.slice(1)]
   // Зарезервированный адрес использовать нельзя
-  if (reserved.includes(slug)) redirect(`${adminPath}/pages?error=slug-reserved`)
+  if (reserved.includes(slug)) return redirectAdminAction(`${adminPath}/pages?error=slug-reserved`)
   // Проверяем, что адрес не занят другой страницей
   const duplicate = await prisma.infoPage.findFirst({ where: { slug, ...(id ? { id: { not: id } } : {}) }, select: { id: true } })
   // Адрес занят
-  if (duplicate) redirect(`${adminPath}/pages?error=slug-in-use`)
+  if (duplicate) return redirectAdminAction(`${adminPath}/pages?error=slug-in-use`)
   // Данные для сохранения
   const data = { title, slug, content: richContent, sortOrder, isPublished: formData.get("isPublished") === "on", showInFooter: formData.get("showInFooter") === "on" }
   // Обновляем или создаём
@@ -1290,7 +1295,7 @@ export async function saveInfoPageAction(formData: FormData) {
   refreshInfoPages(adminPath)
   // Возвращаем в список страниц по настроенному адресу админки
   revalidatePath(`${adminPath}/pages`)
-  redirect(`${adminPath}/pages?saved=1`)
+  return redirectAdminAction(`${adminPath}/pages?saved=1`)
 }
 
 // Удаление информационной страницы
@@ -1301,7 +1306,7 @@ export async function deleteInfoPageAction(formData: FormData) {
   // Идентификатор страницы
   const id = rawField(formData, "id")
   // Проверяем формат идентификатора страницы
-  if (!infoPageIdSchema.safeParse(id).success) redirect(`${adminPath}/pages?error=invalid-id`)
+  if (!infoPageIdSchema.safeParse(id).success) return redirectAdminAction(`${adminPath}/pages?error=invalid-id`)
   // Удаляем страницу; если её уже нет — не считаем ошибкой
   await prisma.infoPage.delete({ where: { id } }).catch(() => null)
   // Записываем событие
@@ -1309,5 +1314,5 @@ export async function deleteInfoPageAction(formData: FormData) {
   // Обновляем кэш
   refreshInfoPages(adminPath)
   // Возвращаем в список страниц по настроенному адресу админки
-  redirect(`${adminPath}/pages?deleted=1`)
+  return redirectAdminAction(`${adminPath}/pages?deleted=1`)
 }

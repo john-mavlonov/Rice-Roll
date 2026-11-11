@@ -31,6 +31,7 @@ export const dynamic = "force-dynamic"
 export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ accountUpdated?: string }> }) {
   // Параметры адреса (в Next.js 16 их нужно ждать через await)
   const params = await searchParams
+  const adminPath = await getAdminPath()
   // Задан ли DATABASE_URL
   const databaseConfigured = isDatabaseConfigured()
   // Отвечает ли база на запросы
@@ -41,12 +42,12 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
   const authConfigured = authSecret.length >= 32
   // Если база настроена, но недоступна — пишем ошибку в журнал
   if (databaseConfigured && !databaseReachable) {
-    await logAppEvent({ level: "ERROR", category: "database", event: "admin.login.database_unreachable", message: "Database health check failed on the administrator sign-in page.", route: "/admin/login", statusCode: 503 })
+    await logAppEvent({ level: "ERROR", category: "database", event: "admin.login.database_unreachable", message: "Database health check failed on the administrator sign-in page.", route: `${adminPath}/login`, statusCode: 503 })
   }
   // Форма активна только если база и секрет в порядке
   const enabled = databaseReachable && authConfigured
   // Настройки магазина и настраиваемый адрес админки
-  const [{ settings }, adminPath] = await Promise.all([getStoreContext(), getAdminPath()])
+  const { settings } = await getStoreContext()
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: getAdminThemeCss(settings) }} />

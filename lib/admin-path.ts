@@ -38,6 +38,10 @@ export function normalizeAdminPath(value: unknown): string | null {
   return `/${segment}`
 }
 
+export function resolveAdminRedirect(destination: string, adminPath: string): string {
+  return destination.replace(/^\/admin(?=\/|[?#]|$)/, adminPath)
+}
+
 export function shouldBlockLegacyAdminPath(pathname: string, adminPath: string): boolean {
   return (
     adminPath !== DEFAULT_ADMIN_PATH &&

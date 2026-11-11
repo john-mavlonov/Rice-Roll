@@ -20,6 +20,7 @@ import { formatDateTime } from "@/lib/format"
 import { prisma } from "@/lib/db"
 // Настройки магазина (нужен часовой пояс)
 import { getStoreContext } from "@/lib/storefront"
+import { getAdminPath } from "@/lib/admin-path"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -86,7 +87,7 @@ export default async function AdminLogsPage({ searchParams }: { searchParams: Se
   const pageCount = Math.max(1, Math.ceil(count / pageSize))
   const page = Math.min(requestedPage, pageCount)
   // Параллельно загружаем записи страницы и настройки магазина
-  const [logs, context] = await Promise.all([
+  const [logs, context, adminPath] = await Promise.all([
     prisma.appLog.findMany({
       where,
       // Сортировка по выбранному полю, при равенстве — по id
@@ -96,6 +97,7 @@ export default async function AdminLogsPage({ searchParams }: { searchParams: Se
       take: pageSize,
     }),
     getStoreContext(),
+    getAdminPath(),
   ])
 
   // Собирает адрес страницы журнала с изменёнными параметрами
@@ -107,7 +109,7 @@ export default async function AdminLogsPage({ searchParams }: { searchParams: Se
     for (const [key, value] of Object.entries(values)) {
       if (value) search.set(key, value)
     }
-    return `/admin/logs?${search.toString()}`
+    return `${adminPath}/logs?${search.toString()}`
   }
 
   // Заголовок колонки со ссылкой сортировки
@@ -129,7 +131,7 @@ export default async function AdminLogsPage({ searchParams }: { searchParams: Se
       </header>
 
       {/* Форма фильтров: обычный GET-запрос на ту же страницу */}
-      <form action="/admin/logs" method="get" role="search" className="mb-5 grid gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_150px_170px_150px_130px_auto_auto] xl:items-end">
+      <form action={`${adminPath}/logs`} method="get" role="search" className="mb-5 grid gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_150px_170px_150px_130px_auto_auto] xl:items-end">
         {/* Поиск по тексту */}
         <div><label htmlFor="log-query" className="mb-1.5 block text-xs font-medium">Поиск по событию</label><Input id="log-query" name="q" defaultValue={query} maxLength={100} placeholder="Название, описание или маршрут" /></div>
         {/* Фильтр по уровню */}
@@ -142,7 +144,7 @@ export default async function AdminLogsPage({ searchParams }: { searchParams: Se
         <div><label htmlFor="log-order" className="mb-1.5 block text-xs font-medium">Порядок</label><select id="log-order" name="order" defaultValue={direction} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="desc">Сначала новые</option><option value="asc">Сначала старые</option></select></div>
         {/* Применить фильтры или сбросить их */}
         <Button type="submit" className="rounded-full">Применить</Button>
-        <Button nativeButton={false} render={<Link href="/admin/logs" />} variant="outline" className="rounded-full">Сбросить</Button>
+        <Button nativeButton={false} render={<Link href={`${adminPath}/logs`} />} variant="outline" className="rounded-full">Сбросить</Button>
       </form>
 
       {/* Счётчик найденных записей и номер страницы */}

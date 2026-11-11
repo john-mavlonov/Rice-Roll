@@ -18,6 +18,7 @@ import { deleteOrderAction, retryTelegramAction } from "@/app/admin/actions"
 import { formatDateTime, formatPrice } from "@/lib/format"
 // Настройки магазина (нужен часовой пояс)
 import { getStoreContext } from "@/lib/storefront"
+import { getAdminPath } from "@/lib/admin-path"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -33,7 +34,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   // Читаем параметры адреса
   const params = await searchParams
   // Настройки магазина
-  const { settings } = await getStoreContext()
+  const [{ settings }, adminPath] = await Promise.all([getStoreContext(), getAdminPath()])
   // Поисковый запрос, не длиннее 100 символов
   const query = params.q?.trim().slice(0, 100) ?? ""
   // Фильтр по способу получения (только допустимые значения)
@@ -104,7 +105,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
       {/* Форма поиска и фильтров */}
-      <form action="/admin/orders" role="search" className="mb-6 grid gap-2 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_180px_180px_auto]">
+      <form action={`${adminPath}/orders`} role="search" className="mb-6 grid gap-2 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_180px_180px_auto]">
         <label htmlFor="order-search" className="sr-only">Найти заказ</label><Input id="order-search" name="q" defaultValue={query} placeholder="Номер, имя или телефон" />
         {/* Фильтр по способу получения */}
         <select name="fulfillment" defaultValue={fulfillment ?? ""} aria-label="Способ получения" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Все способы</option><option value="DELIVERY">Доставка</option><option value="PICKUP">Самовывоз</option></select>
@@ -134,7 +135,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         {!orders.length && <p className="rounded-3xl border border-dashed border-border px-6 py-14 text-center text-sm text-muted-foreground">Заказы по этим условиям не найдены.</p>}
       </div>
       {/* Листание страниц показывается, если страниц больше одной */}
-      {pageCount > 1 && <nav aria-label="Страницы заказов" className="mt-8 flex justify-center gap-3 text-xs"><Link aria-disabled={page === 1} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`/admin/orders?${queryString.toString()}&page=${page - 1}`}>Назад</Link><span className="py-2 text-muted-foreground">{page} / {pageCount}</span><Link aria-disabled={page === pageCount} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`/admin/orders?${queryString.toString()}&page=${page + 1}`}>Дальше</Link></nav>}
+      {pageCount > 1 && <nav aria-label="Страницы заказов" className="mt-8 flex justify-center gap-3 text-xs"><Link aria-disabled={page === 1} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`${adminPath}/orders?${queryString.toString()}&page=${page - 1}`}>Назад</Link><span className="py-2 text-muted-foreground">{page} / {pageCount}</span><Link aria-disabled={page === pageCount} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`${adminPath}/orders?${queryString.toString()}&page=${page + 1}`}>Дальше</Link></nav>}
     </div>
   )
 }

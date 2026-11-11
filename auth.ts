@@ -26,11 +26,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // Срок жизни сессии — 12 часов
     maxAge: 60 * 60 * 12,
   },
-  // Свои страницы
-  pages: {
-    // Страница входа в админку
-    signIn: "/admin/login",
-  },
   // Способы входа
   providers: [
     // Вход по email и паролю

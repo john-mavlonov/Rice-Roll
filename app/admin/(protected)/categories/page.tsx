@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { AdminListPagination } from "@/components/admin/admin-list-pagination"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
+import { getAdminPath } from "@/lib/admin-path"
 // Страница всегда строится заново, чтобы данные были свежими
 export const dynamic = "force-dynamic"
 // Параметры адреса: сообщения после действий
@@ -25,11 +26,12 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
   const requestedPageSize = Number.parseInt(params.perPage ?? "10", 10)
   const pageSize = ([10, 20, 50, 100] as const).find((size) => size === requestedPageSize) ?? 10
   const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
-  const [categoryCount, settings, categoryOptions, previewCategories] = await Promise.all([
+  const [categoryCount, settings, categoryOptions, previewCategories, adminPath] = await Promise.all([
     prisma.category.count(),
     prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryGridTemplateRows: true, homeCategoryGridAutoColumns: true, homeCategoryShape: true, homeCategoryShowText: true, homeCategoryShowArrow: true, homeCategoryHoverAnimation: true } }),
     prisma.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     prisma.category.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], take: 6, select: { id: true, name: true, description: true, imageUrl: true } }),
+    getAdminPath(),
   ])
   const pageCount = Math.max(1, Math.ceil(categoryCount / pageSize))
   const page = Math.min(requestedPage, pageCount)
@@ -89,7 +91,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           {!categories.length ? <p className="px-6 py-14 text-center text-sm text-muted-foreground">Пока нет категорий. Добавьте первый раздел меню.</p> : null}
         </div>
       </section>
-      <AdminListPagination pathname="/admin/categories" page={page} pageCount={pageCount} pageSize={pageSize} totalItems={categoryCount} itemLabel="категорий" />
+      <AdminListPagination pathname={`${adminPath}/categories`} page={page} pageCount={pageCount} pageSize={pageSize} totalItems={categoryCount} itemLabel="категорий" />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatDate, formatPrice } from "@/lib/format"
 import { getOrderAnalytics, resolveAnalyticsRange, type AnalyticsGrouping } from "@/lib/order-analytics"
 import { getStoreContext } from "@/lib/storefront"
+import { getAdminPath } from "@/lib/admin-path"
 
 export const dynamic = "force-dynamic"
 export const metadata = {
@@ -18,7 +19,7 @@ type SearchParams = Promise<{ from?: string; to?: string; grouping?: string }>
 
 export default async function AdminAnalyticsPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams
-  const { settings } = await getStoreContext()
+  const [{ settings }, adminPath] = await Promise.all([getStoreContext(), getAdminPath()])
   const grouping: AnalyticsGrouping = params.grouping === "week" ? "week" : "day"
   const range = resolveAnalyticsRange(params.from, params.to, settings.timeZone)
   const analytics = await getOrderAnalytics(range, grouping, settings.timeZone)
@@ -38,7 +39,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
         <p className="mt-2 text-sm text-muted-foreground">Заказы, выручка и популярность товаров · {periodLabel}</p>
       </header>
 
-      <form action="/admin/analytics" method="get" className="mb-6 grid gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
+      <form action={`${adminPath}/analytics`} method="get" className="mb-6 grid gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_1fr_180px_auto] sm:items-end">
         <div className="grid gap-2">
           <label htmlFor="analytics-from" className="text-xs font-medium">С даты</label>
           <Input id="analytics-from" name="from" type="date" required defaultValue={range.from} className="min-w-0" />
