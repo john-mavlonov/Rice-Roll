@@ -3,17 +3,33 @@
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import JSZip from "jszip"
-import { Check, Download, LoaderCircle } from "lucide-react"
+import { AlertCircle, ArrowLeftRight, Check, Download, Info, LoaderCircle, Search, Upload } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { uploadAdminImage } from "@/components/admin/image-fields"
-import { parseProductYml, type ProductYmlImportItem } from "@/lib/product-yml"
+import { parseProductYml, type ProductYmlImportIssue, type ProductYmlImportItem } from "@/lib/product-yml"
 
 type TransferProduct = { id: string; name: string; categoryId: string }
 type TransferCategory = { id: string; name: string }
 type Message = { tone: "success" | "error" | "info"; text: string } | null
-
+type ImportPayload = Omit<ProductYmlImportItem, "pictures"> & { images: { url: string; alt: string }[] }
+type PendingImport = { zip: JSZip; products: ProductYmlImportItem[]; issues: ProductYmlImportIssue[] }
+type PendingSave = {
+  products: ImportPayload[]
+  uploadedUrls: string[]
+  issues: ProductYmlImportIssue[]
+  skippedBefore: number
+  validIndexes?: number[]
+}
 type ZipEntryMetadata = { _data?: { uncompressedSize?: number } }
+
+type ExportScope = "all" | "category" | "selected"
+type TransferMode = "export" | "import"
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
 const MAX_ARCHIVE_ENTRIES = 2_000
@@ -70,7 +86,71 @@ async function readResponseError(response: Response) {
   return result?.error || `Запрос завершился с ошибкой (HTTP ${response.status}).`
 }
 
-function toImportPayload(products: ProductYmlImportItem[], imageUrls: Map<string, string>) {
+function createIssue(product: ProductYmlImportItem, reason: string): ProductYmlImportIssue {
+  return { offerNumber: product.sourceOfferNumber, name: product.name, reasons: [reason] }
+}
+
+function inspectArchiveProducts(zip: JSZip, products: ProductYmlImportItem[]) {
+  const importableProducts: ProductYmlImportItem[] = []
+  const issues: ProductYmlImportIssue[] = []
+  const acceptedImagePaths = new Set<string>()
+
+  for (const product of products) {
+    const reasons: string[] = []
+    const productPaths = [...new Set(product.pictures.map((picture) => picture.path))]
+
+    for (const imagePath of productPaths) {
+      const entry = zip.file(imagePath)
+      if (!entry || entry.dir) {
+        reasons.push(`В архиве отсутствует фотография «${imagePath}»`)
+        continue
+      }
+
+      const extension = imagePath.split(".").pop()?.toLowerCase() ?? ""
+      if (!imageTypes[extension]) {
+        reasons.push(`Формат фотографии «${imagePath}» не поддерживается`)
+        continue
+      }
+
+      const size = getEntrySize(entry)
+      if (typeof size === "number" && size > MAX_IMAGE_BYTES) {
+        reasons.push(`Фотография «${imagePath}» превышает 16 МБ`)
+      }
+    }
+
+    const newImagePaths = productPaths.filter((imagePath) => !acceptedImagePaths.has(imagePath))
+    if (!reasons.length && acceptedImagePaths.size + newImagePaths.length > MAX_IMPORT_IMAGES) {
+      reasons.push("Превышен общий лимит в 300 фотографий; этот товар не войдёт в импорт")
+    }
+
+    if (reasons.length) {
+      issues.push({ offerNumber: product.sourceOfferNumber, name: product.name, reasons })
+      continue
+    }
+
+    newImagePaths.forEach((imagePath) => acceptedImagePaths.add(imagePath))
+    importableProducts.push(product)
+  }
+
+  return { products: importableProducts, issues }
+}
+
+function normalizeIssues(value: unknown): ProductYmlImportIssue[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return []
+    const issue = entry as Record<string, unknown>
+    if (
+      typeof issue.offerNumber !== "number" ||
+      typeof issue.name !== "string" ||
+      !Array.isArray(issue.reasons) ||
+      !issue.reasons.every((reason) => typeof reason === "string")
+    ) return []
+    return [{ offerNumber: issue.offerNumber, name: issue.name, reasons: issue.reasons as string[] }]
+  })
+}
+
+function toImportPayload(products: ProductYmlImportItem[], imageUrls: Map<string, string>): ImportPayload[] {
   return products.map(({ pictures, ...product }) => ({
     ...product,
     images: pictures.map((picture) => {
@@ -81,16 +161,34 @@ function toImportPayload(products: ProductYmlImportItem[], imageUrls: Map<string
   }))
 }
 
+function ProductIssueList({ issues }: { issues: ProductYmlImportIssue[] }) {
+  return (
+    <ol className="mt-3 max-h-48 list-decimal overflow-y-auto rounded-lg border border-border/70 bg-background px-5 py-3">
+      {issues.map((issue) => (
+        <li key={`${issue.offerNumber}-${issue.name}`} className="py-1.5 pl-1">
+          <span className="font-medium">{issue.name}</span>
+          <span className="text-muted-foreground"> — {issue.reasons.join("; ")}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 export function ProductTransferPanel({ products, categories }: { products: TransferProduct[]; categories: TransferCategory[] }) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [scope, setScope] = useState<"all" | "category" | "selected">("all")
+  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<TransferMode>("export")
+  const [scope, setScope] = useState<ExportScope>("all")
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "")
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [productFilter, setProductFilter] = useState("")
   const [pending, setPending] = useState(false)
   const [progress, setProgress] = useState("")
   const [message, setMessage] = useState<Message>(null)
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
+  const [pendingSave, setPendingSave] = useState<PendingSave | null>(null)
+  const [importIssues, setImportIssues] = useState<ProductYmlImportIssue[]>([])
 
   const visibleProducts = useMemo(() => {
     const query = productFilter.trim().toLocaleLowerCase("ru-RU")
@@ -98,11 +196,27 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
     return products.filter((product) => product.name.toLocaleLowerCase("ru-RU").includes(query))
   }, [productFilter, products])
 
+  const productCategoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories])
+  const categoryProductCount = products.filter((product) => product.categoryId === categoryId).length
   const canExport = scope === "all" || (scope === "category" ? Boolean(categoryId) : selectedIds.length > 0)
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen && pending) return
+    if (!nextOpen) {
+      if (pendingSave?.uploadedUrls.length) void cleanupUploadedImages(pendingSave.uploadedUrls)
+      setPendingImport(null)
+      setPendingSave(null)
+      setImportIssues([])
+      setMessage(null)
+      setProductFilter("")
+    }
+    setOpen(nextOpen)
+  }
 
   async function exportProducts() {
     if (!canExport || pending) return
     setPending(true)
+    setProgress("Формирую архив…")
     setMessage(null)
 
     try {
@@ -140,6 +254,7 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
       setMessage({ tone: "error", text: error instanceof Error ? error.message : "Не удалось экспортировать товары." })
     } finally {
       setPending(false)
+      setProgress("")
     }
   }
 
@@ -152,23 +267,174 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
     }).catch(() => undefined)
   }
 
-  async function importArchive(file: File) {
-    if (pending) return
-    if (!file.name.toLocaleLowerCase("ru-RU").endsWith(".zip")) {
-      setMessage({ tone: "error", text: "Выберите ZIP-архив с файлом YML и фотографиями." })
-      return
-    }
-    if (file.size < 1 || file.size > MAX_ARCHIVE_BYTES) {
-      setMessage({ tone: "error", text: "Размер ZIP-архива не должен превышать 50 МБ." })
-      return
-    }
+  async function saveImportedProducts(importedProducts: ImportPayload[], uploadedUrls: string[], skippedBefore: number) {
+    setProgress(`Сохраняю товары: ${importedProducts.length}…`)
+    try {
+      const response = await fetch(getProductEndpoint("import"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ products: importedProducts }),
+      })
+      const result = await response.json().catch(() => null) as {
+        created?: number
+        updated?: number
+        categoriesCreated?: number
+        needsConfirmation?: boolean
+        validIndexes?: unknown
+        issues?: unknown
+        error?: string
+      } | null
 
+      if (response.status === 409 && result?.needsConfirmation) {
+        const validIndexes = Array.isArray(result.validIndexes)
+          ? result.validIndexes.filter((index): index is number => Number.isInteger(index) && Number(index) >= 0 && Number(index) < importedProducts.length)
+          : []
+        const issues = normalizeIssues(result.issues)
+        if (!validIndexes.length) {
+          await cleanupUploadedImages(uploadedUrls)
+          setImportIssues(issues)
+          setMessage({ tone: "error", text: "Не найдено товаров с полным набором данных. Проверьте список ошибок и выберите другой архив." })
+          return
+        }
+        setPendingSave({ products: importedProducts, uploadedUrls, issues, skippedBefore, validIndexes })
+        setMessage({ tone: "info", text: "Дополнительная проверка нашла товары с ошибками. Подтвердите импорт остальных позиций." })
+        return
+      }
+
+      if (response.status === 422) {
+        await cleanupUploadedImages(uploadedUrls)
+        setPendingImport(null)
+        setPendingSave(null)
+        setImportIssues(normalizeIssues(result?.issues))
+        setMessage({ tone: "error", text: result?.error || "Не найдено товаров с полным набором данных. Ничего не импортировано." })
+        return
+      }
+
+      if (!response.ok) {
+        throw new Error(response.status === 401 ? "Сессия администратора завершилась. Войдите в панель снова." : result?.error || `Не удалось сохранить товары (HTTP ${response.status}).`)
+      }
+
+      const skipped = skippedBefore
+      setPendingImport(null)
+      setPendingSave(null)
+      setImportIssues([])
+      setMessage({
+        tone: "success",
+        text: `Импорт завершён: добавлено ${result?.created ?? 0}, обновлено ${result?.updated ?? 0}, создано категорий ${result?.categoriesCreated ?? 0}.${skipped ? ` Не добавлено товаров: ${skipped} — из-за ошибок в данных.` : ""} Существующие товары без фотографий в архиве сохранены.`,
+      })
+      router.refresh()
+    } catch (error) {
+      await cleanupUploadedImages(uploadedUrls)
+      setPendingSave(null)
+      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Не удалось сохранить товары." })
+    } finally {
+      setPending(false)
+      setProgress("")
+    }
+  }
+
+  async function uploadAndImport(zip: JSZip, productsToImport: ProductYmlImportItem[], knownIssues: ProductYmlImportIssue[]) {
     setPending(true)
+    setPendingImport(null)
     setMessage(null)
-    setProgress("Проверяю архив…")
-    const uploadedUrls: string[] = []
+    setImportIssues([])
+    setProgress("Подготавливаю фотографии…")
+    let uploadedUrls: string[] = []
 
     try {
+      const imagePaths = [...new Set(productsToImport.flatMap((product) => product.pictures.map((picture) => picture.path)))]
+      const imageUrls = new Map<string, string>()
+      const failedImagePaths = new Map<string, string>()
+
+      for (const [index, imagePath] of imagePaths.entries()) {
+        const entry = zip.file(imagePath)
+        if (!entry || entry.dir) {
+          failedImagePaths.set(imagePath, `В архиве отсутствует фотография «${imagePath}»`)
+          continue
+        }
+
+        const extension = imagePath.split(".").pop()?.toLowerCase() ?? ""
+        const type = imageTypes[extension]
+        if (!type) {
+          failedImagePaths.set(imagePath, `Формат фотографии «${imagePath}» не поддерживается`)
+          continue
+        }
+
+        setProgress(`Проверяю и загружаю фото ${index + 1} из ${imagePaths.length}…`)
+        try {
+          const bytes = await entry.async("uint8array")
+          if (bytes.byteLength > MAX_IMAGE_BYTES) throw new Error(`Фотография «${imagePath}» превышает 16 МБ`)
+          const name = imagePath.split("/").pop() || `photo-${index + 1}.${extension}`
+          const uploadedUrl = await uploadAdminImage(new File([bytes], name, { type }), "product-import")
+          imageUrls.set(imagePath, uploadedUrl)
+          uploadedUrls.push(uploadedUrl)
+        } catch (error) {
+          failedImagePaths.set(imagePath, error instanceof Error ? error.message : `Не удалось обработать «${imagePath}»`)
+        }
+      }
+
+      const importableProducts = productsToImport.filter((product) =>
+        product.pictures.every((picture) => !failedImagePaths.has(picture.path)),
+      )
+      const failedProducts = productsToImport.filter((product) =>
+        product.pictures.some((picture) => failedImagePaths.has(picture.path)),
+      )
+      const uploadIssues = failedProducts.map((product) => ({
+        offerNumber: product.sourceOfferNumber,
+        name: product.name,
+        reasons: [...new Set(product.pictures.flatMap((picture) => failedImagePaths.get(picture.path) ?? []))],
+      }))
+      const payload = toImportPayload(importableProducts, imageUrls)
+      const usedUrls = new Set(payload.flatMap((product) => product.images.map((image) => image.url)))
+      const unusedUrls = uploadedUrls.filter((url) => !usedUrls.has(url))
+      if (unusedUrls.length) {
+        await cleanupUploadedImages(unusedUrls)
+        uploadedUrls = uploadedUrls.filter((url) => usedUrls.has(url))
+      }
+
+      if (!payload.length) {
+        await cleanupUploadedImages(uploadedUrls)
+        setPendingImport(null)
+        setImportIssues([...knownIssues, ...uploadIssues])
+        setMessage({ tone: "error", text: "Не осталось товаров с доступными фотографиями и полными данными. Ничего не импортировано." })
+        return
+      }
+
+      if (uploadIssues.length) {
+        setPendingImport(null)
+        setPendingSave({ products: payload, uploadedUrls, issues: uploadIssues, skippedBefore: knownIssues.length })
+        setMessage({ tone: "info", text: "Некоторые фотографии не удалось обработать. Проверьте список и подтвердите импорт остальных товаров." })
+        return
+      }
+
+      await saveImportedProducts(payload, uploadedUrls, knownIssues.length)
+    } catch (error) {
+      await cleanupUploadedImages(uploadedUrls)
+      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Не удалось импортировать архив." })
+    } finally {
+      setPending(false)
+      setProgress("")
+      if (fileInputRef.current) fileInputRef.current.value = ""
+    }
+  }
+
+  async function importArchive(file: File) {
+    if (pending) return
+    setPending(true)
+    setMessage(null)
+    setPendingImport(null)
+    setPendingSave(null)
+    setImportIssues([])
+    setProgress("Проверяю архив и все товары…")
+
+    try {
+      if (!file.name.toLocaleLowerCase("ru-RU").endsWith(".zip")) {
+        throw new Error("Выберите ZIP-архив с файлом YML и фотографиями.")
+      }
+      if (file.size < 1 || file.size > MAX_ARCHIVE_BYTES) {
+        throw new Error("Размер ZIP-архива не должен превышать 50 МБ.")
+      }
+
       const zip = await JSZip.loadAsync(file)
       const entries = Object.values(zip.files).filter((entry) => !entry.dir)
       assertSafeArchiveEntries(entries)
@@ -179,54 +445,59 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
       if (typeof ymlSize === "number" && ymlSize > MAX_YML_BYTES) throw new Error("Файл YML превышает допустимый размер 3 МБ.")
 
       const xml = await ymlEntries[0].async("string")
-      const importedProducts = parseProductYml(xml)
-      const imagePaths = [...new Set(importedProducts.flatMap((product) => product.pictures.map((picture) => picture.path)))]
-      if (imagePaths.length > MAX_IMPORT_IMAGES) throw new Error("За один импорт можно загрузить не более 300 фотографий.")
+      const parsed = parseProductYml(xml)
+      const checked = inspectArchiveProducts(zip, parsed.products)
+      const issues = [...parsed.issues, ...checked.issues]
 
-      const imageUrls = new Map<string, string>()
-      for (const [index, imagePath] of imagePaths.entries()) {
-        const entry = zip.file(imagePath)
-        if (!entry || entry.dir) throw new Error(`В архиве отсутствует фотография «${imagePath}».`)
-        const extension = imagePath.split(".").pop()?.toLowerCase() ?? ""
-        const type = imageTypes[extension]
-        if (!type) throw new Error(`Формат фотографии «${imagePath}» не поддерживается. Используйте JPEG, PNG, WebP или AVIF.`)
-        const uncompressedSize = getEntrySize(entry)
-        if (typeof uncompressedSize === "number" && uncompressedSize > MAX_IMAGE_BYTES) {
-          throw new Error(`Фотография «${imagePath}» превышает размер 16 МБ.`)
-        }
-
-        setProgress(`Загружаю фотографии: ${index + 1} из ${imagePaths.length}…`)
-        const bytes = await entry.async("uint8array")
-        if (bytes.byteLength > MAX_IMAGE_BYTES) throw new Error(`Фотография «${imagePath}» превышает размер 16 МБ.`)
-        const name = imagePath.split("/").pop() || `photo-${index + 1}.${extension}`
-        const uploadedUrl = await uploadAdminImage(new File([bytes], name, { type }), "product-import")
-        imageUrls.set(imagePath, uploadedUrl)
-        uploadedUrls.push(uploadedUrl)
+      if (!checked.products.length) {
+        setImportIssues(issues)
+        setMessage({ tone: "error", text: "Не найдено товаров с полным набором данных. Ничего не импортировано." })
+        return
       }
 
-      const payload = toImportPayload(importedProducts, imageUrls)
-      setProgress(`Сохраняю товары: ${importedProducts.length}…`)
-      const response = await fetch(getProductEndpoint("import"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ products: payload }),
-      })
-      if (!response.ok) throw new Error(await readResponseError(response))
+      if (issues.length) {
+        setPendingImport({ zip, products: checked.products, issues })
+        setMode("import")
+        return
+      }
 
-      const result = await response.json() as { created: number; updated: number; categoriesCreated: number }
-      setMessage({
-        tone: "success",
-        text: `Импорт завершён: добавлено ${result.created}, обновлено ${result.updated}, создано категорий ${result.categoriesCreated}. Существующие товары без фотографий в архиве сохранены; остальные товары не удаляются.`,
-      })
-      router.refresh()
+      await uploadAndImport(zip, checked.products, [])
     } catch (error) {
-      await cleanupUploadedImages(uploadedUrls)
       setMessage({ tone: "error", text: error instanceof Error ? error.message : "Не удалось импортировать архив." })
     } finally {
       setPending(false)
       setProgress("")
       if (fileInputRef.current) fileInputRef.current.value = ""
     }
+  }
+
+  async function cancelPendingSave() {
+    if (!pendingSave) return
+    await cleanupUploadedImages(pendingSave.uploadedUrls)
+    setPendingSave(null)
+    setMessage({ tone: "info", text: "Импорт отменён. Временные фотографии удалены." })
+  }
+
+  async function confirmPendingSave() {
+    if (!pendingSave || pending) return
+    const confirmedSave = pendingSave
+    const productsToSave = confirmedSave.validIndexes
+      ? confirmedSave.validIndexes.map((index) => confirmedSave.products[index]).filter((product): product is ImportPayload => Boolean(product))
+      : confirmedSave.products
+    const usedUrls = new Set(productsToSave.flatMap((product) => product.images.map((image) => image.url)))
+    const unusedUrls = confirmedSave.uploadedUrls.filter((url) => !usedUrls.has(url))
+    if (unusedUrls.length) await cleanupUploadedImages(unusedUrls)
+    const uploadedUrls = confirmedSave.uploadedUrls.filter((url) => usedUrls.has(url))
+    setPendingSave(null)
+
+    if (!productsToSave.length) {
+      await cleanupUploadedImages(uploadedUrls)
+      setImportIssues(confirmedSave.issues)
+      setMessage({ tone: "error", text: "Не осталось товаров с полными данными. Ничего не импортировано." })
+      return
+    }
+
+    await saveImportedProducts(productsToSave, uploadedUrls, confirmedSave.skippedBefore + confirmedSave.issues.length)
   }
 
   function toggleProduct(id: string) {
@@ -241,90 +512,226 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
       : [...new Set([...current, ...visibleIds])])
   }
 
-  return (
-    <section className="mb-6 rounded-3xl border border-border/70 bg-card p-4 sm:p-6" aria-labelledby="product-transfer-title" aria-busy={pending}>
-      <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 id="product-transfer-title" className="font-serif text-2xl tracking-tight">Импорт и экспорт</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Формат YML — Yandex Market, цены указываются в рублях. Новые товары добавляются, совпадения по vendorCode/slug или названию обновляются; ничего не удаляется.</p>
-        </div>
-        <p className="text-xs text-muted-foreground">Товаров в каталоге: {products.length}</p>
-      </div>
+  const visibleAllSelected = visibleProducts.length > 0 && visibleProducts.every((product) => selectedIds.includes(product.id))
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-1 text-sm font-semibold">Экспортировать</legend>
-          <label className="flex items-start gap-3 rounded-xl border border-border/70 p-3 text-sm">
-            <input type="radio" name="product-export-scope" value="all" checked={scope === "all"} onChange={() => setScope("all")} className="mt-0.5 size-4 accent-primary" />
-            <span><span className="font-medium">Все товары</span><span className="mt-1 block text-xs text-muted-foreground">Включая товары со скрытым статусом и «Нет в наличии».</span></span>
-          </label>
-          <label className="flex items-center gap-3 rounded-xl border border-border/70 p-3 text-sm">
-            <input type="radio" name="product-export-scope" value="category" checked={scope === "category"} onChange={() => setScope("category")} className="size-4 accent-primary" />
-            <span className="font-medium">По категории</span>
-            <select aria-label="Категория для экспорта" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={!categories.length || pending} className="ml-auto h-9 min-w-0 max-w-48 rounded-lg border border-input bg-background px-2 text-sm text-foreground disabled:opacity-50">
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-            </select>
-          </label>
-          <div className="rounded-xl border border-border/70 p-3">
-            <label className="flex items-center gap-3 text-sm">
-              <input type="radio" name="product-export-scope" value="selected" checked={scope === "selected"} onChange={() => setScope("selected")} className="size-4 accent-primary" />
-              <span className="font-medium">Отдельные товары</span>
-              <span className="ml-auto text-xs text-muted-foreground">Выбрано: {selectedIds.length}</span>
-            </label>
-            {scope === "selected" ? (
-              <div className="mt-3 flex flex-col gap-3">
-                <Input aria-label="Поиск товара для экспорта" type="search" value={productFilter} onChange={(event) => setProductFilter(event.target.value)} placeholder="Найти товар по названию" disabled={pending} />
-                <div className="flex items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={toggleVisibleProducts} disabled={!visibleProducts.length || pending}>
-                    {visibleProducts.length > 0 && visibleProducts.every((product) => selectedIds.includes(product.id)) ? "Снять видимые" : "Выбрать видимые"}
-                  </Button>
-                  {selectedIds.length ? <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds([])} disabled={pending}>Сбросить выбор</Button> : null}
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger render={<Button type="button" variant="outline" className="rounded-full" />}>
+        <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
+        Импорт / экспорт
+      </DialogTrigger>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-[calc(100%-2rem)]">
+        <DialogHeader className="shrink-0 border-b border-border/70 px-5 py-5 sm:px-7">
+          <DialogTitle className="font-serif text-2xl tracking-tight">Перенос каталога</DialogTitle>
+          <DialogDescription className="max-w-2xl text-sm leading-relaxed">
+            Экспортируйте товары в ZIP или импортируйте каталог из YML. Архив не удаляет товары, которых в нём нет.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs value={mode} onValueChange={(value) => { if (value === "export" || value === "import") setMode(value) }} className="flex min-h-0 flex-1 flex-col gap-0">
+          <TabsList className="grid h-12 w-full shrink-0 grid-cols-2 rounded-none border-b border-border/70 bg-background p-1">
+            <TabsTrigger value="export" className="gap-2 rounded-lg text-sm">
+              <Download aria-hidden="true" />
+              Экспорт
+            </TabsTrigger>
+            <TabsTrigger value="import" className="gap-2 rounded-lg text-sm">
+              <Upload aria-hidden="true" />
+              Импорт
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="export" className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold">Выберите, что выгрузить</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">YML с фотографиями в WebP попадёт в один ZIP-архив.</p>
+              </div>
+              <Badge variant="secondary">В каталоге {products.length} товаров</Badge>
+            </div>
+
+            <fieldset className="flex flex-col gap-4">
+              <legend className="sr-only">Область экспорта</legend>
+              <div className="grid gap-3 md:grid-cols-3">
+                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "all" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"}`}>
+                  <input type="radio" name="product-export-scope" value="all" checked={scope === "all"} onChange={() => setScope("all")} disabled={pending} className="mt-1 size-4 accent-primary" />
+                  <span className="flex flex-col gap-1">
+                    <span className="font-medium">Все товары</span>
+                    <span className="text-sm leading-relaxed text-muted-foreground">Весь каталог, включая скрытые и отсутствующие.</span>
+                  </span>
+                </label>
+                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "category" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"} ${!categories.length ? "cursor-not-allowed opacity-60" : ""}`}>
+                  <input type="radio" name="product-export-scope" value="category" checked={scope === "category"} onChange={() => setScope("category")} disabled={!categories.length || pending} className="mt-1 size-4 accent-primary" />
+                  <span className="flex flex-col gap-1">
+                    <span className="font-medium">По категории</span>
+                    <span className="text-sm leading-relaxed text-muted-foreground">Только выбранная категория.</span>
+                  </span>
+                </label>
+                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "selected" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"}`}>
+                  <input type="radio" name="product-export-scope" value="selected" checked={scope === "selected"} onChange={() => setScope("selected")} disabled={pending} className="mt-1 size-4 accent-primary" />
+                  <span className="flex flex-col gap-1">
+                    <span className="font-medium">Отдельные товары</span>
+                    <span className="text-sm leading-relaxed text-muted-foreground">Найдите и отметьте позиции вручную.</span>
+                  </span>
+                </label>
+              </div>
+
+              {scope === "category" ? (
+                <div className="flex flex-col gap-2 sm:max-w-md">
+                  <label htmlFor="product-export-category" className="text-sm font-medium">Категория для экспорта</label>
+                  <Select value={categoryId} onValueChange={(value) => setCategoryId(value ?? "")} disabled={!categories.length || pending}>
+                    <SelectTrigger id="product-export-category" className="h-11 w-full rounded-xl" aria-label="Категория для экспорта">
+                      <SelectValue placeholder="Выберите категорию" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-sm text-muted-foreground">В категории товаров: {categoryProductCount}</p>
                 </div>
-                <div className="max-h-52 overflow-y-auto rounded-xl border border-border/70 p-2" role="group" aria-label="Товары для экспорта">
-                  {visibleProducts.map((product) => (
-                    <label key={product.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-secondary/60">
-                      <input type="checkbox" checked={selectedIds.includes(product.id)} onChange={() => toggleProduct(product.id)} disabled={pending} className="size-4 accent-primary" />
-                      <span className="min-w-0 truncate">{product.name}</span>
-                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">{categories.find((category) => category.id === product.categoryId)?.name}</span>
-                    </label>
-                  ))}
-                  {!visibleProducts.length ? <p className="px-2 py-4 text-center text-sm text-muted-foreground">Товары не найдены.</p> : null}
+              ) : null}
+
+              {scope === "selected" ? (
+                <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h4 className="font-medium">Товары для выгрузки</h4>
+                      <p className="mt-1 text-sm text-muted-foreground">Выбрано: {selectedIds.length}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={toggleVisibleProducts} disabled={!visibleProducts.length || pending}>
+                        {visibleAllSelected ? "Снять видимые" : "Выбрать видимые"}
+                      </Button>
+                      {selectedIds.length ? <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds([])} disabled={pending}>Очистить</Button> : null}
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input aria-label="Поиск товара для экспорта" type="search" value={productFilter} onChange={(event) => setProductFilter(event.target.value)} placeholder="Поиск по названию товара" disabled={pending} className="h-11 rounded-xl pl-10" />
+                  </div>
+                  <div className="max-h-64 overflow-y-auto rounded-xl border border-border/70" role="group" aria-label="Список товаров для экспорта">
+                    {visibleProducts.map((product) => (
+                      <label key={product.id} className="flex cursor-pointer items-center gap-3 border-b border-border/50 px-3 py-3 last:border-0 hover:bg-muted/60">
+                        <input type="checkbox" checked={selectedIds.includes(product.id)} onChange={() => toggleProduct(product.id)} disabled={pending} className="size-4 shrink-0 accent-primary" />
+                        <span className="min-w-0 flex-1 truncate">{product.name}</span>
+                        <Badge variant="outline" className="max-w-44 shrink-0 truncate">{productCategoryNames.get(product.categoryId) || "Без категории"}</Badge>
+                      </label>
+                    ))}
+                    {!visibleProducts.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Товары не найдены.</p> : null}
+                  </div>
+                </div>
+              ) : null}
+            </fieldset>
+
+            <div className="mt-6 flex flex-col gap-3 border-t border-border/70 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm leading-relaxed text-muted-foreground">Архив содержит файл YML и все доступные фотографии.</p>
+              <Button type="button" onClick={exportProducts} disabled={!canExport || pending} className="rounded-full">
+                {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Download data-icon="inline-start" aria-hidden="true" />}
+                Скачать ZIP
+              </Button>
+            </div>
+            {progress ? <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{progress}</p> : null}
+            {message ? <TransferMessage message={message} /> : null}
+          </TabsContent>
+
+          <TabsContent value="import" className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+            <div className="mb-5">
+              <h3 className="text-base font-semibold">Импорт из ZIP-архива</h3>
+              <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                В архиве должен быть один файл YML и фотографии JPEG, PNG, WebP или AVIF. Фотографии сохраняются в WebP; существующие товары обновляются, новые категории создаются автоматически.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="flex items-start gap-3">
+                <div className="rounded-lg bg-background p-2.5 text-foreground"><Upload aria-hidden="true" /></div>
+                <div>
+                  <label htmlFor="product-import-archive" className="font-medium">Выберите ZIP-файл</label>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">До 50 МБ · до 500 товаров · до 300 фото</p>
                 </div>
               </div>
+              <Input
+                id="product-import-archive"
+                ref={fileInputRef}
+                type="file"
+                accept=".zip,application/zip"
+                aria-label="ZIP-архив с товарами"
+                disabled={pending}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  if (file) void importArchive(file)
+                }}
+                className="min-h-11 w-full cursor-pointer rounded-xl file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium sm:max-w-sm"
+              />
+            </div>
+
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Каждый товар и его фотографии проверяются отдельно. Если часть данных отсутствует, остальные товары можно импортировать после просмотра списка пропусков.</p>
+
+            {progress ? <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{progress}</p> : null}
+
+            {pendingImport ? (
+              <Alert variant="destructive" className="mt-5 p-4">
+                <AlertCircle aria-hidden="true" />
+                <AlertTitle>Не будут добавлены {pendingImport.issues.length} товаров</AlertTitle>
+                <AlertDescription>
+                  <p className="mt-1">После подтверждения импортируются остальные {pendingImport.products.length} товаров.</p>
+                  <ProductIssueList issues={pendingImport.issues} />
+                </AlertDescription>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <Button type="button" onClick={() => void uploadAndImport(pendingImport.zip, pendingImport.products, pendingImport.issues)} disabled={pending} className="rounded-full">
+                    {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Check data-icon="inline-start" aria-hidden="true" />}
+                    Добавить остальные товары
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => { setPendingImport(null); setMessage({ tone: "info", text: "Импорт отменён. Товары не изменены." }) }} disabled={pending} className="rounded-full">Отмена</Button>
+                </div>
+              </Alert>
             ) : null}
-          </div>
-          <Button type="button" onClick={exportProducts} disabled={!canExport || pending} className="self-start">
-            {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Download data-icon="inline-start" aria-hidden="true" />}
-            Скачать ZIP с YML и фото
-          </Button>
-        </fieldset>
 
-        <div className="flex min-w-0 flex-col gap-3">
-          <h3 className="text-sm font-semibold">Импортировать ZIP</h3>
-          <p className="text-sm leading-relaxed text-muted-foreground">Выберите архив до 50 МБ с одним YML-файлом и фотографиями JPEG, PNG, WebP или AVIF. Поддерживаются цены в рублях; совпадающие товары обновляются, новые категории создаются автоматически.</p>
-          <Input
-            ref={fileInputRef}
-            type="file"
-            accept=".zip,application/zip"
-            aria-label="ZIP-архив с товарами"
-            disabled={pending}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0]
-              if (file) void importArchive(file)
-            }}
-            className="min-h-11 cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
-          />
-          <p className="text-xs leading-relaxed text-muted-foreground">Архив распаковывается в браузере. Фотографии проверяются, уменьшаются и сохраняются в хранилище сайта. До 500 товаров и 300 фотографий за один импорт.</p>
-          {progress ? <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{progress}</p> : null}
-        </div>
-      </div>
+            {pendingSave ? (
+              <Alert variant="destructive" className="mt-5 p-4">
+                <AlertCircle aria-hidden="true" />
+                <AlertTitle>Проверка нашла {pendingSave.issues.length} товаров с ошибками</AlertTitle>
+                <AlertDescription>
+                  <p className="mt-1">Если продолжить, будут сохранены {pendingSave.validIndexes ? pendingSave.validIndexes.length : pendingSave.products.length} корректных товаров; остальные пропускаются.</p>
+                  <ProductIssueList issues={pendingSave.issues} />
+                </AlertDescription>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <Button type="button" onClick={() => void confirmPendingSave()} disabled={pending} className="rounded-full">
+                    {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Check data-icon="inline-start" aria-hidden="true" />}
+                    Подтвердить импорт остальных
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => void cancelPendingSave()} disabled={pending} className="rounded-full">Отмена</Button>
+                </div>
+              </Alert>
+            ) : null}
 
-      {message ? (
-        <p className={`mt-5 flex items-start gap-2 rounded-xl border p-3 text-sm leading-relaxed ${message.tone === "error" ? "border-destructive/30 bg-destructive/5 text-destructive" : message.tone === "info" ? "border-border bg-secondary/50 text-foreground" : "border-primary/20 bg-primary/5 text-foreground"}`} role={message.tone === "error" ? "alert" : "status"} aria-live="polite">
-          {message.tone === "success" ? <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> : null}
-          {message.text}
-        </p>
-      ) : null}
-    </section>
+            {importIssues.length ? (
+              <Alert variant="destructive" className="mt-5 p-4">
+                <AlertCircle aria-hidden="true" />
+                <AlertTitle>Товары не прошли проверку</AlertTitle>
+                <AlertDescription>
+                  <p className="mt-1">Ни один товар из этой попытки не был добавлен.</p>
+                  <ProductIssueList issues={importIssues} />
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {message ? <TransferMessage message={message} /> : null}
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function TransferMessage({ message }: { message: NonNullable<Message> }) {
+  const isError = message.tone === "error"
+  const Icon = isError ? AlertCircle : message.tone === "success" ? Check : Info
+  return (
+    <Alert role={isError ? "alert" : "status"} aria-live="polite" variant={isError ? "destructive" : "default"} className={`mt-5 p-4 ${message.tone === "success" ? "border-primary/25 bg-primary/5" : ""}`}>
+      <Icon aria-hidden="true" />
+      <AlertDescription>{message.text}</AlertDescription>
+    </Alert>
   )
 }

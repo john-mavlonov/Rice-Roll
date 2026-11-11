@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/admin-auth"
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 import { deleteUnusedUpload } from "@/lib/media"
 import { slugify } from "@/lib/slug"
+import { productYmlImportFieldsSchema } from "@/lib/product-yml"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -14,26 +15,13 @@ export const dynamic = "force-dynamic"
 const MAX_IMPORT_PAYLOAD_BYTES = 4_000_000
 const uploadedImageUrl = z.string().regex(/^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i)
 const imageSchema = z.object({ url: uploadedImageUrl, alt: z.string().trim().min(1).max(180) }).strict()
-const productSchema = z.object({
-  slugHint: z.string().trim().max(120).optional().default(""),
-  name: z.string().trim().min(2).max(120),
-  categoryName: z.string().trim().min(2).max(80),
-  price: z.string().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/),
-  oldPrice: z.string().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/).nullable(),
-  shortDescription: z.string().trim().max(240),
-  description: z.string().trim().max(5000),
-  ingredients: z.string().trim().max(2000),
-  weightGrams: z.number().int().min(1).max(100_000).nullable(),
-  pieces: z.number().int().min(1).max(1000).nullable(),
-  status: z.enum(["ACTIVE", "OUT_OF_STOCK", "HIDDEN"]),
-  sortOrder: z.number().int().min(0).max(100_000).nullable(),
-  isNew: z.boolean(),
-  isPopular: z.boolean(),
-  isPromotion: z.boolean(),
-  images: z.array(imageSchema).max(8),
-}).strict()
-const importSchema = z.object({ products: z.array(productSchema).min(1).max(500) }).strict()
+const productSchema = productYmlImportFieldsSchema.extend({
+  images: z.array(imageSchema).max(8, "У товара может быть не более 8 фотографий"),
+})
+const importSchema = z.object({ products: z.array(z.unknown()).min(1).max(500) }).strict()
 const cleanupSchema = z.object({ uploadedUrls: z.array(uploadedImageUrl).max(500) }).strict()
+type ImportProduct = z.infer<typeof productSchema>
+type ImportIssue = { offerNumber: number; name: string; reasons: string[] }
 
 async function requireAdminResponse() {
   try {
@@ -60,7 +48,28 @@ function safeJson(text: string) {
 }
 
 function normalizeName(value: string) {
-  return value.trim().toLocaleLowerCase("ru-RU")
+  return value.trim().normalize("NFKC").replace(/\s+/g, " ").toLocaleLowerCase("ru-RU")
+}
+
+function uploadedUrlsFromProducts(products: unknown[]) {
+  const urls = new Set<string>()
+  for (const value of products) {
+    if (typeof value !== "object" || value === null || !("images" in value) || !Array.isArray(value.images)) continue
+    for (const image of value.images) {
+      if (typeof image !== "object" || image === null || !("url" in image) || typeof image.url !== "string") continue
+      if (uploadedImageUrl.safeParse(image.url).success) urls.add(image.url)
+    }
+  }
+  return [...urls]
+}
+
+function issueContext(value: unknown, index: number) {
+  const record = typeof value === "object" && value !== null ? value as Record<string, unknown> : {}
+  const offerNumber = typeof record.sourceOfferNumber === "number" && Number.isInteger(record.sourceOfferNumber)
+    ? record.sourceOfferNumber
+    : index + 1
+  const name = typeof record.name === "string" && record.name.trim() ? record.name.trim() : `Товар №${offerNumber}`
+  return { offerNumber, name }
 }
 
 function priceDecimal(value: string) {
@@ -97,25 +106,52 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Проверьте файл импорта." }, { status: 400 })
   }
 
-  const products = parsed.data.products
+  const inputProducts = parsed.data.products
+  const uploadedUrls = uploadedUrlsFromProducts(inputProducts)
   const duplicateKeys = new Set<string>()
-  for (const product of products) {
-    const key = slugify(product.slugHint || product.name) || "product"
-    if (duplicateKeys.has(key)) {
-      return NextResponse.json({ error: `В архиве повторяется товар «${product.name}».` }, { status: 400 })
-    }
-    duplicateKeys.add(key)
+  const accepted: Array<{ index: number; product: ImportProduct }> = []
+  const issues: ImportIssue[] = []
 
+  inputProducts.forEach((value, index) => {
+    const context = issueContext(value, index)
+    const productResult = productSchema.safeParse(value)
+    if (!productResult.success) {
+      issues.push({
+        ...context,
+        reasons: [...new Set(productResult.error.issues.map((issue) => issue.message))],
+      })
+      return
+    }
+
+    const product = productResult.data
+    const key = slugify(product.slugHint || product.name) || "product"
     const price = priceDecimal(product.price)
-    if (price.lessThanOrEqualTo(0)) {
-      return NextResponse.json({ error: `У товара «${product.name}» цена должна быть больше нуля.` }, { status: 400 })
-    }
+    const reasons: string[] = []
+    if (price.lessThanOrEqualTo(0)) reasons.push("Цена должна быть больше нуля")
     if (product.oldPrice && priceDecimal(product.oldPrice).lessThanOrEqualTo(price)) {
-      return NextResponse.json({ error: `Старая цена товара «${product.name}» должна быть больше текущей.` }, { status: 400 })
+      reasons.push("Старая цена должна быть больше текущей")
     }
+    if (duplicateKeys.has(key)) reasons.push("Товар с таким кодом или названием уже есть в архиве")
+
+    if (reasons.length) {
+      issues.push({ ...context, name: product.name, reasons })
+      return
+    }
+
+    duplicateKeys.add(key)
+    accepted.push({ index, product })
+  })
+
+  if (issues.length) {
+    const validIndexes = accepted.map(({ index }) => index)
+    if (!accepted.length) {
+      await Promise.allSettled(uploadedUrls.map(deleteUnusedUpload))
+      return NextResponse.json({ error: "Не найдено товаров с полным набором данных.", issues, validIndexes }, { status: 422 })
+    }
+    return NextResponse.json({ needsConfirmation: true, issues, validIndexes }, { status: 409, headers: { "Cache-Control": "no-store" } })
   }
 
-  const uploadedUrls = [...new Set(products.flatMap((product) => product.images.map((image) => image.url)))]
+  const products = accepted.map(({ product }) => product)
   const replacedImageUrls: string[] = []
 
   try {
@@ -179,7 +215,7 @@ export async function POST(request: Request) {
           name: item.name,
           slug,
           shortDescription: item.shortDescription || null,
-          description: item.description || item.shortDescription || item.name,
+          description: item.description,
           ingredients: item.ingredients || null,
           weightGrams: item.weightGrams,
           pieces: item.pieces,

@@ -85,17 +85,19 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <h1 className="font-serif mt-2 text-4xl tracking-tight">Товары</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Карточки меню, фотографии, цены и доступность.</p>
         </div>
-        {categories.length ? (
-          <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар" headerPosition="relative">
-            <ProductForm categories={categories} />
-          </AdminFormDialog>
-        ) : (
-          <Button nativeButton={false} render={<Link href="/admin/categories" />} className="rounded-full"><FolderPlus data-icon="inline-start" aria-hidden="true" />Создать категорию</Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ProductTransferPanel products={transferProducts} categories={categories} />
+          {categories.length ? (
+            <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар" headerPosition="relative">
+              <ProductForm categories={categories} />
+            </AdminFormDialog>
+          ) : (
+            <Button nativeButton={false} render={<Link href="/admin/categories" />} className="rounded-full"><FolderPlus data-icon="inline-start" aria-hidden="true" />Создать категорию</Button>
+          )}
+        </div>
       </header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
-      <ProductTransferPanel products={transferProducts} categories={categories} />
       {/* Форма поиска товаров */}
       <form action="/admin/products" className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">

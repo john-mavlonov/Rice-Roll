@@ -1,3 +1,5 @@
+import { z } from "zod"
+
 export type ProductYmlPicture = {
   path: string
   alt: string
@@ -23,24 +25,40 @@ export type ProductYmlExportItem = {
   images: ProductYmlPicture[]
 }
 
-export type ProductYmlImportItem = {
-  slugHint: string
-  name: string
-  categoryName: string
-  price: string
-  oldPrice: string | null
-  shortDescription: string
-  description: string
-  ingredients: string
-  weightGrams: number | null
-  pieces: number | null
-  sortOrder: number | null
-  status: "ACTIVE" | "OUT_OF_STOCK" | "HIDDEN"
-  isNew: boolean
-  isPopular: boolean
-  isPromotion: boolean
-  pictures: ProductYmlPicture[]
-}
+export const productYmlImportFieldsSchema = z.object({
+  sourceOfferNumber: z.number().int().min(1).max(500),
+  slugHint: z.string().trim().max(120, "Слишком длинный код товара").optional().default(""),
+  name: z.string().trim().min(2, "Не указано название товара").max(120, "Название товара длиннее 120 символов"),
+  categoryName: z.string().trim().min(2, "Не указана категория товара").max(80, "Название категории длиннее 80 символов"),
+  price: z.string().trim().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/, "Не указана или некорректно указана цена"),
+  oldPrice: z.string().trim().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/, "Некорректно указана старая цена").nullable(),
+  shortDescription: z.string().trim().max(240, "Короткое описание длиннее 240 символов"),
+  description: z.string().trim().min(5, "Не указано описание товара").max(5000, "Описание товара длиннее 5000 символов"),
+  ingredients: z.string().trim().max(2000, "Состав длиннее 2000 символов"),
+  weightGrams: z.number().int().min(1, "Вес должен быть больше нуля").max(100_000, "Вес превышает 100 000 г").nullable(),
+  pieces: z.number().int().min(1, "Количество штук должно быть больше нуля").max(1000, "Количество штук превышает 1000").nullable(),
+  sortOrder: z.number().int().min(0, "Порядок сортировки не может быть отрицательным").max(100_000, "Порядок сортировки слишком большой").nullable(),
+  status: z.enum(["ACTIVE", "OUT_OF_STOCK", "HIDDEN"]),
+  isNew: z.boolean(),
+  isPopular: z.boolean(),
+  isPromotion: z.boolean(),
+}).strict()
+
+export const productYmlImportSchema = productYmlImportFieldsSchema.extend({
+  pictures: z.array(z.object({ path: z.string().min(1), alt: z.string().trim().min(1).max(180) }).strict()).max(8, "У товара может быть не более 8 фотографий"),
+}).superRefine((product, context) => {
+  const price = Number(product.price.replace(",", "."))
+  if (!Number.isFinite(price) || price <= 0) {
+    context.addIssue({ code: "custom", path: ["price"], message: "Цена товара должна быть больше нуля" })
+  }
+  if (product.oldPrice && Number(product.oldPrice.replace(",", ".")) <= price) {
+    context.addIssue({ code: "custom", path: ["oldPrice"], message: "Старая цена должна быть больше текущей" })
+  }
+})
+
+export type ProductYmlImportItem = z.infer<typeof productYmlImportSchema>
+export type ProductYmlImportIssue = { offerNumber: number; name: string; reasons: string[] }
+export type ProductYmlImportResult = { products: ProductYmlImportItem[]; issues: ProductYmlImportIssue[] }
 
 function escapeXml(value: string) {
   return value.replace(/[<>&"']/g, (character) => {
@@ -166,7 +184,7 @@ function safePicturePath(value: string) {
   return path
 }
 
-export function parseProductYml(xml: string): ProductYmlImportItem[] {
+export function parseProductYml(xml: string): ProductYmlImportResult {
   if (xml.length > 3_000_000) throw new Error("Файл YML превышает допустимый размер 3 МБ.")
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error("YML не должен содержать DTD или внешние сущности.")
 
@@ -189,37 +207,53 @@ export function parseProductYml(xml: string): ProductYmlImportItem[] {
   if (!offers.length) throw new Error("В YML нет товаров для импорта.")
   if (offers.length > 500) throw new Error("За один раз можно импортировать не более 500 товаров.")
 
-  return offers.map((offer, index) => {
+  const products: ProductYmlImportItem[] = []
+  const issues: ProductYmlImportIssue[] = []
+
+  offers.forEach((offer, index) => {
+    const offerNumber = index + 1
     const name = childText(offer, "name") || childText(offer, "model")
     const categoryId = childText(offer, "categoryId")
     const categoryName = categoryNames.get(categoryId) || childText(offer, "category")
-    if (!name) throw new Error(`У товара №${index + 1} не указано название.`)
-    if (!categoryName) throw new Error(`Для товара «${name}» не найдена категория.`)
-
+    const reasons: string[] = []
     const params = new Map<string, string>()
+
     for (const param of Array.from(offer.getElementsByTagName("param"))) {
       const key = param.getAttribute("name")?.trim()
       if (key) params.set(key, param.textContent?.trim() ?? "")
     }
 
-    const pictures = Array.from(offer.getElementsByTagName("picture")).map((picture, pictureIndex) => ({
-      path: safePicturePath(picture.textContent ?? ""),
-      alt: params.get(`v0_image_alt_${pictureIndex + 1}`) || `${name} — фото ${pictureIndex + 1}`,
-    }))
-    if (pictures.length > 8) throw new Error(`У товара «${name}» больше 8 фотографий.`)
+    const pictures: ProductYmlPicture[] = []
+    for (const [pictureIndex, picture] of Array.from(offer.getElementsByTagName("picture")).entries()) {
+      try {
+        pictures.push({
+          path: safePicturePath(picture.textContent ?? ""),
+          alt: (params.get(`v0_image_alt_${pictureIndex + 1}`) || `${name || `Товар №${offerNumber}`} — фото ${pictureIndex + 1}`).slice(0, 180),
+        })
+      } catch (error) {
+        reasons.push(error instanceof Error ? error.message : "Некорректный путь к фотографии")
+      }
+    }
 
     const currencyId = childText(offer, "currencyId").toUpperCase()
     if (currencyId && currencyId !== "RUB") {
-      throw new Error(`У товара «${name}» указана валюта ${currencyId}; поддерживается только RUB.`)
+      reasons.push(`Указана валюта ${currencyId}; поддерживается только RUB`)
     }
 
     const status = params.get("v0_status")
     const available = offer.getAttribute("available")?.toLowerCase() !== "false"
-    const weight = readNumber(params.get("v0_weightGrams") || childText(offer, "weightGrams"))
-    const pieces = readNumber(params.get("v0_pieces") || childText(offer, "pieces"))
-    const sortOrder = readNumber(params.get("v0_sortOrder") || "")
+    const weightText = params.get("v0_weightGrams") || childText(offer, "weightGrams")
+    const piecesText = params.get("v0_pieces") || childText(offer, "pieces")
+    const sortOrderText = params.get("v0_sortOrder") || ""
+    const weight = readNumber(weightText)
+    const pieces = readNumber(piecesText)
+    const sortOrder = readNumber(sortOrderText)
+    if (weightText && weight === null) reasons.push("Некорректно указан вес")
+    if (piecesText && pieces === null) reasons.push("Некорректно указано количество штук")
+    if (sortOrderText && sortOrder === null) reasons.push("Некорректно указан порядок сортировки")
 
-    return {
+    const product = productYmlImportSchema.safeParse({
+      sourceOfferNumber: offerNumber,
       slugHint: params.get("v0_slug") || childText(offer, "vendorCode"),
       name,
       categoryName,
@@ -228,14 +262,28 @@ export function parseProductYml(xml: string): ProductYmlImportItem[] {
       shortDescription: params.get("v0_shortDescription") || childText(offer, "shortDescription"),
       description: childText(offer, "description"),
       ingredients: params.get("v0_ingredients") || childText(offer, "ingredients"),
-      weightGrams: weight === null ? null : Math.round(weight),
-      pieces: pieces === null ? null : Math.round(pieces),
-      sortOrder: sortOrder === null ? null : Math.round(sortOrder),
+      weightGrams: weight,
+      pieces,
+      sortOrder,
       status: status === "HIDDEN" || status === "OUT_OF_STOCK" || status === "ACTIVE" ? status : available ? "ACTIVE" : "OUT_OF_STOCK",
       isNew: readBoolean(params.get("v0_isNew") || childText(offer, "isNew")),
       isPopular: readBoolean(params.get("v0_isPopular") || childText(offer, "isPopular")),
       isPromotion: readBoolean(params.get("v0_isPromotion") || childText(offer, "isPromotion")),
       pictures,
+    })
+
+    if (!product.success) reasons.push(...product.error.issues.map((issue) => issue.message))
+    if (reasons.length) {
+      issues.push({
+        offerNumber,
+        name: name || `Товар №${offerNumber}`,
+        reasons: [...new Set(reasons)],
+      })
+      return
     }
+
+    if (product.success) products.push(product.data)
   })
+
+  return { products, issues }
 }
