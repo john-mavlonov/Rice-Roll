@@ -34,9 +34,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Требуется вход администратора." }, { status: 401 })
   }
 
-  // Не более 30 загрузок в минуту с одного адреса
-  const limit = consumeRateLimit(`upload:${getClientAddress(request.headers)}`, 30, 60_000)
-  // Если лимит превышен — отвечаем 429
+  const productImportUpload = request.headers.get("x-upload-purpose") === "product-import"
+  const maxUploads = productImportUpload ? 300 : 30
+  const limitKey = productImportUpload ? "product-import-upload" : "upload"
+  const limit = consumeRateLimit(`${limitKey}:${getClientAddress(request.headers)}`, maxUploads, 60_000)
   if (!limit.allowed) return NextResponse.json({ error: "Слишком много загрузок. Повторите позже." }, { status: 429 })
 
   // Данные формы с файлом
@@ -51,7 +52,9 @@ export async function POST(request: Request) {
   }
   const purpose = formData.get("purpose")
   const faviconUpload = purpose === "favicon"
-  if (purpose !== null && !faviconUpload) return NextResponse.json({ error: "Неизвестное назначение загрузки." }, { status: 400 })
+  const hasImportPurpose = purpose === "product-import"
+  if (purpose !== null && !faviconUpload && !hasImportPurpose) return NextResponse.json({ error: "Неизвестное назначение загрузки." }, { status: 400 })
+  if (hasImportPurpose !== productImportUpload) return NextResponse.json({ error: "Неизвестное назначение загрузки." }, { status: 400 })
 
   // Берём файл из поля "file"
   const file = formData.get("file")

@@ -10,6 +10,7 @@ import { AdminFormDialog } from "@/components/admin/admin-form-dialog"
 import { ConfirmActionForm } from "@/components/admin/confirm-action-form"
 // Форма создания и правки товара
 import { ProductForm } from "@/components/admin/product-form"
+import { ProductTransferPanel } from "@/components/admin/product-transfer-panel"
 // Бейдж
 import { Badge } from "@/components/ui/badge"
 // Кнопка
@@ -35,7 +36,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   // Поисковый запрос
   const query = params.q?.trim() ?? ""
   // Параллельно загружаем товары (с категорией и фото) и список категорий
-  const [rows, categories] = await Promise.all([
+  const [rows, categories, transferProducts] = await Promise.all([
     prisma.product.findMany({
       include: { category: { select: { id: true, name: true, slug: true } }, images: { orderBy: { sortOrder: "asc" } } },
       orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
@@ -43,6 +44,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       take: query ? 500 : 100,
     }),
     prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    prisma.product.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, categoryId: true } }),
   ])
   // Запрос в нижнем регистре для поиска без учёта регистра
   const searchTerm = query.toLocaleLowerCase("ru-RU")
@@ -93,6 +95,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       </header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
+      <ProductTransferPanel products={transferProducts} categories={categories} />
       {/* Форма поиска товаров */}
       <form action="/admin/products" className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">

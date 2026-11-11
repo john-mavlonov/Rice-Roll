@@ -31,7 +31,8 @@ function getUploadEndpoint() {
 async function sendImageUpload(form: FormData) {
   let response: Response
   try {
-    response = await fetch(getUploadEndpoint(), { method: "POST", body: form })
+    const headers = form.get("purpose") === "product-import" ? { "x-upload-purpose": "product-import" } : undefined
+    response = await fetch(getUploadEndpoint(), { method: "POST", body: form, headers })
   } catch {
     throw new Error("Не удалось подключиться к серверу загрузки. Проверьте соединение, HTTPS и настройки прокси сервера.")
   }
@@ -103,10 +104,11 @@ async function prepareUploadFile(file: File) {
 }
 
 // Отправляет сжатое изображение и возвращает его адрес
-export async function uploadAdminImage(file: File) {
+export async function uploadAdminImage(file: File, purpose?: "product-import") {
   const preparedFile = await prepareUploadFile(file)
   const form = new FormData()
   form.set("file", preparedFile)
+  if (purpose) form.set("purpose", purpose)
   return sendImageUpload(form)
 }
 
