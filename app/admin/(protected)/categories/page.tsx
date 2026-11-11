@@ -10,22 +10,35 @@ import { CategoryDisplaySettings } from "@/components/admin/category-display-set
 import { CategoryForm } from "@/components/admin/category-form"
 // Статусы категории
 import { Badge } from "@/components/ui/badge"
+import { AdminListPagination } from "@/components/admin/admin-list-pagination"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
 // Страница всегда строится заново, чтобы данные были свежими
 export const dynamic = "force-dynamic"
 // Параметры адреса: сообщения после действий
-type SearchParams = Promise<{ error?: string; saved?: string; deleted?: string }>
+type SearchParams = Promise<{ error?: string; saved?: string; deleted?: string; page?: string; perPage?: string }>
 
 // Страница управления категориями меню
 export default async function AdminCategoriesPage({ searchParams }: { searchParams: SearchParams }) {
-  // Читаем параметры адреса
+  // Читаем параметры адреса и ограниченный выбор размера страницы
   const params = await searchParams
-  // Категории и число рядов для главной загружаются параллельно
-  const [categories, settings] = await Promise.all([
-    prisma.category.findMany({ include: { _count: { select: { products: true } } }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+  const requestedPageSize = Number.parseInt(params.perPage ?? "10", 10)
+  const pageSize = ([10, 20, 50, 100] as const).find((size) => size === requestedPageSize) ?? 10
+  const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
+  const [categoryCount, settings, categoryOptions, previewCategories] = await Promise.all([
+    prisma.category.count(),
     prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryGridTemplateRows: true, homeCategoryGridAutoColumns: true, homeCategoryShape: true, homeCategoryShowText: true, homeCategoryShowArrow: true, homeCategoryHoverAnimation: true } }),
+    prisma.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
+    prisma.category.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], take: 6, select: { id: true, name: true, description: true, imageUrl: true } }),
   ])
+  const pageCount = Math.max(1, Math.ceil(categoryCount / pageSize))
+  const page = Math.min(requestedPage, pageCount)
+  const categories = await prisma.category.findMany({
+    include: { _count: { select: { products: true } } },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+  })
   return (
     <div>
       <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -35,7 +48,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Разделы меню, порядок показа и видимость.</p>
         </div>
         <div className="flex items-center gap-2">
-          <CategoryDisplaySettings initialGridTemplateRows={settings?.homeCategoryGridTemplateRows ?? "repeat(1, minmax(0, 1fr))"} initialGridAutoColumns={settings?.homeCategoryGridAutoColumns ?? "min(80vw, 24rem)"} initialShape={settings?.homeCategoryShape ?? "rectangle"} initialShowText={settings?.homeCategoryShowText ?? true} initialShowArrow={settings?.homeCategoryShowArrow ?? true} initialHoverAnimation={settings?.homeCategoryHoverAnimation ?? true} previewCategories={categories.filter((category) => category.isActive).slice(0, 6).map(({ id, name, description, imageUrl }) => ({ id, name, description, imageUrl }))} />
+          <CategoryDisplaySettings initialGridTemplateRows={settings?.homeCategoryGridTemplateRows ?? "repeat(1, minmax(0, 1fr))"} initialGridAutoColumns={settings?.homeCategoryGridAutoColumns ?? "min(80vw, 24rem)"} initialShape={settings?.homeCategoryShape ?? "rectangle"} initialShowText={settings?.homeCategoryShowText ?? true} initialShowArrow={settings?.homeCategoryShowArrow ?? true} initialHoverAnimation={settings?.homeCategoryHoverAnimation ?? true} previewCategories={previewCategories.map(({ id, name, description, imageUrl }) => ({ id, name, description, imageUrl }))} />
           <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию" overlayClassName="bg-background">
             <CategoryForm />
           </AdminFormDialog>
@@ -46,7 +59,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
           <p className="text-sm font-medium">Разделы меню</p>
-          <p className="text-xs text-muted-foreground">Разделов меню: {categories.length}</p>
+          <p className="text-xs text-muted-foreground">Разделов меню: {categoryCount}</p>
         </div>
         <div className="divide-y divide-border/70">
           {categories.map((category) => (
@@ -68,7 +81,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
                   categoryId={category.id}
                   categoryName={category.name}
                   productCount={category._count.products}
-                  categories={categories.filter((item) => item.id !== category.id).map(({ id, name }) => ({ id, name }))}
+                  categories={categoryOptions.filter((item) => item.id !== category.id)}
                 />
               </div>
             </article>
@@ -76,6 +89,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           {!categories.length ? <p className="px-6 py-14 text-center text-sm text-muted-foreground">Пока нет категорий. Добавьте первый раздел меню.</p> : null}
         </div>
       </section>
+      <AdminListPagination pathname="/admin/categories" page={page} pageCount={pageCount} pageSize={pageSize} totalItems={categoryCount} itemLabel="категорий" />
     </div>
   )
 }

@@ -17,8 +17,10 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 // Поле ввода
 import { Input } from "@/components/ui/input"
-// Клиент базы данных
+// Типы запросов и клиента базы данных
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
+import { AdminListPagination } from "@/components/admin/admin-list-pagination"
 // Серверное действие: удаление товара
 import { deleteProductAction } from "@/app/admin/actions"
 // Тип данных карточки товара
@@ -26,34 +28,59 @@ import type { ProductCardData } from "@/lib/storefront"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
-// Параметры адреса: поиск и сообщения
-type SearchParams = Promise<{ q?: string; error?: string; saved?: string; deleted?: string }>
+// Параметры адреса: поиск, страница, размер страницы и сообщения
+type SearchParams = Promise<{ q?: string; page?: string; perPage?: string; error?: string; saved?: string; deleted?: string }>
+const productInclude = {
+  category: { select: { id: true, name: true, slug: true } },
+  images: { orderBy: { sortOrder: "asc" } },
+} satisfies Prisma.ProductInclude
+const productOrderBy = [{ sortOrder: "asc" }, { updatedAt: "desc" }] satisfies Prisma.ProductOrderByWithRelationInput[]
+type AdminProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>
 
 // Страница управления товарами
 export default async function AdminProductsPage({ searchParams }: { searchParams: SearchParams }) {
   // Читаем параметры адреса
   const params = await searchParams
-  // Поисковый запрос
-  const query = params.q?.trim() ?? ""
-  // Параллельно загружаем товары (с категорией и фото) и список категорий
-  const [rows, categories, transferProducts] = await Promise.all([
-    prisma.product.findMany({
-      include: { category: { select: { id: true, name: true, slug: true } }, images: { orderBy: { sortOrder: "asc" } } },
-      orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
-      // При поиске берём больше товаров, чтобы отфильтровать в приложении
-      take: query ? 500 : 100,
-    }),
-    prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
-    prisma.product.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, categoryId: true } }),
+  // Поисковый запрос и ограниченный выбор размера страницы
+  const query = params.q?.trim().slice(0, 100) ?? ""
+  const requestedPageSize = Number.parseInt(params.perPage ?? "20", 10)
+  const pageSize = ([10, 20, 50, 100] as const).find((size) => size === requestedPageSize) ?? 20
+  const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
+  const [categories, totalCatalogCount] = await Promise.all([
+    prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, _count: { select: { products: true } } } }),
+    prisma.product.count(),
   ])
-  // Запрос в нижнем регистре для поиска без учёта регистра
-  const searchTerm = query.toLocaleLowerCase("ru-RU")
-  // Фильтруем по названию и составу
-  const filteredRows = query
-    ? rows.filter((product) => `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
-    : rows
-  // Приводим данные из базы к формату карточки (цены — строкой)
-  const products: ProductCardData[] = filteredRows.map((product) => ({
+
+  let count = query ? 0 : totalCatalogCount
+  let page = requestedPage
+  let pageCount = 1
+  let rows: AdminProductRow[] = []
+
+  if (query) {
+    // Отбираем совпадения по-русски без загрузки фотографий и полных карточек
+    const candidates = await prisma.product.findMany({ orderBy: productOrderBy, select: { id: true, name: true, ingredients: true } })
+    const searchTerm = query.toLocaleLowerCase("ru-RU")
+    const matchingIds = candidates
+      .filter((product) => `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
+      .map((product) => product.id)
+    count = matchingIds.length
+    pageCount = Math.max(1, Math.ceil(count / pageSize))
+    page = Math.min(requestedPage, pageCount)
+    const pageIds = matchingIds.slice((page - 1) * pageSize, page * pageSize)
+    rows = pageIds.length ? await prisma.product.findMany({ where: { id: { in: pageIds } }, include: productInclude, orderBy: productOrderBy }) : []
+  } else {
+    pageCount = Math.max(1, Math.ceil(count / pageSize))
+    page = Math.min(requestedPage, pageCount)
+    rows = await prisma.product.findMany({
+      include: productInclude,
+      orderBy: productOrderBy,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    })
+  }
+
+  // Приводим данные текущей страницы к формату карточки (цены — строкой)
+  const products: ProductCardData[] = rows.map((product) => ({
     id: product.id,
     name: product.name,
     slug: product.slug,
@@ -86,7 +113,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Карточки меню, фотографии, цены и доступность.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ProductTransferPanel products={transferProducts} categories={categories} />
+          <ProductTransferPanel productCount={totalCatalogCount} categories={categories.map(({ id, name, _count }) => ({ id, name, productCount: _count.products }))} />
           {categories.length ? (
             <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар" headerPosition="relative">
               <ProductForm categories={categories} />
@@ -99,11 +126,11 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
       {/* Форма поиска товаров */}
-      <form action="/admin/products" className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
+      <form action="/admin/products" className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><input type="hidden" name="perPage" value={pageSize} /><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
           <p className="text-sm font-medium">Каталог</p>
-          <p className="text-xs text-muted-foreground">Позиций меню: {products.length}</p>
+          <p className="text-xs text-muted-foreground">Позиций меню: {count}</p>
         </div>
         <div className="divide-y divide-border/70">
           {products.map((product) => (
@@ -141,6 +168,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           {!products.length ? <p className="px-6 py-14 text-center text-sm text-muted-foreground">Товары не найдены. Используйте кнопку «Добавить товар».</p> : null}
         </div>
       </section>
+      <AdminListPagination pathname="/admin/products" page={page} pageCount={pageCount} pageSize={pageSize} totalItems={count} itemLabel="товаров" filters={{ q: query || undefined }} />
     </div>
   )
 }

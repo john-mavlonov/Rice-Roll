@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import useSWR from "swr"
 import JSZip from "jszip"
 import { AlertCircle, ArrowLeftRight, Check, Download, Info, LoaderCircle, Search, Upload } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -15,7 +16,8 @@ import { uploadAdminImage } from "@/components/admin/image-fields"
 import { parseProductYml, type ProductYmlImportIssue, type ProductYmlImportItem } from "@/lib/product-yml"
 
 type TransferProduct = { id: string; name: string; categoryId: string }
-type TransferCategory = { id: string; name: string }
+type TransferCategory = { id: string; name: string; productCount: number }
+type ProductSelectionResult = { products: TransferProduct[]; total: number; page: number; pageCount: number }
 type Message = { tone: "success" | "error" | "info"; text: string } | null
 type ImportPayload = Omit<ProductYmlImportItem, "pictures"> & { images: { url: string; alt: string }[] }
 type PendingImport = { zip: JSZip; products: ProductYmlImportItem[]; issues: ProductYmlImportIssue[] }
@@ -50,8 +52,15 @@ function getAdminPath() {
   return document.getElementById("admin-brand-root")?.getAttribute("data-admin-path") || "/admin"
 }
 
-function getProductEndpoint(action: "export" | "import") {
+function getProductEndpoint(action: "export" | "import" | "selection") {
   return `${getAdminPath()}/api/admin/products/${action}`
+}
+
+async function fetchProductSelection(url: string): Promise<ProductSelectionResult> {
+  const response = await fetch(url, { cache: "no-store" })
+  const result = await response.json().catch(() => null) as (ProductSelectionResult & { error?: string }) | null
+  if (!response.ok || !result) throw new Error(result?.error || "Не удалось загрузить список товаров.")
+  return result
 }
 
 function getEntrySize(entry: JSZip.JSZipObject) {
@@ -174,7 +183,7 @@ function ProductIssueList({ issues }: { issues: ProductYmlImportIssue[] }) {
   )
 }
 
-export function ProductTransferPanel({ products, categories }: { products: TransferProduct[]; categories: TransferCategory[] }) {
+export function ProductTransferPanel({ productCount, categories }: { productCount: number; categories: TransferCategory[] }) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -183,6 +192,7 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "")
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [productFilter, setProductFilter] = useState("")
+  const [selectionPage, setSelectionPage] = useState(1)
   const [pending, setPending] = useState(false)
   const [progress, setProgress] = useState("")
   const [message, setMessage] = useState<Message>(null)
@@ -190,14 +200,12 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
   const [pendingSave, setPendingSave] = useState<PendingSave | null>(null)
   const [importIssues, setImportIssues] = useState<ProductYmlImportIssue[]>([])
 
-  const visibleProducts = useMemo(() => {
-    const query = productFilter.trim().toLocaleLowerCase("ru-RU")
-    if (!query) return products
-    return products.filter((product) => product.name.toLocaleLowerCase("ru-RU").includes(query))
-  }, [productFilter, products])
-
+  const selectionParams = new URLSearchParams({ page: String(selectionPage), q: productFilter.trim() })
+  const selectionKey = open && mode === "export" && scope === "selected" ? `${getProductEndpoint("selection")}?${selectionParams.toString()}` : null
+  const { data: selectionData, error: selectionError, isValidating: selectionLoading } = useSWR(selectionKey, fetchProductSelection, { keepPreviousData: true })
+  const visibleProducts = selectionData?.products ?? []
   const productCategoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories])
-  const categoryProductCount = products.filter((product) => product.categoryId === categoryId).length
+  const categoryProductCount = categories.find((category) => category.id === categoryId)?.productCount ?? 0
   const canExport = scope === "all" || (scope === "category" ? Boolean(categoryId) : selectedIds.length > 0)
 
   function handleOpenChange(nextOpen: boolean) {
@@ -209,6 +217,7 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
       setImportIssues([])
       setMessage(null)
       setProductFilter("")
+      setSelectionPage(1)
     }
     setOpen(nextOpen)
   }
@@ -520,7 +529,7 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
         <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
         Импорт / экспорт
       </DialogTrigger>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-[calc(100%-2rem)]">
+      <DialogContent className="flex h-[min(88dvh,56rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] min-w-0 max-w-4xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:w-[calc(100%-2rem)] sm:max-w-4xl">
         <DialogHeader className="shrink-0 border-b border-border/70 px-5 py-5 sm:px-7">
           <DialogTitle className="font-serif text-2xl tracking-tight">Перенос каталога</DialogTitle>
           <DialogDescription className="max-w-2xl text-sm leading-relaxed">
@@ -528,7 +537,7 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={mode} onValueChange={(value) => { if (value === "export" || value === "import") setMode(value) }} className="flex min-h-0 flex-1 flex-col gap-0">
+        <Tabs value={mode} onValueChange={(value) => { if (value === "export" || value === "import") setMode(value) }} className="flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden">
           <TabsList className="grid h-12 w-full shrink-0 grid-cols-2 rounded-none border-b border-border/70 bg-background p-1">
             <TabsTrigger value="export" className="gap-2 rounded-lg text-sm">
               <Download aria-hidden="true" />
@@ -540,35 +549,35 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="export" className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+          <TabsContent value="export" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold">Выберите, что выгрузить</h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">YML с фотографиями в WebP попадёт в один ZIP-архив.</p>
               </div>
-              <Badge variant="secondary">В каталоге {products.length} товаров</Badge>
+              <Badge variant="secondary">В каталоге {productCount} товаров</Badge>
             </div>
 
-            <fieldset className="flex flex-col gap-4">
+            <fieldset className="flex min-w-0 flex-col gap-4">
               <legend className="sr-only">Область экспорта</legend>
-              <div className="grid gap-3 md:grid-cols-3">
-                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "all" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"}`}>
+              <div className="grid min-w-0 gap-3 xl:grid-cols-3">
+                <label className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "all" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"}`}>
                   <input type="radio" name="product-export-scope" value="all" checked={scope === "all"} onChange={() => setScope("all")} disabled={pending} className="mt-1 size-4 accent-primary" />
-                  <span className="flex flex-col gap-1">
+                  <span className="flex min-w-0 flex-col gap-1 break-words">
                     <span className="font-medium">Все товары</span>
                     <span className="text-sm leading-relaxed text-muted-foreground">Весь каталог, включая скрытые и отсутствующие.</span>
                   </span>
                 </label>
-                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "category" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"} ${!categories.length ? "cursor-not-allowed opacity-60" : ""}`}>
+                <label className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "category" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"} ${!categories.length ? "cursor-not-allowed opacity-60" : ""}`}>
                   <input type="radio" name="product-export-scope" value="category" checked={scope === "category"} onChange={() => setScope("category")} disabled={!categories.length || pending} className="mt-1 size-4 accent-primary" />
-                  <span className="flex flex-col gap-1">
+                  <span className="flex min-w-0 flex-col gap-1 break-words">
                     <span className="font-medium">По категории</span>
                     <span className="text-sm leading-relaxed text-muted-foreground">Только выбранная категория.</span>
                   </span>
                 </label>
-                <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "selected" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"}`}>
-                  <input type="radio" name="product-export-scope" value="selected" checked={scope === "selected"} onChange={() => setScope("selected")} disabled={pending} className="mt-1 size-4 accent-primary" />
-                  <span className="flex flex-col gap-1">
+                <label className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${scope === "selected" ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/60"}`}>
+                  <input type="radio" name="product-export-scope" value="selected" checked={scope === "selected"} onChange={() => { setScope("selected"); setSelectionPage(1) }} disabled={pending} className="mt-1 size-4 accent-primary" />
+                  <span className="flex min-w-0 flex-col gap-1 break-words">
                     <span className="font-medium">Отдельные товары</span>
                     <span className="text-sm leading-relaxed text-muted-foreground">Найдите и отметьте позиции вручную.</span>
                   </span>
@@ -600,7 +609,7 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
                       <p className="mt-1 text-sm text-muted-foreground">Выбрано: {selectedIds.length}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={toggleVisibleProducts} disabled={!visibleProducts.length || pending}>
+                      <Button type="button" variant="outline" size="sm" onClick={toggleVisibleProducts} disabled={!visibleProducts.length || pending || selectionLoading}>
                         {visibleAllSelected ? "Снять видимые" : "Выбрать видимые"}
                       </Button>
                       {selectedIds.length ? <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds([])} disabled={pending}>Очистить</Button> : null}
@@ -608,34 +617,46 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
                   </div>
                   <div className="relative">
                     <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input aria-label="Поиск товара для экспорта" type="search" value={productFilter} onChange={(event) => setProductFilter(event.target.value)} placeholder="Поиск по названию товара" disabled={pending} className="h-11 rounded-xl pl-10" />
+                    <Input aria-label="Поиск товара для экспорта" type="search" value={productFilter} onChange={(event) => { setProductFilter(event.target.value); setSelectionPage(1) }} placeholder="Поиск по названию товара" disabled={pending} className="h-11 rounded-xl pl-10" />
                   </div>
-                  <div className="max-h-64 overflow-y-auto rounded-xl border border-border/70" role="group" aria-label="Список товаров для экспорта">
+                  <div className="max-h-64 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-border/70" role="group" aria-label="Список товаров для экспорта">
+                    {selectionLoading && !selectionData ? <p className="px-4 py-8 text-center text-sm text-muted-foreground" role="status">Загружаю товары…</p> : null}
+                    {selectionError ? <p className="px-4 py-8 text-center text-sm text-destructive" role="alert">{selectionError.message}</p> : null}
                     {visibleProducts.map((product) => (
-                      <label key={product.id} className="flex cursor-pointer items-center gap-3 border-b border-border/50 px-3 py-3 last:border-0 hover:bg-muted/60">
-                        <input type="checkbox" checked={selectedIds.includes(product.id)} onChange={() => toggleProduct(product.id)} disabled={pending} className="size-4 shrink-0 accent-primary" />
+                      <label key={product.id} className="flex min-w-0 cursor-pointer items-center gap-3 border-b border-border/50 px-3 py-3 last:border-0 hover:bg-muted/60">
+                        <input type="checkbox" checked={selectedIds.includes(product.id)} onChange={() => toggleProduct(product.id)} disabled={pending || selectionLoading} className="size-4 shrink-0 accent-primary" />
                         <span className="min-w-0 flex-1 truncate">{product.name}</span>
                         <Badge variant="outline" className="max-w-44 shrink-0 truncate">{productCategoryNames.get(product.categoryId) || "Без категории"}</Badge>
                       </label>
                     ))}
-                    {!visibleProducts.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Товары не найдены.</p> : null}
+                    {selectionData && !visibleProducts.length && !selectionError ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Товары не найдены.</p> : null}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>Найдено: {selectionData?.total ?? 0}</span>
+                    {selectionData && selectionData.pageCount > 1 ? (
+                      <div className="flex items-center gap-2">
+                        <Button type="button" size="sm" variant="outline" onClick={() => setSelectionPage((page) => Math.max(1, page - 1))} disabled={selectionData.page <= 1 || selectionLoading}>Назад</Button>
+                        <span className="tabular-nums">{selectionData.page} / {selectionData.pageCount}</span>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setSelectionPage((page) => Math.min(selectionData.pageCount, page + 1))} disabled={selectionData.page >= selectionData.pageCount || selectionLoading}>Дальше</Button>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
             </fieldset>
 
-            <div className="mt-6 flex flex-col gap-3 border-t border-border/70 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            {progress ? <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{progress}</p> : null}
+            {message ? <TransferMessage message={message} /> : null}
+            <div className="sticky bottom-0 -mx-4 mt-6 flex flex-col gap-3 border-t border-border/70 bg-popover/95 px-4 py-4 sm:-mx-7 sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <p className="text-sm leading-relaxed text-muted-foreground">Архив содержит файл YML и все доступные фотографии.</p>
               <Button type="button" onClick={exportProducts} disabled={!canExport || pending} className="rounded-full">
                 {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : <Download data-icon="inline-start" aria-hidden="true" />}
                 Скачать ZIP
               </Button>
             </div>
-            {progress ? <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{progress}</p> : null}
-            {message ? <TransferMessage message={message} /> : null}
           </TabsContent>
 
-          <TabsContent value="import" className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+          <TabsContent value="import" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-7 sm:py-5">
             <div className="mb-5">
               <h3 className="text-base font-semibold">Импорт из ZIP-архива</h3>
               <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
@@ -643,10 +664,10 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-              <div className="flex items-start gap-3">
-                <div className="rounded-lg bg-background p-2.5 text-foreground"><Upload aria-hidden="true" /></div>
-                <div>
+            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-muted/30 p-4 lg:flex-row lg:items-center lg:justify-between sm:p-5">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="shrink-0 rounded-lg bg-background p-2.5 text-foreground"><Upload aria-hidden="true" /></div>
+                <div className="min-w-0">
                   <label htmlFor="product-import-archive" className="font-medium">Выберите ZIP-файл</label>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">До 50 МБ · до 500 товаров · до 300 фото</p>
                 </div>
@@ -662,7 +683,7 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
                   const file = event.currentTarget.files?.[0]
                   if (file) void importArchive(file)
                 }}
-                className="min-h-11 w-full cursor-pointer rounded-xl file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium sm:max-w-sm"
+                className="min-h-11 w-full min-w-0 cursor-pointer rounded-xl file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium lg:max-w-sm"
               />
             </div>
 

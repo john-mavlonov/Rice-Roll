@@ -62,9 +62,9 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
   return (
     <div className="min-h-dvh min-w-0 overflow-x-clip bg-transparent text-foreground">
       {/* Боковая панель: видна только на широких экранах (lg и выше) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border/70 bg-card lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-border/70 bg-card lg:flex">
         {/* Логотип, название и переключатель темы */}
-        <div className="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/70 px-5 py-5">
           <Link href={adminPath} className="flex min-w-0 items-center gap-3" aria-label={`${storeName}, панель управления`}>
             {/* Логотип показываем, только если он задан */}
             {logoUrl ? <Image src={logoUrl} alt="" width={40} height={40} className="size-10 shrink-0 rounded-full object-cover" /> : null}
@@ -73,7 +73,7 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
           <ThemeToggle />
         </div>
         {/* Основное меню */}
-        <nav aria-label="Разделы панели" className="flex flex-1 flex-col gap-1 p-4 pt-6">
+        <nav aria-label="Разделы панели" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain p-4 pt-6 [scrollbar-width:thin]">
           {links.map(({ href, label, icon: Icon }) => {
             // «Обзор» активен только на точном совпадении, остальные — по началу пути
             const active = isActive(href)
@@ -81,7 +81,7 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
           })}
         </nav>
         {/* Низ панели: ссылка на витрину, имя администратора и выход */}
-        <div className="border-t border-border/70 p-4">
+        <div className="shrink-0 border-t border-border/70 p-4">
           <Link href="/" className="mb-2 flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"><ArrowUpRight aria-hidden="true" />Открыть витрину</Link>
           <p className="truncate px-3 pb-2 text-[11px] text-muted-foreground">{adminName}</p>
           <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start rounded-xl text-muted-foreground"><LogOut data-icon="inline-start" aria-hidden="true" />Выйти</Button></form>
