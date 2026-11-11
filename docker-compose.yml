@@ -8,6 +8,8 @@ services:
       args:
         # Публичный адрес сайта, например https://sushi.example.com
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost}
+        # Можно переопределить в .env для сервера с другой памятью
+        NEXT_BUILD_CPUS: ${NEXT_BUILD_CPUS:-1}
     env_file: .env
     environment:
       # База хранится в томе /data и переживает пересборку контейнера

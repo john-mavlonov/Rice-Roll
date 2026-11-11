@@ -1,6 +1,12 @@
 /** @type {import('next').NextConfig} */
 // Главный конфиг Next.js
+const nextBuildCpus = Number.parseInt(process.env.NEXT_BUILD_CPUS ?? "", 10)
+const buildWorkerConfig = Number.isSafeInteger(nextBuildCpus) && nextBuildCpus > 0
+  ? { experimental: { cpus: nextBuildCpus } }
+  : {}
+
 const nextConfig = {
+  ...buildWorkerConfig,
   // Скрываем заголовок X-Powered-By, чтобы не раскрывать технологию сервера
   poweredByHeader: false,
   // Настройки оптимизации изображений

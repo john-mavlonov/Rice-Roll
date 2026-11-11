@@ -29,6 +29,9 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 # Временная база только на время сборки, чтобы код не ругался на отсутствие DATABASE_URL
 ENV DATABASE_URL=file:/tmp/build.db
 ENV NEXT_TELEMETRY_DISABLED=1
+# Ограничиваем параллельность Next.js-сборки на серверах с небольшим объёмом памяти
+ARG NEXT_BUILD_CPUS=1
+ENV NEXT_BUILD_CPUS=$NEXT_BUILD_CPUS
 RUN pnpm build
 
 # ---------- Итоговый образ ----------
