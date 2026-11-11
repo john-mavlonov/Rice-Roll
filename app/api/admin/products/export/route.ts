@@ -1,5 +1,7 @@
 import { readFile, realpath } from "node:fs/promises"
 import path from "node:path"
+import type { Prisma } from "@prisma/client"
+import { z } from "zod"
 import JSZip from "jszip"
 import sharp from "sharp"
 import { NextResponse } from "next/server"
@@ -12,6 +14,14 @@ import { buildProductYml, type ProductYmlExportItem } from "@/lib/product-yml"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
+const exportSelectionSchema = z.object({
+  scope: z.enum(["all", "category", "selected"]),
+  categoryId: z.string().uuid().optional(),
+  productIds: z.array(z.string().uuid()).max(5_000).optional(),
+}).strict()
+type ExportSelection = z.infer<typeof exportSelectionSchema>
+const MAX_SELECTION_BODY_BYTES = 256_000
+
 function localImagePath(url: string, publicRoot: string) {
   if (!/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/.test(url) || url.includes("..")) return null
   const target = path.resolve(publicRoot, `.${url}`)
@@ -20,7 +30,7 @@ function localImagePath(url: string, publicRoot: string) {
   return target
 }
 
-export async function GET(request: Request) {
+async function authorizeProductExport(request: Request) {
   try {
     await requireAdmin()
   } catch {
@@ -29,24 +39,18 @@ export async function GET(request: Request) {
 
   const limit = consumeRateLimit(`product-export:${getClientAddress(request.headers)}`, 8, 60_000)
   if (!limit.allowed) return NextResponse.json({ error: "Слишком много экспортов. Повторите позже." }, { status: 429 })
+  return null
+}
 
-  const { searchParams } = new URL(request.url)
-  const scope = searchParams.get("scope") ?? "all"
-  if (!["all", "category", "selected"].includes(scope)) {
-    return NextResponse.json({ error: "Выберите товары для экспорта." }, { status: 400 })
-  }
-
-  let where: { categoryId?: string; id?: { in: string[] } } = {}
+async function createProductExport(request: Request, selection: ExportSelection) {
+  const scope = selection.scope
+  let where: Prisma.ProductWhereInput = {}
   if (scope === "category") {
-    const categoryId = searchParams.get("categoryId") ?? ""
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(categoryId)) {
-      return NextResponse.json({ error: "Выберите категорию." }, { status: 400 })
-    }
-    where = { categoryId }
+    if (!selection.categoryId) return NextResponse.json({ error: "Выберите категорию." }, { status: 400 })
+    where = { categoryId: selection.categoryId }
   }
   if (scope === "selected") {
-    const productIds = [...new Set(searchParams.getAll("productId"))]
-      .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+    const productIds = [...new Set(selection.productIds ?? [])]
     if (!productIds.length) return NextResponse.json({ error: "Выберите хотя бы один товар." }, { status: 400 })
     where = { id: { in: productIds } }
   }
@@ -143,4 +147,49 @@ export async function GET(request: Request) {
     console.error("[v0] Product export failed", error)
     return NextResponse.json({ error: "Не удалось сформировать архив товаров." }, { status: 500 })
   }
+}
+
+export async function GET(request: Request) {
+  const accessError = await authorizeProductExport(request)
+  if (accessError) return accessError
+
+  const searchParams = new URL(request.url).searchParams
+  const productIds = searchParams.getAll("productId")
+  const selection = exportSelectionSchema.safeParse({
+    scope: searchParams.get("scope") ?? "all",
+    ...(searchParams.has("categoryId") ? { categoryId: searchParams.get("categoryId") } : {}),
+    ...(productIds.length ? { productIds } : {}),
+  })
+  if (!selection.success) return NextResponse.json({ error: "Проверьте параметры экспорта." }, { status: 400 })
+  return createProductExport(request, selection.data)
+}
+
+export async function POST(request: Request) {
+  const accessError = await authorizeProductExport(request)
+  if (accessError) return accessError
+
+  const contentLength = Number(request.headers.get("content-length"))
+  if (Number.isFinite(contentLength) && contentLength > MAX_SELECTION_BODY_BYTES) {
+    return NextResponse.json({ error: "Список товаров для экспорта слишком большой." }, { status: 413 })
+  }
+
+  let text: string
+  try {
+    text = await request.text()
+  } catch {
+    return NextResponse.json({ error: "Не удалось прочитать выбор товаров." }, { status: 400 })
+  }
+  if (Buffer.byteLength(text, "utf8") > MAX_SELECTION_BODY_BYTES) {
+    return NextResponse.json({ error: "Список товаров для экспорта слишком большой." }, { status: 413 })
+  }
+
+  let body: unknown
+  try {
+    body = JSON.parse(text) as unknown
+  } catch {
+    return NextResponse.json({ error: "Некорректные параметры экспорта." }, { status: 400 })
+  }
+  const selection = exportSelectionSchema.safeParse(body)
+  if (!selection.success) return NextResponse.json({ error: "Проверьте параметры экспорта." }, { status: 400 })
+  return createProductExport(request, selection.data)
 }

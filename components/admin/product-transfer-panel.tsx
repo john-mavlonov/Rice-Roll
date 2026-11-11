@@ -106,10 +106,17 @@ export function ProductTransferPanel({ products, categories }: { products: Trans
     setMessage(null)
 
     try {
-      const params = new URLSearchParams({ scope })
-      if (scope === "category") params.set("categoryId", categoryId)
-      if (scope === "selected") selectedIds.forEach((id) => params.append("productId", id))
-      const response = await fetch(`${getProductEndpoint("export")}?${params.toString()}`, { cache: "no-store" })
+      const selection = {
+        scope,
+        ...(scope === "category" ? { categoryId } : {}),
+        ...(scope === "selected" ? { productIds: selectedIds } : {}),
+      }
+      const response = await fetch(getProductEndpoint("export"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(selection),
+        cache: "no-store",
+      })
       if (!response.ok) throw new Error(await readResponseError(response))
 
       const archive = await response.blob()
