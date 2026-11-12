@@ -2,7 +2,7 @@
 import Image from "next/image"
 import Link from "next/link"
 // Иконки поиска, сортировки и удаления
-import { FolderPlus, ListOrdered, Search, Trash2 } from "lucide-react"
+import { FolderPlus, ListChecks, ListOrdered, Search, Trash2 } from "lucide-react"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 // Диалог добавления и редактирования
@@ -14,7 +14,7 @@ import { ProductTransferPanel } from "@/components/admin/product-transfer-panel"
 // Бейдж
 import { Badge } from "@/components/ui/badge"
 // Кнопка
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 // Поле ввода
 import { Input } from "@/components/ui/input"
 // Типы запросов и клиента базы данных
@@ -116,6 +116,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Карточки меню, фотографии, цены и доступность.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href={`${adminPath}/products/bulk`} className={buttonVariants({ variant: "outline", className: "rounded-full" })}><ListChecks data-icon="inline-start" aria-hidden="true" />Массовое редактирование</Link>
           <Button nativeButton={false} render={<Link href={`${adminPath}/products/order`} />} variant="outline" className="rounded-full"><ListOrdered data-icon="inline-start" aria-hidden="true" />Порядок показа</Button>
           <ProductTransferPanel productCount={totalCatalogCount} categories={categories.map(({ id, name, _count }) => ({ id, name, productCount: _count.products }))} />
           {categories.length ? (
