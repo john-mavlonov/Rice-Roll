@@ -79,6 +79,8 @@ export const productFormSchema = z.object({
   price: z.string().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/, "Введите цену до копеек"),
   // Старая цена для скидки
   oldPrice: z.string().optional().default(""),
+  // Администраторская оценка для сортировки меню
+  rating: z.string().regex(/^(?:[0-4](?:[.,]\\d)?|5(?:[.,]0)?)$/, "Рейтинг должен быть от 0 до 5").optional().default("0"),
   // Категория блюда
   categoryId: uuid,
   // Статус: в продаже, нет в наличии или скрыт

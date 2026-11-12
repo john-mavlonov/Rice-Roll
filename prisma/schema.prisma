@@ -103,6 +103,8 @@ model Product {
   price            Decimal
   // Старая цена (для скидки)
   oldPrice         Decimal?
+  // Администраторская оценка для сортировки каталога
+  rating           Decimal        @default(0.00)
   // Статус товара
   status           ProductStatus  @default(ACTIVE)
   // Метка «Новинка»
@@ -365,6 +367,20 @@ model StoreSettings {
   createdAt                     DateTime @default(now())
   // Дата последнего изменения
   updatedAt                     DateTime @updatedAt
+}
+
+// Порядок категорий и товаров, применяемый при первом открытии меню
+model MenuDisplaySettings {
+  // Идентификатор единственной записи
+  id            String   @id @default("default")
+  // Список идентификаторов категорий по порядку в формате JSON
+  categoryOrder String   @default("[]")
+  // Сортировка товаров по категориям в формате JSON
+  categorySorts String   @default("{}")
+  // Общая сортировка или режим сортировки по категориям
+  globalSort    String   @default("newest")
+  // Дата последнего изменения
+  updatedAt     DateTime @updatedAt
 }
 
 // Настройки доставки (одна запись с id = "default")

@@ -11,6 +11,7 @@ import { getIntegrationConfig } from "@/lib/integrations"
 import { parseBannerCtaSettings, type BannerCtaSettings } from "@/lib/banner-cta"
 // Значения по умолчанию на случай пустой базы
 import { DEFAULT_BANNER, DEFAULT_DELIVERY_SETTINGS, DEFAULT_HOME_SECTIONS, DEFAULT_PAYMENT_SETTINGS, DEFAULT_STORE_SETTINGS } from "@/lib/site-config"
+import { getMenuProductOrderBy, orderMenuCategories, parseMenuDisplaySettings } from "@/lib/menu-display-order"
 
 // Какие связанные данные подгружать вместе с товаром
 const productInclude = {
@@ -361,54 +362,98 @@ const getCatalogUncached = async (options: {
       // Режим «акции»
       ...(options.sort === "offers" ? { isPromotion: true } : {}),
     }
-    // Порядок сортировки в зависимости от выбранного режима
-    const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "price-asc"
-        // Сначала дешёвые
-        ? [{ price: "asc" }, { sortOrder: "asc" }]
-      : options.sort === "price-desc"
-        // Сначала дорогие
-        ? [{ price: "desc" }, { sortOrder: "asc" }]
-        : options.sort === "new"
-        // Сначала новые
-        ? [{ createdAt: "desc" }, { sortOrder: "asc" }]
-        : options.sort === "popular"
-          // Сначала популярные
-          ? [{ isPopular: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
-          // По умолчанию — ручной порядок
-          : [{ sortOrder: "asc" }, { createdAt: "desc" }]
-    // Параллельно получаем товары, общее количество и категории
-    const [rows, total, categoryRows] = await Promise.all([
-      // Список товаров
-      prisma.product.findMany({
-        where,
-        include: productInclude,
-        orderBy,
-        // При поиске фильтруем в памяти, поэтому пропуск не нужен
-        skip: query ? undefined : (page - 1) * pageSize,
-        // При поиске берём до 500 записей, иначе одну страницу
-        take: query ? 500 : pageSize,
-      }),
-      // Общее количество (при поиске считаем позже в памяти)
-      query ? Promise.resolve(null) : prisma.product.count({ where }),
-      // Активные категории для фильтров
-      prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
-    ])
-    // Поисковая строка в нижнем регистре (русская локаль)
-    const searchTerm = query.toLocaleLowerCase("ru-RU")
-    // Поиск по названию и составу (регистронезависимый, работает для кириллицы)
-    const matchingRows = query
-      ? rows.filter((product) => `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
-      : rows
-    // Для поиска вручную режем нужную страницу
-    const pageRows = query ? matchingRows.slice((page - 1) * pageSize, page * pageSize) : matchingRows
 
-    // Возвращаем результат
+    if (options.sort) {
+      const orderBy: Prisma.ProductOrderByWithRelationInput[] = options.sort === "price-asc"
+          ? [{ price: "asc" }, { sortOrder: "asc" }]
+        : options.sort === "price-desc"
+          ? [{ price: "desc" }, { sortOrder: "asc" }]
+          : options.sort === "new"
+            ? [{ createdAt: "desc" }, { sortOrder: "asc" }]
+            : options.sort === "popular"
+              ? [{ isPopular: "desc" }, { sortOrder: "asc" }, { createdAt: "desc" }]
+              : [{ sortOrder: "asc" }, { createdAt: "desc" }]
+      const [rows, total, categoryRows] = await Promise.all([
+        prisma.product.findMany({
+          where,
+          include: productInclude,
+          orderBy,
+          skip: query ? undefined : (page - 1) * pageSize,
+          take: query ? 500 : pageSize,
+        }),
+        query ? Promise.resolve(null) : prisma.product.count({ where }),
+        prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+      ])
+      const searchTerm = query.toLocaleLowerCase("ru-RU")
+      const matchingRows = query
+        ? rows.filter((product) => `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm))
+        : rows
+      const pageRows = query ? matchingRows.slice((page - 1) * pageSize, page * pageSize) : matchingRows
+
+      return {
+        databaseReady: true,
+        products: pageRows.map(serializeProduct),
+        categories: categoryRows.map(serializeCategory),
+        total: total ?? matchingRows.length,
+        page,
+        pageSize,
+      }
+    }
+
+    const [categoryRows, savedSettings, total] = await Promise.all([
+      prisma.category.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+      prisma.menuDisplaySettings.findUnique({ where: { id: "default" }, select: { categoryOrder: true, categorySorts: true, globalSort: true } }),
+      prisma.product.count({ where }),
+    ])
+    const menuSettings = parseMenuDisplaySettings(savedSettings)
+    const categories = orderMenuCategories(categoryRows, menuSettings.categoryOrder)
+    let orderedIds: string[]
+
+    if (menuSettings.globalSort === "categories") {
+      const productGroups = await Promise.all(categories
+        .filter((category) => !options.categorySlug || category.slug === options.categorySlug)
+        .map((category) => prisma.product.findMany({
+          where: { ...where, categoryId: category.id },
+          select: { id: true },
+          orderBy: getMenuProductOrderBy(menuSettings.categorySorts[category.id] ?? "newest"),
+        })))
+      orderedIds = productGroups.flatMap((group) => group.map(({ id }) => id))
+    } else {
+      const products = await prisma.product.findMany({ where, select: { id: true }, orderBy: getMenuProductOrderBy(menuSettings.globalSort) })
+      orderedIds = products.map(({ id }) => id)
+    }
+
+    let matchingIds = orderedIds
+    let resultTotal = total
+    if (query) {
+      const candidateIds = orderedIds.slice(0, 500)
+      const candidates = candidateIds.length
+        ? await prisma.product.findMany({ where: { id: { in: candidateIds } }, select: { id: true, name: true, ingredients: true } })
+        : []
+      const candidatesById = new Map(candidates.map((product) => [product.id, product]))
+      const searchTerm = query.toLocaleLowerCase("ru-RU")
+      matchingIds = candidateIds.filter((id) => {
+        const product = candidatesById.get(id)
+        return product ? `${product.name} ${product.ingredients ?? ""}`.toLocaleLowerCase("ru-RU").includes(searchTerm) : false
+      })
+      resultTotal = matchingIds.length
+    }
+
+    const pageIds = matchingIds.slice((page - 1) * pageSize, page * pageSize)
+    const pageProducts = pageIds.length
+      ? await prisma.product.findMany({ where: { id: { in: pageIds } }, include: productInclude })
+      : []
+    const productsById = new Map(pageProducts.map((product) => [product.id, product]))
+    const orderedProducts = pageIds.flatMap((id) => {
+      const product = productsById.get(id)
+      return product ? [product] : []
+    })
+
     return {
       databaseReady: true,
-      products: pageRows.map(serializeProduct),
-      categories: categoryRows.map(serializeCategory),
-      // Общее количество: из базы или из найденного в памяти
-      total: total ?? matchingRows.length,
+      products: orderedProducts.map(serializeProduct),
+      categories: categories.map(serializeCategory),
+      total: resultTotal,
       page,
       pageSize,
     }
@@ -421,7 +466,7 @@ const getCatalogUncached = async (options: {
 }
 
 // Кэшированная версия каталога
-const getCachedCatalog = unstable_cache(getCatalogUncached, ["nami-catalog-v1"], storefrontCacheOptions)
+const getCachedCatalog = unstable_cache(getCatalogUncached, ["nami-catalog-v2"], storefrontCacheOptions)
 
 // Публичная функция каталога: кэш используется только при настроенной базе
 export async function getCatalog(options: Parameters<typeof getCatalogUncached>[0] = {}) {
@@ -484,15 +529,19 @@ export const getCategoryBySlug = unstable_cache(async (slug: string) => {
   if (!isDatabaseConfigured()) return { databaseReady: false, category: null, products: [] as ProductCardData[] }
   // Защищаемся от ошибок базы
   try {
-    // Ищем активную категорию
-    const category = await prisma.category.findFirst({ where: { slug, isActive: true } })
+    const [category, savedSettings] = await Promise.all([
+      prisma.category.findFirst({ where: { slug, isActive: true } }),
+      prisma.menuDisplaySettings.findUnique({ where: { id: "default" }, select: { categoryOrder: true, categorySorts: true, globalSort: true } }),
+    ])
     // Если категории нет — возвращаем пустой результат
     if (!category) return { databaseReady: true, category: null, products: [] as ProductCardData[] }
-    // Загружаем товары категории
+    const menuSettings = parseMenuDisplaySettings(savedSettings)
+    const sort = menuSettings.globalSort === "categories" ? menuSettings.categorySorts[category.id] ?? "newest" : menuSettings.globalSort
+    // Загружаем товары категории в настроенном порядке
     const products = await prisma.product.findMany({
       where: { categoryId: category.id, status: { in: ["ACTIVE", "OUT_OF_STOCK"] } },
       include: productInclude,
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      orderBy: getMenuProductOrderBy(sort),
     })
     // Возвращаем категорию и товары
     return { databaseReady: true, category: serializeCategory(category), products: products.map(serializeProduct) }

@@ -15,9 +15,10 @@ import type { ProductCardData } from "@/lib/storefront"
 
 // Вариант в списке категорий
 type CategoryOption = { id: string; name: string }
+type AdminProductData = ProductCardData & { rating?: string }
 
 // Форма создания и редактирования товара; без пропса product — режим создания
-export function ProductForm({ product, categories }: { product?: ProductCardData; categories: CategoryOption[] }) {
+export function ProductForm({ product, categories }: { product?: AdminProductData; categories: CategoryOption[] }) {
   return (
     // Форма вызывает серверное действие сохранения
     <form action={saveProductAction} className="space-y-5">
@@ -32,9 +33,10 @@ export function ProductForm({ product, categories }: { product?: ProductCardData
         <div className="md:col-span-2"><Label htmlFor={`short-${product?.id ?? "new"}`}>Короткое описание</Label><Input id={`short-${product?.id ?? "new"}`} name="shortDescription" maxLength={240} defaultValue={product?.shortDescription ?? ""} className="mt-2" placeholder="Одной фразой — чем блюдо особенное" /></div>
         <div className="md:col-span-2"><Label htmlFor={`description-${product?.id ?? "new"}`}>Описание</Label><Textarea id={`description-${product?.id ?? "new"}`} name="description" required minLength={5} maxLength={5000} defaultValue={product?.description ?? ""} className="mt-2 min-h-24" placeholder="Подробное описание блюда" /></div>
         <div className="md:col-span-2"><Label htmlFor={`ingredients-${product?.id ?? "new"}`}>Состав</Label><Textarea id={`ingredients-${product?.id ?? "new"}`} name="ingredients" maxLength={2000} defaultValue={product?.ingredients ?? ""} className="mt-2 min-h-20" placeholder="Рис, лосось, сливочный сыр…" /></div>
-        {/* Цена и старая цена (для скидки) */}
+        {/* Цена, старая цена и оценка для сортировки */}
         <div><Label htmlFor={`price-${product?.id ?? "new"}`}>Цена, ₽</Label><Input id={`price-${product?.id ?? "new"}`} name="price" inputMode="decimal" required defaultValue={product?.price ?? ""} className="mt-2" placeholder="690" /></div>
         <div><Label htmlFor={`old-price-${product?.id ?? "new"}`}>Старая цена, ₽</Label><Input id={`old-price-${product?.id ?? "new"}`} name="oldPrice" inputMode="decimal" defaultValue={product?.oldPrice ?? ""} className="mt-2" placeholder="790" /></div>
+        <div><Label htmlFor={`rating-${product?.id ?? "new"}`}>Рейтинг для сортировки, 0–5</Label><Input id={`rating-${product?.id ?? "new"}`} name="rating" type="number" min="0" max="5" step="0.1" defaultValue={product?.rating ?? "0"} className="mt-2" /></div>
         {/* Вес и количество штук */}
         <div><Label htmlFor={`weight-${product?.id ?? "new"}`}>Вес, г</Label><Input id={`weight-${product?.id ?? "new"}`} name="weightGrams" inputMode="numeric" defaultValue={product?.weightGrams ?? ""} className="mt-2" placeholder="280" /></div>
         <div><Label htmlFor={`pieces-${product?.id ?? "new"}`}>Количество штук</Label><Input id={`pieces-${product?.id ?? "new"}`} name="pieces" inputMode="numeric" defaultValue={product?.pieces ?? ""} className="mt-2" placeholder="8" /></div>

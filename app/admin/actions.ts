@@ -230,6 +230,8 @@ export async function saveProductAction(formData: FormData) {
     price: field(formData, "price"),
     // Старая цена
     oldPrice: field(formData, "oldPrice"),
+    // Администраторская оценка для сортировки
+    rating: field(formData, "rating") || "0",
     // Категория
     categoryId: field(formData, "categoryId"),
     // Статус
@@ -283,6 +285,7 @@ export async function saveProductAction(formData: FormData) {
     pieces: parsed.data.pieces ? Number.parseInt(parsed.data.pieces, 10) : null,
     price,
     oldPrice,
+    rating: decimal(parsed.data.rating),
     status: parsed.data.status,
     // Флажки переводим в true/false
     isNew: parsed.data.isNew === "on",

@@ -1,8 +1,8 @@
 // Ссылки между страницами
 import Image from "next/image"
 import Link from "next/link"
-// Иконки поиска и удаления
-import { FolderPlus, Search, Trash2 } from "lucide-react"
+// Иконки поиска, сортировки и удаления
+import { FolderPlus, ListOrdered, Search, Trash2 } from "lucide-react"
 // Сообщения об успехе и ошибках
 import { AdminFeedback } from "@/components/admin/admin-feedback"
 // Диалог добавления и редактирования
@@ -82,7 +82,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   }
 
   // Приводим данные текущей страницы к формату карточки (цены — строкой)
-  const products: ProductCardData[] = rows.map((product) => ({
+  const products: (ProductCardData & { rating: string })[] = rows.map((product) => ({
     id: product.id,
     name: product.name,
     slug: product.slug,
@@ -93,6 +93,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
     pieces: product.pieces,
     price: product.price.toString(),
     oldPrice: product.oldPrice?.toString() ?? null,
+    rating: product.rating.toString(),
     status: product.status,
     isNew: product.isNew,
     isPopular: product.isPopular,
@@ -115,6 +116,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Карточки меню, фотографии, цены и доступность.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button nativeButton={false} render={<Link href={`${adminPath}/products/order`} />} variant="outline" className="rounded-full"><ListOrdered data-icon="inline-start" aria-hidden="true" />Порядок показа</Button>
           <ProductTransferPanel productCount={totalCatalogCount} categories={categories.map(({ id, name, _count }) => ({ id, name, productCount: _count.products }))} />
           {categories.length ? (
             <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар" headerPosition="relative">
