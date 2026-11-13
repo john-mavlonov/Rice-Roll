@@ -77,7 +77,7 @@ export function ProductBulkFilters({ categories, value, disabled = false, loadin
             </Field>
             <Field>
               <FieldLabel htmlFor="bulk-product-status">Статус</FieldLabel>
-              <Select value={value.status} onValueChange={(status) => { if (status) onChange({ ...value, status: status as ProductBulkFilters["status"] }) }} disabled={disabled}>
+              <Select items={statusOptions} value={value.status} onValueChange={(status) => { if (status) onChange({ ...value, status: status as ProductBulkFilters["status"] }) }} disabled={disabled}>
                 <SelectTrigger id="bulk-product-status" className="h-10 w-full" aria-label="Фильтр по статусу">
                   <SelectValue />
                 </SelectTrigger>

@@ -48,17 +48,23 @@ const oldPriceModes: Array<{ value: OldPriceMode; label: string }> = [
   { value: "clear", label: "Очистить старую цену" },
 ]
 
+const tagModeOptions = [
+  { value: "keep", label: "Без изменений" },
+  { value: "enable", label: "Включить" },
+  { value: "disable", label: "Отключить" },
+] as const
+
 const tagLabels = {
   isNew: "Новинка",
   isPopular: "Хит",
   isPromotion: "Акция",
 } as const
 
-const statusLabels = {
-  ACTIVE: "В продаже",
-  OUT_OF_STOCK: "Нет в наличии",
-  HIDDEN: "Скрыт",
-} as const
+const statusOptions = [
+  { value: "ACTIVE", label: "В продаже" },
+  { value: "OUT_OF_STOCK", label: "Нет в наличии" },
+  { value: "HIDDEN", label: "Скрыт" },
+] as const
 
 const defaultEnabled = {
   name: false,
@@ -122,6 +128,10 @@ export function ProductBulkChangeForm({ categories, selectedCount, pending, onAp
   const [showValidation, setShowValidation] = useState(false)
 
   const categoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories])
+  const categorySelectItems = useMemo(() => categories.map((category) => ({
+    value: category.id,
+    label: `${category.name}${!category.isActive ? " · скрыта" : ""}`,
+  })), [categories])
   const compiled = useMemo(() => {
     const changes: Record<string, unknown> = {}
     const summary: string[] = []
@@ -144,7 +154,7 @@ export function ProductBulkChangeForm({ categories, selectedCount, pending, onAp
     }
     if (enabled.status) {
       changes.status = values.status
-      summary.push(`Статус: ${values.status ? statusLabels[values.status] : "не выбран"}`)
+      summary.push(`Статус: ${statusOptions.find((option) => option.value === values.status)?.label ?? "не выбран"}`)
     }
     if (enabled.weightGrams) {
       changes.weightGrams = values.weightGrams === "" ? null : Number(values.weightGrams)
@@ -245,27 +255,25 @@ export function ProductBulkChangeForm({ categories, selectedCount, pending, onAp
             <FieldLegend id="bulk-catalog-fields-title" variant="label" className="mb-0">Каталог и доступность</FieldLegend>
             <FieldGroup className="gap-3 lg:grid lg:grid-cols-2">
               <FieldChange id="bulk-category" label="Категория" enabled={enabled.categoryId} onEnabledChange={(checked) => updateEnabled("categoryId", checked)}>
-                <Select value={values.categoryId} onValueChange={(value) => updateValue("categoryId", value ?? "")} disabled={!enabled.categoryId}>
+                <Select items={categorySelectItems} value={values.categoryId} onValueChange={(value) => updateValue("categoryId", value ?? "")} disabled={!enabled.categoryId}>
                   <SelectTrigger id="bulk-category" className="w-full" aria-label="Новая категория">
                     <SelectValue placeholder="Выберите категорию" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.name}{!category.isActive ? " · скрыта" : ""}</SelectItem>)}
+                      {categorySelectItems.map((category) => <SelectItem key={category.value} value={category.value}>{category.label}</SelectItem>)}
                     </SelectGroup>
                   </SelectContent>
                 </Select>
               </FieldChange>
               <FieldChange id="bulk-status" label="Статус" enabled={enabled.status} onEnabledChange={(checked) => updateEnabled("status", checked)}>
-                <Select value={values.status} onValueChange={(value) => updateValue("status", (value ?? "") as typeof values.status)} disabled={!enabled.status}>
+                <Select items={statusOptions} value={values.status} onValueChange={(value) => updateValue("status", (value ?? "") as typeof values.status)} disabled={!enabled.status}>
                   <SelectTrigger id="bulk-status" className="w-full" aria-label="Новый статус">
                     <SelectValue placeholder="Выберите статус" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value="ACTIVE">В продаже</SelectItem>
-                      <SelectItem value="OUT_OF_STOCK">Нет в наличии</SelectItem>
-                      <SelectItem value="HIDDEN">Скрыт</SelectItem>
+                      {statusOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -278,15 +286,13 @@ export function ProductBulkChangeForm({ categories, selectedCount, pending, onAp
                 {(Object.keys(tagLabels) as Array<keyof typeof tagLabels>).map((tag) => (
                   <Field key={tag}>
                     <FieldLabel htmlFor={`bulk-tag-${tag}`}>{tagLabels[tag]}</FieldLabel>
-                    <Select value={tagModes[tag]} onValueChange={(value) => { if (value === "keep" || value === "enable" || value === "disable") setTagModes((current) => ({ ...current, [tag]: value })) }}>
+                    <Select items={tagModeOptions} value={tagModes[tag]} onValueChange={(value) => { if (value === "keep" || value === "enable" || value === "disable") setTagModes((current) => ({ ...current, [tag]: value })) }}>
                       <SelectTrigger id={`bulk-tag-${tag}`} className="w-full" aria-label={`Операция с меткой «${tagLabels[tag]}»`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          <SelectItem value="keep">Без изменений</SelectItem>
-                          <SelectItem value="enable">Включить</SelectItem>
-                          <SelectItem value="disable">Отключить</SelectItem>
+                          {tagModeOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
                         </SelectGroup>
                       </SelectContent>
                     </Select>
@@ -303,7 +309,7 @@ export function ProductBulkChangeForm({ categories, selectedCount, pending, onAp
             <FieldGroup className="gap-3 lg:grid lg:grid-cols-2">
               <FieldChange id="bulk-price" label="Цена" enabled={enabled.price} onEnabledChange={(checked) => updateEnabled("price", checked)} description="Снижение, которое уводит цену ниже нуля, будет отклонено целиком.">
                 <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
-                  <Select value={values.priceMode} onValueChange={(value) => { if (moneyModes.some((mode) => mode.value === value)) updateValue("priceMode", value as MoneyMode) }} disabled={!enabled.price}>
+                  <Select items={moneyModes} value={values.priceMode} onValueChange={(value) => { if (moneyModes.some((mode) => mode.value === value)) updateValue("priceMode", value as MoneyMode) }} disabled={!enabled.price}>
                     <SelectTrigger className="w-full" aria-label="Операция с ценой">
                       <SelectValue />
                     </SelectTrigger>
@@ -316,7 +322,7 @@ export function ProductBulkChangeForm({ categories, selectedCount, pending, onAp
               </FieldChange>
               <FieldChange id="bulk-old-price" label="Старая цена" enabled={enabled.oldPrice} onEnabledChange={(checked) => updateEnabled("oldPrice", checked)} description="Для отсутствующей старой цены процентные и суммовые операции оставляют поле пустым.">
                 <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
-                  <Select value={values.oldPriceMode} onValueChange={(value) => { if (oldPriceModes.some((mode) => mode.value === value)) updateValue("oldPriceMode", value as OldPriceMode) }} disabled={!enabled.oldPrice}>
+                  <Select items={oldPriceModes} value={values.oldPriceMode} onValueChange={(value) => { if (oldPriceModes.some((mode) => mode.value === value)) updateValue("oldPriceMode", value as OldPriceMode) }} disabled={!enabled.oldPrice}>
                     <SelectTrigger className="w-full" aria-label="Операция со старой ценой">
                       <SelectValue />
                     </SelectTrigger>
