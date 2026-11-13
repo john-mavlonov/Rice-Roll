@@ -223,14 +223,14 @@ export function CategoryDisplaySettings({
                     "grid h-52 gap-2 rounded-2xl border border-border bg-muted/40 p-2",
                     layoutMode === "horizontal"
                       ? "grid-flow-col snap-x snap-mandatory overflow-x-auto overscroll-x-contain overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                      : "grid-flow-row overflow-x-hidden overflow-y-auto overscroll-y-contain",
+                      : "grid-flow-row grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4 overflow-x-hidden overflow-y-auto overscroll-y-contain",
                   )}
                   style={layoutMode === "horizontal"
                     ? {
                         gridTemplateRows: rowsValid ? gridTemplateRows : fallbackGridTemplateRows,
                         gridAutoColumns: columnsValid ? gridAutoColumns : fallbackGridAutoColumns,
                       }
-                    : { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 9rem), 1fr))" }}
+                    : undefined}
                 >
                   {categories.map((category) => (
                     <div key={category.id} className={cn("home-category-card group relative flex min-w-0 items-end overflow-hidden rounded-xl bg-secondary", layoutMode === "horizontal" && "snap-start", previewMotion)}>

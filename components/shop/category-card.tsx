@@ -58,8 +58,8 @@ export function CategoryDisplay({ categories, displayMode, gridTemplateRows, gri
       tabIndex={isHorizontal ? 0 : undefined}
       data-category-shape={shape}
       data-category-display={displayMode}
-      className={cn("mt-7 grid min-w-0 gap-3 pb-2", isHorizontal ? "grid-flow-col snap-x snap-mandatory overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "grid-flow-row")}
-      style={isHorizontal ? { gridTemplateRows, gridAutoColumns } : { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
+      className={cn("mt-7 grid min-w-0 gap-3 pb-2", isHorizontal ? "grid-flow-col snap-x snap-mandatory overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "grid-flow-row grid-cols-2 sm:gap-5 md:grid-cols-3 xl:grid-cols-4")}
+      style={isHorizontal ? { gridTemplateRows, gridAutoColumns } : undefined}
     >
       {categories.map((category) => (
         <div key={category.id} className={cn("min-w-0", isHorizontal && "snap-start")}>
