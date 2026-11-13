@@ -26,6 +26,7 @@ export function MenuDisplayOrderForm({ categories, initialCategoryOrder, initial
   })
 
   const moveCategory = (categoryId: string, direction: -1 | 1) => {
+    setGlobalSort("categories")
     setCategoryOrder((currentOrder) => {
       const currentIndex = currentOrder.indexOf(categoryId)
       const nextIndex = currentIndex + direction
@@ -47,7 +48,7 @@ export function MenuDisplayOrderForm({ categories, initialCategoryOrder, initial
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 id="global-order-heading" className="text-base font-semibold">Общая сортировка</h2>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Применяется, пока покупатель не выбрал сортировку. В режиме «Сначала категории» товары выводятся группами в заданном ниже порядке.</p>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">Общая сортировка действует на весь каталог. Индивидуальный порядок категорий и сортировка внутри каждой категории применяются в режиме «Сначала категории»; изменение настроек ниже автоматически включит этот режим.</p>
             </div>
             <div className="w-full sm:max-w-md">
               <label htmlFor="menu-global-sort" className="mb-2 block text-xs font-medium">Порядок по умолчанию</label>
@@ -57,6 +58,13 @@ export function MenuDisplayOrderForm({ categories, initialCategoryOrder, initial
             </div>
           </div>
         </section>
+
+        {globalSort !== "categories" ? (
+          <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">Сейчас действует общая сортировка «{MENU_GLOBAL_SORT_OPTIONS.find((option) => option.value === globalSort)?.label ?? "по умолчанию"}». Порядок категорий и индивидуальные настройки ниже пока не влияют на каталог.</p>
+            <Button type="button" variant="outline" className="shrink-0" onClick={() => setGlobalSort("categories")}>Включить порядок категорий</Button>
+          </div>
+        ) : null}
 
         <section aria-labelledby="category-order-heading" className="overflow-hidden rounded-3xl border border-border/70 bg-card">
           <div className="flex flex-col gap-1 border-b border-border/70 px-5 py-4 sm:px-6">
@@ -84,7 +92,7 @@ export function MenuDisplayOrderForm({ categories, initialCategoryOrder, initial
                   </div>
                   <div className="w-full sm:max-w-sm">
                     <label htmlFor={`category-sort-${category.id}`} className="mb-2 block text-xs font-medium">Сортировка товаров</label>
-                    <select id={`category-sort-${category.id}`} value={categorySorts[category.id] ?? "newest"} onChange={(event) => setCategorySorts((current) => ({ ...current, [category.id]: event.target.value as MenuProductSort }))} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground">
+                    <select id={`category-sort-${category.id}`} value={categorySorts[category.id] ?? "newest"} onChange={(event) => { setGlobalSort("categories"); setCategorySorts((current) => ({ ...current, [category.id]: event.target.value as MenuProductSort })) }} className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground">
                       {MENU_PRODUCT_SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                   </div>

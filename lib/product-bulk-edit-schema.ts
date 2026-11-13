@@ -10,12 +10,23 @@ function uniqueValues(values: string[], context: z.RefinementCtx) {
   }
 }
 
+const priceFilterSchema = z.string().trim().max(11, "Цена не должна превышать 8 цифр и 2 знака после запятой.").refine(
+  (value) => value === "" || (/^\d{1,8}(?:[.,]\d{1,2})?$/.test(value) && Number(value.replace(",", ".")) <= 99_999_999.99),
+  "Укажите цену до 99 999 999,99 ₽.",
+)
+
 export const productBulkFiltersSchema = z.object({
   query: z.string().trim().max(100, "Поиск не должен превышать 100 символов.").default(""),
   categoryIds: z.array(uuidSchema).max(100, "Можно выбрать не более 100 категорий.").superRefine(uniqueValues).default([]),
   tags: z.array(productTagSchema).max(3).superRefine(uniqueValues).default([]),
   status: z.enum(["ALL", "ACTIVE", "OUT_OF_STOCK", "HIDDEN"]).default("ALL"),
-}).strict()
+  minPrice: priceFilterSchema.default(""),
+  maxPrice: priceFilterSchema.default(""),
+}).strict().superRefine((filters, context) => {
+  if (filters.minPrice && filters.maxPrice && Number(filters.minPrice.replace(",", ".")) > Number(filters.maxPrice.replace(",", "."))) {
+    context.addIssue({ code: "custom", path: ["maxPrice"], message: "Максимальная цена не может быть меньше минимальной." })
+  }
+})
 
 export type ProductBulkFilters = z.infer<typeof productBulkFiltersSchema>
 
@@ -24,6 +35,8 @@ export const EMPTY_PRODUCT_BULK_FILTERS: ProductBulkFilters = {
   categoryIds: [],
   tags: [],
   status: "ALL",
+  minPrice: "",
+  maxPrice: "",
 }
 
 const expectedCountSchema = z.number().int().min(1).max(10_000_000)

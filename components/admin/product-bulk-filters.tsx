@@ -54,13 +54,13 @@ export function ProductBulkFilters({ categories, value, disabled = false, loadin
     <Card>
       <CardHeader className="border-b border-border/70">
         <CardTitle className="font-medium">Отбор товаров</CardTitle>
-        <CardDescription>Фильтры применяются совместно. Для нескольких меток товар должен содержать каждую из них.</CardDescription>
+        <CardDescription>Фильтры применяются совместно; при выборе нескольких меток товар должен содержать каждую из них. Поиск проверяет название, описания и состав.</CardDescription>
       </CardHeader>
       <form onSubmit={(event) => { event.preventDefault(); onApply() }}>
         <CardContent className="flex flex-col gap-5 pt-4">
           <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
             <Field>
-              <FieldLabel htmlFor="bulk-product-search">Название товара</FieldLabel>
+              <FieldLabel htmlFor="bulk-product-search">Название, описание или состав</FieldLabel>
               <div className="relative">
                 <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -89,6 +89,36 @@ export function ProductBulkFilters({ categories, value, disabled = false, loadin
               </Select>
             </Field>
           </FieldGroup>
+
+          <FieldGroup className="gap-4 sm:grid sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="bulk-product-min-price">Цена от, ₽</FieldLabel>
+              <Input
+                id="bulk-product-min-price"
+                type="text"
+                inputMode="decimal"
+                value={value.minPrice}
+                onChange={(event) => onChange({ ...value, minPrice: event.target.value })}
+                placeholder="Не ниже"
+                maxLength={11}
+                disabled={disabled}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="bulk-product-max-price">Цена до, ₽</FieldLabel>
+              <Input
+                id="bulk-product-max-price"
+                type="text"
+                inputMode="decimal"
+                value={value.maxPrice}
+                onChange={(event) => onChange({ ...value, maxPrice: event.target.value })}
+                placeholder="Не выше"
+                maxLength={11}
+                disabled={disabled}
+              />
+            </Field>
+          </FieldGroup>
+          <p className="-mt-3 text-xs leading-relaxed text-muted-foreground">Границы диапазона включены. Оставьте поле пустым, чтобы не ограничивать цену.</p>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <FieldSet className="min-w-0 gap-2">

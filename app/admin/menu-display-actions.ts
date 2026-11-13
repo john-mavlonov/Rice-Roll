@@ -6,7 +6,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { getAdminPath } from "@/lib/admin-path"
 import { requireAdmin } from "@/lib/admin-auth"
-import { MENU_GLOBAL_SORT_KEYS, MENU_PRODUCT_SORT_KEYS, type MenuProductSort } from "@/lib/menu-display-order"
+import { MENU_GLOBAL_SORT_KEYS, MENU_PRODUCT_SORT_KEYS, orderMenuCategories, parseMenuDisplaySettings, type MenuProductSort } from "@/lib/menu-display-order"
 
 const menuProductSortSchema = z.enum(MENU_PRODUCT_SORT_KEYS)
 const menuDisplayFormSchema = z.object({
@@ -42,7 +42,10 @@ export async function saveMenuDisplayOrderAction(formData: FormData) {
   })
   if (!parsed.success) redirect(`${adminPath}/products/order?error=check-fields`)
 
-  const categories = await prisma.category.findMany({ select: { id: true } })
+  const [categories, existingSettings] = await Promise.all([
+    prisma.category.findMany({ select: { id: true, name: true, sortOrder: true } }),
+    prisma.menuDisplaySettings.findUnique({ where: { id: "default" }, select: { categoryOrder: true, categorySorts: true, globalSort: true } }),
+  ])
   const categoryIds = new Set(categories.map(({ id }) => id))
   const submittedIds = new Set(parsed.data.categoryOrder)
   const sortIds = Object.keys(parsed.data.categorySorts)
@@ -56,10 +59,16 @@ export async function saveMenuDisplayOrderAction(formData: FormData) {
   }
 
   const categorySorts = Object.fromEntries(categories.map(({ id }) => [id, parsed.data.categorySorts[id] ?? "newest"])) as Record<string, MenuProductSort>
+  const currentSettings = parseMenuDisplaySettings(existingSettings)
+  const currentCategoryOrder = orderMenuCategories(categories, currentSettings.categoryOrder).map(({ id }) => id)
+  const currentCategorySorts = Object.fromEntries(categories.map(({ id }) => [id, currentSettings.categorySorts[id] ?? "newest"]))
+  const categorySettingsChanged =
+    JSON.stringify(parsed.data.categoryOrder) !== JSON.stringify(currentCategoryOrder) ||
+    JSON.stringify(categorySorts) !== JSON.stringify(currentCategorySorts)
   const data = {
     categoryOrder: JSON.stringify(parsed.data.categoryOrder),
     categorySorts: JSON.stringify(categorySorts),
-    globalSort: parsed.data.globalSort,
+    globalSort: categorySettingsChanged ? "categories" : parsed.data.globalSort,
   }
 
   await prisma.menuDisplaySettings.upsert({

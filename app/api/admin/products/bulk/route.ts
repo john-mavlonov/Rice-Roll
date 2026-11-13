@@ -37,6 +37,8 @@ export async function GET(request: Request) {
     categoryIds: searchParams.getAll("category"),
     tags: searchParams.getAll("tag"),
     status: searchParams.get("status") ?? "ALL",
+    minPrice: searchParams.get("minPrice") ?? "",
+    maxPrice: searchParams.get("maxPrice") ?? "",
   })
   const pageValue = Number.parseInt(searchParams.get("page") ?? "1", 10)
   const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? Math.min(pageValue, 1_000_000) : 1

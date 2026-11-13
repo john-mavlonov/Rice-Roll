@@ -40,8 +40,10 @@ function column(alias: "p" | null, name: string) {
   return Prisma.raw(alias ? `"${alias}"."${name}"` : `"${name}"`)
 }
 
-function lowerNameExpression(alias: "p" | null) {
-  let expression = Prisma.sql`LOWER(${column(alias, "name")})`
+type SearchableProductField = "name" | "shortDescription" | "description" | "ingredients"
+
+function lowerTextExpression(alias: "p" | null, field: SearchableProductField) {
+  let expression = Prisma.sql`LOWER(${column(alias, field)})`
   for (let index = 0; index < cyrillicUpper.length; index += 1) {
     expression = Prisma.sql`REPLACE(${expression}, ${cyrillicUpper[index]}, ${cyrillicLower[index]})`
   }
@@ -67,9 +69,19 @@ function buildFilterWhere(filters: ProductBulkFilters, alias: "p" | null): Prism
     conditions.push(Prisma.sql`${column(alias, tag)} = 1`)
   }
 
+  if (filters.minPrice) {
+    conditions.push(Prisma.sql`${column(alias, "price")} >= CAST(${filters.minPrice.replace(",", ".")} AS NUMERIC)`)
+  }
+  if (filters.maxPrice) {
+    conditions.push(Prisma.sql`${column(alias, "price")} <= CAST(${filters.maxPrice.replace(",", ".")} AS NUMERIC)`)
+  }
+
   if (filters.query) {
     const query = escapeLike(filters.query.toLocaleLowerCase("ru-RU"))
-    conditions.push(Prisma.sql`${lowerNameExpression(alias)} LIKE ${`%${query}%`} ESCAPE '\\'`)
+    const pattern = `%${query}%`
+    const fields: SearchableProductField[] = ["name", "shortDescription", "description", "ingredients"]
+    const searchConditions = fields.map((field) => Prisma.sql`${lowerTextExpression(alias, field)} LIKE ${pattern} ESCAPE '\\'`)
+    conditions.push(Prisma.sql`(${Prisma.join(searchConditions, " OR ")})`)
   }
 
   return conditions.length ? Prisma.sql`(${Prisma.join(conditions, " AND ")})` : Prisma.sql`1 = 1`

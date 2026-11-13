@@ -41,6 +41,8 @@ const tagLabels: Array<{ key: "isNew" | "isPopular" | "isPromotion"; label: stri
 
 function buildListUrl(adminPath: string, filters: ProductBulkFilters, page: number) {
   const params = new URLSearchParams({ q: filters.query, status: filters.status, page: String(page) })
+  if (filters.minPrice) params.set("minPrice", filters.minPrice)
+  if (filters.maxPrice) params.set("maxPrice", filters.maxPrice)
   filters.categoryIds.forEach((id) => params.append("category", id))
   filters.tags.forEach((tag) => params.append("tag", tag))
   return `${adminPath}/api/admin/products/bulk?${params.toString()}`
@@ -100,6 +102,8 @@ export function ProductBulkEditor({ adminPath, categories, initialPage, totalCat
       categoryIds: [...draftFilters.categoryIds],
       tags: [...draftFilters.tags],
       status: draftFilters.status,
+      minPrice: draftFilters.minPrice.trim(),
+      maxPrice: draftFilters.maxPrice.trim(),
     })
     setPage(1)
   }
