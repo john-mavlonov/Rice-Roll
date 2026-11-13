@@ -45,19 +45,24 @@ export function CategoryCard({ category, shape, showText, showArrow, hoverAnimat
   )
 }
 
-export function CategoryCarousel({ categories, gridTemplateRows, gridAutoColumns, shape, showText, showArrow, hoverAnimation }: { categories: CategoryCardData[]; gridTemplateRows: string; gridAutoColumns: string; shape: CategoryShape; showText: boolean; showArrow: boolean; hoverAnimation: boolean }) {
+export type CategoryDisplayMode = "horizontal" | "vertical"
+
+export function CategoryDisplay({ categories, displayMode, gridTemplateRows, gridAutoColumns, shape, showText, showArrow, hoverAnimation }: { categories: CategoryCardData[]; displayMode: CategoryDisplayMode; gridTemplateRows: string; gridAutoColumns: string; shape: CategoryShape; showText: boolean; showArrow: boolean; hoverAnimation: boolean }) {
+  const isHorizontal = displayMode === "horizontal"
+
   return (
     <div
       role="region"
       aria-label="Категории товаров"
-      aria-roledescription="карусель"
-      tabIndex={0}
+      aria-roledescription={isHorizontal ? "карусель" : undefined}
+      tabIndex={isHorizontal ? 0 : undefined}
       data-category-shape={shape}
-      className="mt-7 grid grid-flow-col snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{ gridTemplateRows, gridAutoColumns }}
+      data-category-display={displayMode}
+      className={cn("mt-7 grid min-w-0 gap-3 pb-2", isHorizontal ? "grid-flow-col snap-x snap-mandatory overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "grid-flow-row")}
+      style={isHorizontal ? { gridTemplateRows, gridAutoColumns } : { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
     >
       {categories.map((category) => (
-        <div key={category.id} className="min-w-0 snap-start">
+        <div key={category.id} className={cn("min-w-0", isHorizontal && "snap-start")}>
           <CategoryCard category={category} shape={shape} showText={showText} showArrow={showArrow} hoverAnimation={hoverAnimation} />
         </div>
       ))}

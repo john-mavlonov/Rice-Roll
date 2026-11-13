@@ -1071,6 +1071,7 @@ export async function saveHomeSectionsAction(formData: FormData) {
 export async function saveCategoryDisplaySettingsAction(formData: FormData) {
   await requireAdmin()
   const adminPath = await getAdminPath()
+  const displayMode = z.enum(["horizontal", "vertical"]).safeParse(field(formData, "homeCategoryDisplayMode"))
   const gridTemplateRows = z.string().trim().min(1).max(160).safeParse(field(formData, "homeCategoryGridTemplateRows"))
   const gridAutoColumns = z.string().trim().min(1).max(160).safeParse(field(formData, "homeCategoryGridAutoColumns"))
   const shape = z.enum(["rectangle", "square"]).safeParse(field(formData, "homeCategoryShape"))
@@ -1078,6 +1079,7 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
   const showArrow = z.enum(["true", "false"]).safeParse(field(formData, "homeCategoryShowArrow"))
   const hoverAnimation = z.enum(["true", "false"]).safeParse(field(formData, "homeCategoryHoverAnimation"))
   if (
+    !displayMode.success ||
     !gridTemplateRows.success ||
     !gridAutoColumns.success ||
     !isSafeGridCssValue(gridTemplateRows.data) ||
@@ -1090,6 +1092,7 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
     return redirectAdminAction(`${adminPath}/categories?error=check-fields`)
   }
 
+  const homeCategoryDisplayMode = displayMode.data
   const homeCategoryGridTemplateRows = gridTemplateRows.data
   const homeCategoryGridAutoColumns = gridAutoColumns.data
   const homeCategoryShape = shape.data
@@ -1098,8 +1101,8 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
   const homeCategoryHoverAnimation = hoverAnimation.data === "true"
   await prisma.storeSettings.upsert({
     where: { id: "default" },
-    create: { id: "default", homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape, homeCategoryShowText, homeCategoryShowArrow, homeCategoryHoverAnimation },
-    update: { homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape, homeCategoryShowText, homeCategoryShowArrow, homeCategoryHoverAnimation },
+    create: { id: "default", homeCategoryDisplayMode, homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape, homeCategoryShowText, homeCategoryShowArrow, homeCategoryHoverAnimation },
+    update: { homeCategoryDisplayMode, homeCategoryGridTemplateRows, homeCategoryGridAutoColumns, homeCategoryShape, homeCategoryShowText, homeCategoryShowArrow, homeCategoryHoverAnimation },
   })
 
   refreshStorefront()

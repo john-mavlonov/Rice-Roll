@@ -28,7 +28,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
   const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
   const [categoryCount, settings, categoryOptions, previewCategories, adminPath] = await Promise.all([
     prisma.category.count(),
-    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryGridTemplateRows: true, homeCategoryGridAutoColumns: true, homeCategoryShape: true, homeCategoryShowText: true, homeCategoryShowArrow: true, homeCategoryHoverAnimation: true } }),
+    prisma.storeSettings.findUnique({ where: { id: "default" }, select: { homeCategoryDisplayMode: true, homeCategoryGridTemplateRows: true, homeCategoryGridAutoColumns: true, homeCategoryShape: true, homeCategoryShowText: true, homeCategoryShowArrow: true, homeCategoryHoverAnimation: true } }),
     prisma.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     prisma.category.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], take: 6, select: { id: true, name: true, description: true, imageUrl: true } }),
     getAdminPath(),
@@ -50,7 +50,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Разделы меню, порядок показа и видимость.</p>
         </div>
         <div className="flex items-center gap-2">
-          <CategoryDisplaySettings initialGridTemplateRows={settings?.homeCategoryGridTemplateRows ?? "repeat(1, minmax(0, 1fr))"} initialGridAutoColumns={settings?.homeCategoryGridAutoColumns ?? "min(80vw, 24rem)"} initialShape={settings?.homeCategoryShape ?? "rectangle"} initialShowText={settings?.homeCategoryShowText ?? true} initialShowArrow={settings?.homeCategoryShowArrow ?? true} initialHoverAnimation={settings?.homeCategoryHoverAnimation ?? true} previewCategories={previewCategories.map(({ id, name, description, imageUrl }) => ({ id, name, description, imageUrl }))} />
+          <CategoryDisplaySettings initialLayoutMode={settings?.homeCategoryDisplayMode ?? "horizontal"} initialGridTemplateRows={settings?.homeCategoryGridTemplateRows ?? "repeat(1, minmax(0, 1fr))"} initialGridAutoColumns={settings?.homeCategoryGridAutoColumns ?? "min(80vw, 24rem)"} initialShape={settings?.homeCategoryShape ?? "rectangle"} initialShowText={settings?.homeCategoryShowText ?? true} initialShowArrow={settings?.homeCategoryShowArrow ?? true} initialHoverAnimation={settings?.homeCategoryHoverAnimation ?? true} previewCategories={previewCategories.map(({ id, name, description, imageUrl }) => ({ id, name, description, imageUrl }))} />
           <AdminFormDialog mode="create" title="Новая категория" description="Создайте раздел, чтобы сгруппировать блюда в меню." triggerLabel="Добавить категорию" overlayClassName="bg-background">
             <CategoryForm />
           </AdminFormDialog>

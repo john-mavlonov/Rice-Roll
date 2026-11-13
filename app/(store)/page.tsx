@@ -4,8 +4,8 @@ import type { Metadata } from "next"
 import Link from "next/link"
 // Иконка перехода к разделу
 import { ArrowRight, Check, Clock3, HeartHandshake, Leaf } from "lucide-react"
-// Горизонтальная карусель категорий
-import { CategoryCarousel } from "@/components/shop/category-card"
+// Карточки категорий с выбранным способом показа
+import { CategoryDisplay } from "@/components/shop/category-card"
 // Сетка карточек товаров
 import { ProductGrid } from "@/components/shop/product-grid"
 // Большой баннер главной
@@ -73,7 +73,7 @@ export default async function HomePage() {
     sections.set("categories", (
       <section id="categories" key="categories" className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10" style={sectionSpacing("categories")}>
         <SectionHeading eyebrow="НАЙДИТЕ СВОЁ" title={sectionLabel("categories", "С чего начнём?")} href="/catalog" linkLabel="Всё меню" />
-        <CategoryCarousel categories={categoryResult.categories} gridTemplateRows={context.settings.homeCategoryGridTemplateRows} gridAutoColumns={context.settings.homeCategoryGridAutoColumns} shape={context.settings.homeCategoryShape === "square" ? "square" : "rectangle"} showText={context.settings.homeCategoryShowText} showArrow={context.settings.homeCategoryShowArrow} hoverAnimation={context.settings.homeCategoryHoverAnimation} />
+        <CategoryDisplay categories={categoryResult.categories} displayMode={context.settings.homeCategoryDisplayMode === "vertical" ? "vertical" : "horizontal"} gridTemplateRows={context.settings.homeCategoryGridTemplateRows} gridAutoColumns={context.settings.homeCategoryGridAutoColumns} shape={context.settings.homeCategoryShape === "square" ? "square" : "rectangle"} showText={context.settings.homeCategoryShowText} showArrow={context.settings.homeCategoryShowArrow} hoverAnimation={context.settings.homeCategoryHoverAnimation} />
       </section>
     ))
   }

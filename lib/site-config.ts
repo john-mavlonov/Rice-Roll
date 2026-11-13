@@ -18,6 +18,8 @@ export const DEFAULT_STORE_SETTINGS = {
   aboutText: "Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.",
   // Количество рядов категорий на главной странице
   homeCategoryRows: 1,
+  // Горизонтальная прокрутка категорий или вертикальная сетка
+  homeCategoryDisplayMode: "horizontal",
   // CSS grid-template-rows категорий на главной странице
   homeCategoryGridTemplateRows: "repeat(1, minmax(0, 1fr))",
   // CSS grid-auto-columns категорий на главной странице

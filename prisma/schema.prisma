@@ -238,6 +238,8 @@ model StoreSettings {
   aboutText                     String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
   // Количество рядов категорий на главной странице (legacy-настройка)
   homeCategoryRows              Int      @default(1)
+  // Способ показа категорий на главной странице
+  homeCategoryDisplayMode       String   @default("horizontal")
   // CSS grid-template-rows для категорий на главной странице
   homeCategoryGridTemplateRows  String   @default("repeat(1, minmax(0, 1fr))")
   // CSS grid-auto-columns для категорий на главной странице
