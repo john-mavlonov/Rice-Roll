@@ -81,7 +81,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Cata
       ) : (
         <>
           {/* Горизонтальный список категорий (полоса прокрутки скрыта) */}
-          <nav aria-label="Категории меню" className="flex gap-2 overflow-x-auto py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <nav aria-label="Категории меню" className="flex flex-nowrap gap-2 overflow-x-auto py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-x-visible">
             <CategoryPill href="/catalog" active={!categorySlug} label="Всё меню" />
             {catalog.categories.map((category) => <CategoryPill key={category.id} href={`/catalog?category=${encodeURIComponent(category.slug)}${sort ? `&sort=${encodeURIComponent(sort)}` : ""}`} active={categorySlug === category.slug} label={category.name} />)}
           </nav>
