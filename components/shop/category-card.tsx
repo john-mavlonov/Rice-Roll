@@ -10,7 +10,7 @@ import { cn } from "cn"
 export type CategoryCardData = {
   id: string
   name: string
-  // Часть адреса: /catalog/<slug>
+  // Slug для фильтра категории на странице /catalog
   slug: string
   description: string | null
   imageUrl: string | null
@@ -27,7 +27,7 @@ export function CategoryCard({ category, shape, showText, showArrow, hoverAnimat
     : ""
 
   return (
-    <Link href={`/catalog/${category.slug}`} aria-label={!showText ? category.name : undefined} className={cn("home-category-card group relative flex w-full overflow-hidden rounded-[1.4rem] bg-secondary", motionClasses)}>
+    <Link href={`/catalog?category=${encodeURIComponent(category.slug)}`} aria-label={!showText ? category.name : undefined} className={cn("home-category-card group relative flex w-full overflow-hidden rounded-[1.4rem] bg-secondary", motionClasses)}>
       {category.imageUrl && <Image src={category.imageUrl} alt="" fill sizes={shape === "square" ? "(max-width: 640px) 72vw, 288px" : "(max-width: 640px) 80vw, 384px"} className={cn("object-cover", hoverAnimation && "transition-transform duration-700 group-hover:scale-105 group-active:scale-[1.02] motion-reduce:transition-none")} />}
       {(showText || showArrow) && <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />}
       {(showText || showArrow) && (
