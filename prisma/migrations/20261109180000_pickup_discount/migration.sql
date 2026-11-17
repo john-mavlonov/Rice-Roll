@@ -1,0 +1,2 @@
+ALTER TABLE "DeliverySettings" ADD COLUMN "pickupDiscountPercent" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Order" ADD COLUMN "discountAmount" DECIMAL NOT NULL DEFAULT 0.00;

@@ -1,7 +1,6 @@
 [Unit]
 Description=NAMI Sushi storefront
-After=network.target postgresql.service
-Wants=postgresql.service
+After=network.target
 
 [Service]
 Type=simple
@@ -19,7 +18,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/nami-sushi/public/uploads
+ReadWritePaths=/opt/nami-sushi/public/uploads /var/lib/nami-sushi
 
 [Install]
 WantedBy=multi-user.target

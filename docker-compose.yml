@@ -1,0 +1,50 @@
+# Запуск сайта одной командой: docker compose up -d --build
+# Все настройки берутся из файла .env рядом с этим файлом (шаблон: .env.example).
+services:
+  # Само приложение (Next.js + SQLite)
+  app:
+    build:
+      context: .
+      args:
+        # Публичный адрес сайта, например https://sushi.example.com
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost}
+        # Можно переопределить в .env для сервера с другой памятью
+        NEXT_BUILD_CPUS: ${NEXT_BUILD_CPUS:-1}
+    env_file: .env
+    environment:
+      # База хранится в томе /data и переживает пересборку контейнера
+      DATABASE_URL: file:/data/nami.db
+    volumes:
+      - nami-data:/data
+      - nami-uploads:/app/public/uploads
+    restart: unless-stopped
+    # Наружу порт не открываем: к приложению ходит только Caddy
+    expose:
+      - "3000"
+
+  # Обратный прокси: принимает запросы на 80/443 и сам получает HTTPS-сертификат
+  caddy:
+    image: caddy:2
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      # Домен сайта. Для работы по IP без HTTPS укажите :80
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  # База данных SQLite
+  nami-data:
+  # Загруженные в админке фотографии
+  nami-uploads:
+  # Выпущенные сертификаты HTTPS (не удаляйте, иначе упрётесь в лимиты Let's Encrypt)
+  caddy-data:
+  caddy-config:

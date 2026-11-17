@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.vercel
+.env*
+!.env.example
+prisma/*.db
+prisma/*.db-journal
+public/uploads
+user_read_only_context
+v0_plans
+tsconfig.tsbuildinfo
+npm-debug.log*
+*.zip

@@ -1,91 +1,211 @@
+// Тип Prisma для описания заказа из базы
 import type { Prisma } from "@prisma/client"
-import { escapeHtml, formatPrice } from "@/lib/format"
+// Форматирование цены в рубли
+import { formatPrice } from "@/lib/format"
+// Получение настроек интеграций (токен бота, чат, шаблон)
+import { getIntegrationConfig, type IntegrationConfig } from "@/lib/integrations"
+import { getStoreContext } from "@/lib/storefront"
+// Шаблон сообщения и функция подстановки значений
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
+// Какие связанные данные подгружать вместе с заказом: позиции, отсортированные по названию
 const orderWithItems = {
+  // Позиции заказа по алфавиту
   items: { orderBy: { productName: "asc" as const } },
 }
 
+// Тип заказа вместе с его позициями
 type OrderForNotification = Prisma.OrderGetPayload<{ include: typeof orderWithItems }>
+// Тип рабочих настроек Telegram
+type TelegramConfig = {
+  token: string
+  chatId: string
+  orderTemplate: string
+  orderNotificationsEnabled: boolean
+  transport: IntegrationConfig["telegramTransport"]
+  workerUrl: string | null
+  workerSecret: string | null
+}
 
+// Тип ответа Telegram API
 type TelegramApiResponse = {
   ok?: boolean
   description?: string
+  error_code?: number
   result?: { username?: string; first_name?: string }
 }
 
-function telegramConfig() {
-  const token = process.env.TELEGRAM_BOT_TOKEN?.trim()
-  const chatId = process.env.TELEGRAM_CHAT_ID?.trim()
-  return token && chatId ? { token, chatId } : null
+export class TelegramApiError extends Error {
+  constructor(readonly telegramStatusCode: number, message: string) {
+    super(message)
+    this.name = "TelegramApiError"
+  }
 }
 
-export function isTelegramConfigured() {
-  return Boolean(telegramConfig())
+export class TelegramTransportError extends Error {
+  constructor(readonly transport: IntegrationConfig["telegramTransport"], readonly errorType: string) {
+    super("The selected Telegram transport could not be reached.")
+    this.name = "TelegramTransportError"
+  }
 }
 
-async function telegramRequest<T extends TelegramApiResponse>(method: string, body?: Record<string, unknown>) {
-  const config = telegramConfig()
-  if (!config) throw new Error("Telegram notification is not configured")
+// Возвращает настройки Telegram или null, если они не заполнены
+async function telegramConfig(): Promise<TelegramConfig | null> {
+  const integrations = await getIntegrationConfig()
+  const token = integrations.telegramBotToken?.trim()
+  const chatId = integrations.telegramChatId?.trim()
+  const workerUrl = integrations.telegramWorkerUrl
+  const workerSecret = integrations.telegramWorkerSecret
+  if (!token || !chatId) return null
+  if (integrations.telegramTransport === "CLOUDFLARE_WORKER" && (!workerUrl || !workerSecret)) return null
+  return {
+    token,
+    chatId,
+    orderTemplate: integrations.telegramOrderTemplate,
+    orderNotificationsEnabled: integrations.telegramOrderNotificationsEnabled,
+    transport: integrations.telegramTransport,
+    workerUrl,
+    workerSecret,
+  }
+}
 
-  const response = await fetch(`https://api.telegram.org/bot${config.token}/${method}`, {
-    method: body ? "POST" : "GET",
-    headers: body ? { "content-type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-    signal: AbortSignal.timeout(8000),
-  })
+// Универсальный запрос к Telegram Bot API через выбранный транспорт
+async function telegramRequest<T extends TelegramApiResponse>(config: TelegramConfig, method: string, body?: Record<string, unknown>) {
+  const viaWorker = config.transport === "CLOUDFLARE_WORKER"
+  const requestUrl = viaWorker
+    ? new URL("/telegram", config.workerUrl!).toString()
+    : `https://api.telegram.org/bot${config.token}/${method}`
+  const requestBody = viaWorker
+    ? JSON.stringify({ botToken: config.token, method, body })
+    : body ? JSON.stringify(body) : undefined
+  const requestHeaders = new Headers()
+  if (viaWorker) {
+    requestHeaders.set("content-type", "application/json")
+    requestHeaders.set("authorization", `Bearer ${config.workerSecret}`)
+  } else if (body) {
+    requestHeaders.set("content-type", "application/json")
+  }
+  let response: Response
+
+  try {
+    response = await fetch(requestUrl, {
+      method: viaWorker || body ? "POST" : "GET",
+      headers: requestHeaders,
+      body: requestBody,
+      cache: "no-store",
+      signal: AbortSignal.timeout(viaWorker ? 12000 : 8000),
+    })
+  } catch (error) {
+    throw new TelegramTransportError(config.transport, error instanceof Error ? error.name : "UnknownError")
+  }
+
   const data = await response.json().catch(() => null) as T | null
   if (!response.ok || !data?.ok) {
-    const status = response.status
-    throw new Error(`Telegram API returned status ${status}`)
+    const statusCode = typeof data?.error_code === "number" ? data.error_code : response.status
+    const description = data?.description?.replaceAll(config.token, "[токен скрыт]").trim()
+    throw new TelegramApiError(statusCode, description || `HTTP ${response.status}`)
   }
   return data
 }
 
+
+// Проверяет подключение бота (кнопка «Проверить» в админке)
 export async function testTelegramConnection() {
-  const config = telegramConfig()
-  if (!config) return { configured: false, botName: null as string | null }
-  const result = await telegramRequest<TelegramApiResponse>("getMe")
+  // Берём настройки
+  const config = await telegramConfig()
+  // Если не настроено — сообщаем об этом
+  if (!config) return { configured: false, botName: null as string | null, orderNotificationsEnabled: false }
+  // Запрашиваем у Telegram информацию о боте
+  const result = await telegramRequest<TelegramApiResponse>(config, "getMe")
+  // Имя бота
   const firstName = result.result?.first_name ?? ""
+  // Username бота с @
   const username = result.result?.username ? `@${result.result.username}` : ""
-  return { configured: true, botName: [firstName, username].filter(Boolean).join(" ") || "Бот подключён" }
+  // Возвращаем статус и название бота
+  return { configured: true, botName: [firstName, username].filter(Boolean).join(" ") || "Бот подключён", orderNotificationsEnabled: config.orderNotificationsEnabled }
 }
 
+// Отправляет уведомление о новом заказе в Telegram
 export async function sendTelegramOrder(order: OrderForNotification) {
-  const config = telegramConfig()
-  if (!config) throw new Error("Telegram notification is not configured")
+  const config = await telegramConfig()
+  if (!config || !config.orderNotificationsEnabled) return false
+  const { settings } = await getStoreContext()
 
-  const fulfillment = order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"
-  const payment = order.paymentMethod === "TRANSFER" ? "Перевод" : "Наличные при самовывозе"
-  const lines = [
-    `<b>Новый заказ ${escapeHtml(order.orderNumber)}</b>`,
-    `${fulfillment} · ${payment}`,
-    `Имя: ${escapeHtml(order.customerName)}`,
-    `Телефон: ${escapeHtml(order.phone)}`,
-  ]
-
-  if (order.address) lines.push(`Адрес: ${escapeHtml(order.address)}`)
-  if (order.distanceKm) lines.push(`Расстояние: ${escapeHtml(order.distanceKm.toString())} км`)
-  if (order.outOfZone) lines.push("⚠️ Адрес за пределами обычной зоны доставки")
-  lines.push("", "<b>Состав заказа</b>")
-  for (const item of order.items) {
-    lines.push(`${escapeHtml(item.productName)} × ${item.quantity} — ${escapeHtml(formatPrice(item.lineTotal.toString()))}`)
+  // Готовим значения для переменных шаблона
+  const values: TelegramOrderTemplateValues = {
+    // Номер заказа
+    order_number: order.orderNumber,
+    // Имя клиента
+    customer_name: order.customerName,
+    // Телефон
+    phone: order.phone,
+    // Список товаров построчно, либо прочерк
+    products: order.items.length
+      ? order.items.map((item) => `• ${item.productName} × ${item.quantity} — ${formatPrice(item.lineTotal.toString())}`).join("\n")
+      : "—",
+    // Стоимость товаров до скидки
+    subtotal: formatPrice(order.subtotal.toString()),
+    // Скидка при самовывозе
+    pickup_discount: Number(order.discountAmount.toString()) > 0 ? `−${formatPrice(order.discountAmount.toString())}` : "—",
+    // Стоимость доставки
+    delivery_price: formatPrice(order.deliveryFee.toString()),
+    // Итоговая сумма
+    total_price: formatPrice(order.total.toString()),
+    // Адрес или прочерк
+    address: order.address?.trim() || "—",
+    // Понятное название способа оплаты
+    payment_method: order.paymentMethod === "TRANSFER" ? "Перевод" : "Наличные при самовывозе",
+    // Понятное название способа получения
+    fulfillment: order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз",
+    // Предзаказ с датой и временем в часовом поясе магазина
+    preorder: order.scheduledFor ? `Да, ${new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: settings.timeZone }).format(order.scheduledFor)}` : "Нет",
+    // Комментарий или прочерк
+    comment: order.comment?.trim() || "—",
+    // Расстояние в километрах, если оно рассчитано
+    distance: order.distanceKm === null
+      ? "—"
+      : `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(Number(order.distanceKm.toString()))} км`,
+    // Пометка, если адрес вне зоны доставки
+    out_of_zone: order.outOfZone ? "Да — адрес за пределами обычной зоны доставки" : "Нет",
   }
-  if (order.comment) lines.push("", `Комментарий: ${escapeHtml(order.comment)}`)
-  lines.push("", `Сумма: <b>${escapeHtml(formatPrice(order.total.toString()))}</b>`)
+  // Подставляем значения в шаблон
+  const rendered = renderTelegramOrderTemplate(config.orderTemplate || DEFAULT_TELEGRAM_ORDER_TEMPLATE, values).trim()
+  // Пустое сообщение отправлять нельзя
+  if (!rendered) throw new Error("Telegram order template produced an empty message")
+  // Если адрес не удалось проверить автоматически — добавляем предупреждение
+  const manualReviewNote = order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW"
+    ? "\n\nАдрес не проверен автоматически — требуется ручная проверка."
+    : ""
+  // Обрезаем текст до лимита Telegram (4096 символов)
+  const text = Array.from(`${rendered}${manualReviewNote}`).slice(0, 4096).join("")
 
-  await telegramRequest<TelegramApiResponse>("sendMessage", {
+  // Отправляем сообщение в чат
+  await telegramRequest<TelegramApiResponse>(config, "sendMessage", {
+    // Куда отправлять
     chat_id: config.chatId,
-    text: lines.join("\n"),
-    parse_mode: "HTML",
+    // Что отправлять
+    text,
+    // Отключаем превью ссылок
     disable_web_page_preview: true,
   })
+  return true
 }
 
+// Отправляет тестовое сообщение
 export async function sendTelegramTestMessage() {
-  await telegramRequest<TelegramApiResponse>("sendMessage", {
-    chat_id: telegramConfig()?.chatId,
-    text: "Проверка связи NAMI: уведомления о заказах подключены.",
+  // Загружаем настройки
+  const config = await telegramConfig()
+  // Без настроек или при выключенном плагине отправлять нельзя
+  if (!config || !config.orderNotificationsEnabled) throw new Error("Telegram notification plugin is disabled or not configured")
+  // Название магазина для тестового текста
+  const { settings } = await getStoreContext()
+  // Отправляем короткое тестовое сообщение
+  await telegramRequest<TelegramApiResponse>(config, "sendMessage", {
+    // Куда отправлять
+    chat_id: config.chatId,
+    // Текст проверки
+    text: `Проверка связи ${settings.name}: уведомления о заказах подключены.`,
+    // Отключаем превью ссылок
     disable_web_page_preview: true,
   })
 }

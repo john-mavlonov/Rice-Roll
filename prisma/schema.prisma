@@ -1,210 +1,699 @@
+// Генератор клиента: создаёт типизированный код для работы с базой
 generator client {
+  // Используем стандартный клиент Prisma для JavaScript/TypeScript
   provider = "prisma-client-js"
 }
 
+// Подключение к базе данных
 datasource db {
-  provider = "postgresql"
+  // Тип базы — SQLite (один файл, не требует отдельного сервера)
+  provider = "sqlite"
+  // Путь к файлу базы берётся из переменной окружения DATABASE_URL
   url      = env("DATABASE_URL")
 }
 
+// Статус товара в меню
 enum ProductStatus {
+  // Продаётся
   ACTIVE
+  // Временно нет в наличии
   OUT_OF_STOCK
+  // Скрыт с витрины
   HIDDEN
 }
 
+// Способ получения заказа
 enum FulfillmentMethod {
+  // Доставка курьером
   DELIVERY
+  // Самовывоз
   PICKUP
 }
 
+// Способ оплаты
 enum PaymentMethod {
+  // Перевод
   TRANSFER
+  // Наличные
   CASH
 }
 
+// Текущий этап обработки заказа
+// Статусы доставки и самовывоза проверяются по типу получения в серверном действии
+// Принят магазином
+// Подготовка заказа
+// Готов к выдаче в ресторане
+// Передан курьеру
+// Получен клиентом
+// Отменён
+enum OrderStatus {
+  ACCEPTED
+  PREPARING
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+// Администратор сайта
 model Admin {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique @db.VarChar(254)
-  name         String   @default("Владелец") @db.VarChar(100)
-  passwordHash String   @db.VarChar(255)
+  // Уникальный идентификатор
+  id           String   @id @default(uuid())
+  // Email для входа (уникальный)
+  email        String   @unique
+  // Имя администратора
+  name         String   @default("Владелец")
+  // Хеш пароля (сам пароль не хранится)
+  passwordHash String
+  // Дата создания
   createdAt    DateTime @default(now())
+  // Дата последнего изменения
   updatedAt    DateTime @updatedAt
 }
 
+// Категория меню (роллы, сеты, напитки и т. д.)
 model Category {
-  id          String    @id @default(uuid()) @db.Uuid
-  name        String    @db.VarChar(80)
-  slug        String    @unique @db.VarChar(100)
-  description String?   @db.Text
-  imageUrl    String?   @db.VarChar(500)
+  // Уникальный идентификатор
+  id          String    @id @default(uuid())
+  // Название
+  name        String
+  // Адрес в URL (уникальный)
+  slug        String    @unique
+  // Описание
+  description String?
+  // Картинка категории
+  imageUrl    String?
+  // Порядок показа
   sortOrder   Int       @default(0)
+  // Показывать ли на сайте
   isActive    Boolean   @default(true)
+  // Товары этой категории
   products    Product[]
+  // Дата создания
   createdAt   DateTime  @default(now())
+  // Дата последнего изменения
   updatedAt   DateTime  @updatedAt
 
+  // Индекс для быстрого списка активных категорий по порядку
   @@index([isActive, sortOrder])
 }
 
+// Товар (блюдо)
 model Product {
-  id                String         @id @default(uuid()) @db.Uuid
-  name              String         @db.VarChar(120)
-  slug              String         @unique @db.VarChar(140)
-  shortDescription  String?        @db.VarChar(240)
-  description       String         @db.Text
-  ingredients       String?        @db.Text
-  weightGrams       Int?
-  pieces            Int?
-  price             Decimal        @db.Decimal(10, 2)
-  oldPrice          Decimal?       @db.Decimal(10, 2)
-  status            ProductStatus  @default(ACTIVE)
-  isNew             Boolean        @default(false)
-  isPopular         Boolean        @default(false)
-  isPromotion       Boolean        @default(false)
-  sortOrder         Int            @default(0)
-  categoryId        String         @db.Uuid
-  category          Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  images            ProductImage[]
-  orderItems        OrderItem[]
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  // Уникальный идентификатор
+  id               String         @id @default(uuid())
+  // Название
+  name             String
+  // Адрес в URL (уникальный)
+  slug             String         @unique
+  // Короткое описание для карточки
+  shortDescription String?
+  // Полное описание
+  description      String
+  // Состав
+  ingredients      String?
+  // Вес в граммах
+  weightGrams      Int?
+  // Количество штук в порции
+  pieces           Int?
+  // Цена
+  price            Decimal
+  // Старая цена (для скидки)
+  oldPrice         Decimal?
+  // Администраторская оценка для сортировки каталога
+  rating           Decimal        @default(0.00)
+  // Статус товара
+  status           ProductStatus  @default(ACTIVE)
+  // Метка «Новинка»
+  isNew            Boolean        @default(false)
+  // Метка «Хит»
+  isPopular        Boolean        @default(false)
+  // Метка «Акция»
+  isPromotion      Boolean        @default(false)
+  // Порядок показа
+  sortOrder        Int            @default(0)
+  // Идентификатор категории
+  categoryId       String
+  // Связь с категорией; удалить категорию с товарами нельзя
+  category         Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  // Фотографии товара
+  images           ProductImage[]
+  // Позиции заказов с этим товаром
+  orderItems       OrderItem[]
+  // Дата создания
+  createdAt        DateTime       @default(now())
+  // Дата последнего изменения
+  updatedAt        DateTime       @updatedAt
 
+  // Индексы ускоряют выборки для каталога и главной страницы
   @@index([categoryId, status, sortOrder])
   @@index([status, isPopular])
   @@index([status, isNew])
   @@index([status, isPromotion])
 }
 
+// Фотография товара
 model ProductImage {
-  id        String   @id @default(uuid()) @db.Uuid
-  url       String   @db.VarChar(500)
-  alt       String   @db.VarChar(180)
+  // Уникальный идентификатор
+  id        String   @id @default(uuid())
+  // Адрес файла
+  url       String
+  // Описание для доступности и SEO
+  alt       String
+  // Порядок показа
   sortOrder Int      @default(0)
-  productId String   @db.Uuid
+  // Идентификатор товара
+  productId String
+  // Связь с товаром; при удалении товара фото удаляются
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Дата создания
   createdAt DateTime @default(now())
 
+  // Индекс для быстрой выборки фото товара по порядку
   @@index([productId, sortOrder])
 }
 
+// Баннер на главной странице
 model Banner {
-  id          String   @id @default(uuid()) @db.Uuid
-  title       String   @db.VarChar(160)
-  description String   @db.VarChar(360)
-  buttonText  String   @default("Смотреть меню") @db.VarChar(60)
-  href        String   @default("/catalog") @db.VarChar(300)
-  imageUrl    String   @db.VarChar(500)
-  imageAlt    String   @default("Блюда NAMI") @db.VarChar(180)
-  isActive    Boolean  @default(true)
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  // Уникальный идентификатор
+  id             String   @id @default(uuid())
+  // Заголовок
+  title          String
+  // Описание
+  description    String
+  // Текст кнопки
+  buttonText     String   @default("Смотреть меню")
+  // Куда ведёт старая кнопка (для совместимости)
+  href           String   @default("/catalog")
+  // Настройки группы CTA-кнопок в формате JSON
+  ctaSettings    String   @default("{}")
+  // Картинка баннера для компьютера
+  imageUrl       String
+  // Картинка для планшета (необязательная)
+  tabletImageUrl String?
+  // Картинка для телефона (необязательная)
+  mobileImageUrl String?
+  // Цвет слоя затемнения
+  overlayColor   String   @default("#000000")
+  // Непрозрачность слоя затемнения в процентах
+  overlayOpacity Int      @default(0)
+  // Тема показа: LIGHT, DARK или BOTH
+  theme          String   @default("BOTH")
+  // Описание картинки (legacy-поле)
+  imageAlt       String   @default("Блюда NAMI")
+  // Показывать ли баннер
+  isActive       Boolean  @default(true)
+  // Порядок показа
+  sortOrder      Int      @default(0)
+  // Дата создания
+  createdAt      DateTime @default(now())
+  // Дата последнего изменения
+  updatedAt      DateTime @updatedAt
 
+  // Индекс для быстрого списка активных баннеров
   @@index([isActive, sortOrder])
 }
 
+// Секция главной страницы (порядок и видимость настраиваются в админке)
 model HomeSection {
-  id        String   @id @default(uuid()) @db.Uuid
-  key       String   @unique @db.VarChar(40)
-  label     String   @db.VarChar(80)
-  isActive  Boolean  @default(true)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  // Уникальный идентификатор
+  id            String   @id @default(uuid())
+  // Технический ключ секции
+  key           String   @unique
+  // Название секции в админке
+  label         String
+  // Показывать ли секцию
+  isActive      Boolean  @default(true)
+  // Порядок показа
+  sortOrder     Int      @default(0)
+  // Отступ перед секцией в пикселях
+  spacingBefore Int      @default(24)
+  // Отступ после секции в пикселях
+  spacingAfter  Int      @default(24)
+  // Дата создания
+  createdAt     DateTime @default(now())
+  // Дата последнего изменения
+  updatedAt     DateTime @updatedAt
 
+  // Индекс для быстрого списка активных секций
   @@index([isActive, sortOrder])
 }
 
+// Основные настройки магазина (всегда одна запись с id = "default")
 model StoreSettings {
-  id           String   @id @default("default") @db.VarChar(40)
-  name         String   @default("NAMI") @db.VarChar(100)
-  tagline      String   @default("Суши, приготовленные с уважением к продукту") @db.VarChar(180)
-  aboutTitle   String   @default("Мы верим, что хороший ролл не нуждается в лишнем.") @db.VarChar(180)
-  aboutText    String   @default("Выбираем продукты, которые хочется есть самим, и собираем каждый заказ перед отправкой.") @db.Text
-  phone        String   @default("") @db.VarChar(32)
-  address      String   @default("") @db.VarChar(240)
-  instagramUrl String?  @db.VarChar(300)
-  vkUrl        String?  @db.VarChar(300)
-  logoUrl      String?  @db.VarChar(500)
-  primaryColor String   @default("#183B32") @db.VarChar(7)
-  secondaryColor String @default("#F3EEE5") @db.VarChar(7)
-  accentColor  String   @default("#D87958") @db.VarChar(7)
-  acceptingOrders Boolean @default(true)
-  timeZone     String   @default("Europe/Moscow") @db.VarChar(80)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  // Идентификатор единственной записи
+  id                            String   @id @default("default")
+  // Название бренда
+  name                          String   @default("NAMI")
+  // Подзаголовок бренда
+  brandSubtitle                 String   @default("SUSHI ATELIER")
+  // Слоган
+  tagline                       String   @default("Роллы, которые собираем с уважением к продукту")
+  // Заголовок блока «О нас»
+  aboutTitle                    String   @default("Маленький повод сделать вечер лучше.")
+  // Текст блока «О нас»
+  aboutText                     String   @default("Собираем каждый заказ после подтверждения — внимательно к продукту, вкусу и деталям.")
+  // Количество рядов категорий на главной странице (legacy-настройка)
+  homeCategoryRows              Int      @default(1)
+  // Способ показа категорий на главной странице
+  homeCategoryDisplayMode       String   @default("horizontal")
+  // CSS grid-template-rows для категорий на главной странице
+  homeCategoryGridTemplateRows  String   @default("repeat(1, minmax(0, 1fr))")
+  // CSS grid-auto-columns для категорий на главной странице
+  homeCategoryGridAutoColumns   String   @default("min(80vw, 24rem)")
+  // Форма карточек на главной странице
+  homeCategoryShape             String   @default("rectangle")
+  // Показывать название и описание категорий на главной странице
+  homeCategoryShowText           Boolean  @default(true)
+  // Показывать стрелку перехода на карточках категорий
+  homeCategoryShowArrow          Boolean  @default(true)
+  // Поднимать карточку при наведении или нажатии
+  homeCategoryHoverAnimation     Boolean  @default(true)
+  // Телефон
+  phone                         String   @default("")
+  // Адрес ресторана
+  address                       String   @default("")
+  // Ссылка на Instagram
+  instagramUrl                  String?
+  // Ссылка на ВКонтакте
+  vkUrl                         String?
+  // Ссылка на Telegram
+  telegramUrl                   String?
+  // Ссылка на WhatsApp
+  whatsappUrl                   String?
+  // Ссылка на YouTube
+  youtubeUrl                    String?
+  // Email для связи
+  email                         String   @default("")
+  // Текст внизу страницы
+  footerNote                    String   @default("")
+  // Адрес логотипа
+  logoUrl                       String?
+  // Адрес иконки сайта для вкладки браузера
+  faviconUrl                    String?
+  // Основной цвет бренда
+  primaryColor                  String   @default("#183B32")
+  // Дополнительный цвет (фон)
+  secondaryColor                String   @default("#F3EEE5")
+  // Акцентный цвет (кнопки)
+  accentColor                   String   @default("#D87958")
+  // Основной цвет бренда для тёмной темы
+  darkPrimaryColor              String   @default("#7DC4A6")
+  // Дополнительный цвет бренда для тёмной темы
+  darkSecondaryColor            String   @default("#2C3D37")
+  // Акцентный цвет бренда для тёмной темы
+  darkAccentColor               String   @default("#E8906F")
+  // Переопределения цвета текста на цветах бренда для каждой темы; пустое значение включает автоматический контраст
+  lightPrimaryForegroundColor   String   @default("")
+  lightSecondaryForegroundColor String   @default("")
+  lightAccentForegroundColor    String   @default("")
+  darkPrimaryForegroundColor    String   @default("")
+  darkSecondaryForegroundColor  String   @default("")
+  darkAccentForegroundColor     String   @default("")
+  // Цвет карточек и основного текста для каждой темы
+  lightCardColor                String   @default("#FFFEFA")
+  lightTextColor                String   @default("#17211D")
+  darkCardColor                 String   @default("#283731")
+  darkTextColor                 String   @default("#F2F3EF")
+  // Фон светлой темы: DEFAULT, SOLID или GRADIENT
+  lightBackgroundMode           String   @default("DEFAULT")
+  lightBackgroundColor          String   @default("#F5F1E9")
+  lightBackgroundColor2         String   @default("#E8DFD0")
+  lightBackgroundAngle          Int      @default(160)
+  // Фон тёмной темы: DEFAULT, SOLID или GRADIENT
+  darkBackgroundMode            String   @default("DEFAULT")
+  darkBackgroundColor           String   @default("#182C27")
+  darkBackgroundColor2          String   @default("#0F1F1B")
+  darkBackgroundAngle           Int      @default(160)
+  // Цвет фона футера в светлой и тёмной теме; пустая строка — основной цвет бренда
+  footerColorLight              String   @default("")
+  footerColorDark               String   @default("")
+  // Цвет текста футера по темам; пустая строка — автоматический контраст
+  footerTextColorLight          String   @default("")
+  footerTextColorDark           String   @default("")
+  // Цвет ссылок при наведении или нажатии; пустая строка использует цвет акцента темы
+  linkHoverColorLight           String   @default("")
+  linkHoverColorDark            String   @default("")
+  // Тема по умолчанию: light, dark или system
+  defaultTheme                  String   @default("light")
+  // Показывать ли переключатель тем
+  themeToggleEnabled            Boolean  @default(true)
+  // Принимает ли ресторан заказы
+  acceptingOrders               Boolean  @default(true)
+  // Часовой пояс ресторана
+  timeZone                      String   @default("Europe/Moscow")
+  // Включён ли плагин верхней плашки статуса
+  statusBannerEnabled           Boolean  @default(true)
+  // Когда показывать плашку статуса
+  statusBannerMode              String   @default("ALWAYS")
+  // Текст плашки статуса
+  statusBannerText              String   @default("")
+  // Какие блоки показывать в футере (JSON-строка)
+  footerVisibility              String   @default("{}")
+  // Дополнительные ссылки в мобильном меню (JSON-строка)
+  mobileMenuLinks               String   @default("[]")
+  // Показывать ли плавающую ссылку на внешний чат
+  contactWidgetEnabled          Boolean  @default(false)
+  // Внешняя ссылка кнопки связи
+  contactWidgetUrl              String   @default("")
+  // Ключ выбранной иконки кнопки связи
+  contactWidgetIcon             String   @default("message-circle")
+  // Пользовательская SVG-иконка плавающей кнопки
+  contactWidgetCustomSvg        String?
+  // Цвет пользовательской SVG-иконки
+  contactWidgetCustomSvgColor   String   @default("#ffffff")
+  // Источник цвета иконки и подписи: CUSTOM или PRIMARY_FOREGROUND
+  contactWidgetColorMode        String   @default("CUSTOM")
+  // Размер пользовательской SVG-иконки в пикселях
+  contactWidgetCustomSvgSize    Int      @default(24)
+  // Смещение пользовательской SVG-иконки по горизонтали
+  contactWidgetCustomSvgOffsetX Int      @default(0)
+  // Смещение пользовательской SVG-иконки по вертикали
+  contactWidgetCustomSvgOffsetY Int      @default(0)
+  // Подпись плавающей кнопки связи
+  contactWidgetLabel            String   @default("")
+  // Разрешены ли клиентам предзаказы к выбранному времени
+  preordersEnabled              Boolean  @default(false)
+  // Шаг между слотами предзаказа в минутах
+  preorderIntervalMinutes       Int      @default(15)
+  // Минимальное время до доставки по предзаказу
+  deliveryPreorderLeadMinutes   Int      @default(60)
+  // Минимальное время до самовывоза по предзаказу
+  pickupPreorderLeadMinutes     Int      @default(30)
+  // Настраиваемый путь панели управления
+  adminPath                     String   @default("/admin")
+  // Дата создания
+  createdAt                     DateTime @default(now())
+  // Дата последнего изменения
+  updatedAt                     DateTime @updatedAt
 }
 
+// Порядок категорий и товаров, применяемый при первом открытии меню
+model MenuDisplaySettings {
+  // Идентификатор единственной записи
+  id            String   @id @default("default")
+  // Список идентификаторов категорий по порядку в формате JSON
+  categoryOrder String   @default("[]")
+  // Сортировка товаров по категориям в формате JSON
+  categorySorts String   @default("{}")
+  // Общая сортировка или режим сортировки по категориям
+  globalSort    String   @default("newest")
+  // Дата последнего изменения
+  updatedAt     DateTime @updatedAt
+}
+
+// Настройки доставки (одна запись с id = "default")
 model DeliverySettings {
-  id             String   @id @default("default") @db.VarChar(40)
-  restaurantAddress String @default("") @db.VarChar(300)
-  latitude       Float?
-  longitude      Float?
-  radiusKm       Decimal  @default(5.00) @db.Decimal(7, 2)
-  deliveryFee    Decimal  @default(250.00) @db.Decimal(10, 2)
-  minimumOrder   Decimal  @default(1000.00) @db.Decimal(10, 2)
-  deliveryEnabled Boolean @default(true)
-  pickupEnabled  Boolean  @default(true)
-  updatedAt      DateTime @updatedAt
+  // Идентификатор единственной записи
+  id                           String   @id @default("default")
+  // Адрес ресторана для расчёта расстояния
+  restaurantAddress            String   @default("")
+  // Широта ресторана
+  latitude                     Float?
+  // Долгота ресторана
+  longitude                    Float?
+  // Радиус бесплатной зоны доставки, км
+  radiusKm                     Decimal  @default(5.00)
+  // Стоимость доставки в зоне
+  deliveryFee                  Decimal  @default(250.00)
+  // Доплата за каждый километр вне зоны
+  extraKmFee                   Decimal  @default(50.00)
+  // Порог суммы для бесплатной доставки
+  minimumOrder                 Decimal  @default(1000.00)
+  // Минимальная сумма заказа для доставки внутри зоны
+  minimumDeliveryOrder         Decimal  @default(0.00)
+  // Включён ли тариф по полному расстоянию в километрах
+  deliveryPerKmEnabled         Boolean  @default(true)
+  // Включена ли бесплатная доставка от заданной суммы
+  freeDeliveryThresholdEnabled Boolean  @default(true)
+  // Способ расчёта тарифа доставки
+  calculationMode              String   @default("DISTANCE")
+  // Правило оплаты тарифа Yandex Go вне зоны
+  yandexGoPricingMode          String   @default("PASS_THROUGH")
+  // Процент тарифа, покрываемый магазином
+  yandexGoSubsidyPercent       Int      @default(5)
+  // Минимальная сумма заказа для компенсации
+  yandexGoSubsidyMinimumOrder  Decimal  @default(0.00)
+  // Класс курьера Yandex Go
+  yandexGoTaxiClass            String   @default("courier")
+  // Тип кузова для тарифа cargo
+  yandexGoCargoType            String   @default("van")
+  // Количество грузчиков для тарифа cargo
+  yandexGoCargoLoaders         Int      @default(0)
+  // Параметры курьера и упаковки для Yandex Go
+  yandexGoProCourier           Boolean  @default(false)
+  yandexGoThermobag            Boolean  @default(false)
+  yandexGoAutoCourier          Boolean  @default(false)
+  yandexGoSkipDoorToDoor       Boolean  @default(false)
+  yandexGoPackageLength        Decimal  @default(0.30)
+  yandexGoPackageWidth         Decimal  @default(0.20)
+  yandexGoPackageHeight        Decimal  @default(0.10)
+  yandexGoPackageWeight        Decimal  @default(1.00)
+  // Включена ли доставка
+  deliveryEnabled              Boolean  @default(true)
+  // Включён ли самовывоз
+  pickupEnabled                Boolean  @default(true)
+  // Скидка в процентах при самовывозе
+  pickupDiscountPercent        Int      @default(0)
+  // Дата последнего изменения
+  updatedAt                    DateTime @updatedAt
 }
 
+// Информационная страница (о компании, доставка, оплата и т. д.)
+model InfoPage {
+  // Уникальный идентификатор
+  id           String   @id @default(uuid())
+  // Адрес в URL (уникальный)
+  slug         String   @unique
+  // Заголовок
+  title        String
+  // Содержимое страницы
+  content      String   @default("")
+  // Опубликована ли страница
+  isPublished  Boolean  @default(true)
+  // Показывать ли ссылку в футере
+  showInFooter Boolean  @default(true)
+  // Порядок показа
+  sortOrder    Int      @default(0)
+  // Дата создания
+  createdAt    DateTime @default(now())
+  // Дата последнего изменения
+  updatedAt    DateTime @updatedAt
+
+  // Индекс для быстрого списка страниц футера
+  @@index([isPublished, showInFooter, sortOrder])
+}
+
+// Часы работы на один день недели
 model WorkingHours {
-  id        String   @id @default(uuid()) @db.Uuid
+  // Уникальный идентификатор
+  id        String   @id @default(uuid())
+  // Номер дня недели (уникальный)
   weekday   Int      @unique
+  // Выходной ли день
   isClosed  Boolean  @default(false)
+  // Интервалы работы в формате JSON
   intervals Json     @default("[]")
+  // Дата последнего изменения
   updatedAt DateTime @updatedAt
 }
 
+// Настройки плагина оплаты (одна запись с id = "default")
 model PaymentSettings {
-  id             String   @id @default("default") @db.VarChar(40)
-  bankName       String   @default("") @db.VarChar(100)
-  recipientName  String   @default("") @db.VarChar(140)
-  transferDetails String  @default("") @db.VarChar(180)
-  instructions   String   @default("Оплата переводом после подтверждения заказа.") @db.VarChar(500)
-  qrCodeImage    String?  @db.VarChar(500)
-  updatedAt      DateTime @updatedAt
+  // Идентификатор единственной записи
+  id                    String   @id @default("default")
+  // Включён ли плагин оплаты
+  enabled               Boolean  @default(true)
+  // Разрешённые способы для доставки
+  deliveryCashEnabled   Boolean  @default(false)
+  deliveryTransferEnabled Boolean @default(true)
+  // Разрешённые способы для самовывоза
+  pickupCashEnabled     Boolean  @default(true)
+  pickupTransferEnabled Boolean  @default(true)
+  // Название банка
+  bankName              String   @default("")
+  // Получатель перевода
+  recipientName         String   @default("")
+  // Номер телефона для перевода
+  transferPhone         String   @default("")
+  // Номер банковской карты
+  transferCardNumber    String   @default("")
+  // Реквизиты, сохранённые в прежней версии настроек
+  transferDetails       String   @default("")
+  // Инструкция для клиента
+  instructions          String   @default("Оплата переводом после подтверждения заказа.")
+  // Автоматически показывать инструкцию после оформления
+  showInstructions      Boolean  @default(true)
+  // Картинка QR-кода
+  qrCodeImage           String?
+  // Дата последнего изменения
+  updatedAt             DateTime @updatedAt
 }
 
-model Order {
-  id               String            @id @default(uuid()) @db.Uuid
-  orderNumber      String            @unique @db.VarChar(32)
-  idempotencyKey   String            @unique @db.VarChar(80)
-  customerName     String            @db.VarChar(100)
-  phone            String            @db.VarChar(32)
-  fulfillment      FulfillmentMethod
-  paymentMethod    PaymentMethod
-  address          String?           @db.VarChar(400)
-  distanceKm       Decimal?          @db.Decimal(7, 2)
-  outOfZone        Boolean           @default(false)
-  subtotal         Decimal           @db.Decimal(10, 2)
-  deliveryFee      Decimal           @default(0.00) @db.Decimal(10, 2)
-  total            Decimal           @db.Decimal(10, 2)
-  comment          String?           @db.VarChar(600)
-  telegramSentAt   DateTime?
-  telegramError    String?           @db.Text
-  items            OrderItem[]
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+// Настройки интеграций (одна запись с id = "default")
+model IntegrationSettings {
+  // Идентификатор единственной записи
+  id                                String   @id @default("default")
+  // Токен Telegram-бота в зашифрованном виде
+  telegramBotTokenEncrypted         String?
+  // Идентификатор чата Telegram для уведомлений
+  telegramChatId                    String?
+  // Способ доставки запросов Telegram
+  telegramTransport                 String   @default("DIRECT")
+  // Базовый HTTPS-адрес Cloudflare Worker
+  telegramWorkerUrl                 String?
+  // Зашифрованный общий секрет Cloudflare Worker
+  telegramWorkerSecretEncrypted     String?
+  // Шаблон сообщения о заказе
+  telegramOrderTemplate             String   @default("")
+  // Включена ли отправка подробных уведомлений о новых заказах
+  telegramOrderNotificationsEnabled Boolean  @default(true)
+  // Ключ Яндекс Геокодера в зашифрованном виде
+  yandexGeocoderKeyEncrypted        String?
+  // OAuth-токен Yandex Go в зашифрованном виде
+  yandexGoOAuthTokenEncrypted       String?
+  // Дата последнего изменения
+  updatedAt                         DateTime @updatedAt
+}
 
+// Заказ клиента
+model Order {
+  // Уникальный идентификатор
+  id                        String            @id @default(uuid())
+  // Читаемый номер заказа (уникальный)
+  orderNumber               String            @unique
+  // Ключ защиты от повторной отправки (уникальный)
+  idempotencyKey            String            @unique
+  // Имя клиента
+  customerName              String
+  // Телефон клиента
+  phone                     String
+  // Доставка или самовывоз
+  fulfillment               FulfillmentMethod
+  // Способ оплаты
+  paymentMethod             PaymentMethod
+  // Адрес доставки или адрес самовывоза на момент заказа
+  address                   String?
+  // Расстояние до клиента, км
+  distanceKm                Decimal?
+  // Вне зоны доставки ли адрес
+  outOfZone                 Boolean           @default(false)
+  // Статус проверки адреса: NOT_REQUIRED, VERIFIED или MANUAL_REVIEW
+  addressVerificationStatus String            @default("NOT_REQUIRED")
+  // Сумма товаров до скидок
+  subtotal                  Decimal
+  // Размер скидки при самовывозе
+  discountAmount            Decimal           @default(0.00)
+  // Стоимость доставки
+  deliveryFee               Decimal           @default(0.00)
+  // Итого к оплате
+  total                     Decimal
+  // Комментарий клиента
+  comment                   String?
+  // Запрошенное клиентом время получения; null означает обычный заказ
+  scheduledFor              DateTime?
+  // Текущий этап обработки заказа
+  orderStatus               OrderStatus       @default(ACCEPTED)
+  // Когда уведомление ушло в Telegram
+  telegramSentAt            DateTime?
+  // Ошибка отправки в Telegram
+  telegramError             String?
+  // Позиции заказа
+  items                     OrderItem[]
+  // Дата создания
+  createdAt                 DateTime          @default(now())
+  // Дата последнего изменения
+  updatedAt                 DateTime          @updatedAt
+
+  // Индексы ускоряют списки заказов в админке
   @@index([createdAt])
   @@index([phone, createdAt])
   @@index([fulfillment, createdAt])
+  @@index([orderStatus, createdAt])
 }
 
+// Позиция заказа (копия данных товара на момент заказа)
 model OrderItem {
-  id          String   @id @default(uuid()) @db.Uuid
-  orderId     String   @db.Uuid
-  productId   String?  @db.Uuid
-  productName String   @db.VarChar(140)
-  imageUrl    String?  @db.VarChar(500)
-  unitPrice   Decimal  @db.Decimal(10, 2)
+  // Уникальный идентификатор
+  id          String   @id @default(uuid())
+  // Идентификатор заказа
+  orderId     String
+  // Идентификатор товара (может стать пустым, если товар удалён)
+  productId   String?
+  // Название на момент заказа
+  productName String
+  // Фото на момент заказа
+  imageUrl    String?
+  // Цена за штуку на момент заказа
+  unitPrice   Decimal
+  // Количество
   quantity    Int
-  lineTotal   Decimal  @db.Decimal(10, 2)
+  // Сумма по позиции
+  lineTotal   Decimal
+  // Связь с заказом; при удалении заказа позиции удаляются
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Связь с товаром; при удалении товара ссылка обнуляется, а заказ сохраняется
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
+  // Индексы для быстрых выборок
   @@index([orderId])
   @@index([productId])
+}
+
+// Журнал событий приложения (ошибки, входы, заказы)
+// Сохранённая палитра бренда для экспериментов с оформлением
+model BrandPalette {
+  // Уникальный идентификатор
+  id             String   @id @default(uuid())
+  // Название набора цветов
+  name           String
+  // Цвета палитры
+  primaryColor   String
+  secondaryColor String
+  accentColor    String
+  // Даты создания и последнего изменения
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
+model AppLog {
+  // Уникальный идентификатор
+  id         String   @id @default(cuid())
+  // Время события
+  createdAt  DateTime @default(now())
+  // Уровень: INFO, WARN или ERROR
+  level      String
+  // Категория: auth, orders, geo и т. д.
+  category   String
+  // Имя события
+  event      String
+  // Текст сообщения
+  message    String
+  // Маршрут, где произошло событие
+  route      String?
+  // HTTP-статус
+  statusCode Int?
+  // Длительность в миллисекундах
+  durationMs Int?
+  // Дополнительные данные в JSON (без секретов)
+  details    String?
+
+  // Индексы для быстрой фильтрации журнала
+  @@index([createdAt])
+  @@index([level, createdAt])
+  @@index([category, createdAt])
+}
+
+model CustomerDataCookiePlugin {
+  id               String   @id @default("default")
+  enabled          Boolean  @default(false)
+  saveName         Boolean  @default(true)
+  savePhone        Boolean  @default(true)
+  saveAddress      Boolean  @default(true)
+  saveComment      Boolean  @default(false)
+  saveFulfillment  Boolean  @default(true)
+  cookieMaxAgeDays Int?     @default(30)
+  updatedAt        DateTime @updatedAt
 }

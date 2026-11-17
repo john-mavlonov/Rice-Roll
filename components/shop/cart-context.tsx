@@ -1,25 +1,37 @@
+// Компонент интерактивный: корзина живёт в браузере
 "use client"
 
+// Инструменты React для общего состояния (контекста)
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
+// Всплывающие уведомления
 import { toast } from "sonner"
+// Тип товара витрины
 import type { ProductCardData } from "@/lib/storefront"
+// Перевод цены из рублей в копейки (чтобы не терять точность)
 import { toCents } from "@/lib/format"
 
+// Одна позиция корзины
 export type CartLine = {
   productId: string
   name: string
   slug: string
   imageUrl: string
   imageAlt: string
+  // Цена строкой, как приходит из базы
   price: string
   quantity: number
 }
 
+// Всё, что корзина предоставляет остальным компонентам
 type CartContextValue = {
   items: CartLine[]
+  // Общее количество штук
   itemCount: number
+  // Сумма в копейках
   subtotalCents: number
+  // Открыта ли боковая панель корзины
   isOpen: boolean
+  // Загружена ли корзина из localStorage
   isHydrated: boolean
   addItem: (product: ProductCardData, quantity?: number) => void
   updateQuantity: (productId: string, quantity: number) => void
@@ -30,9 +42,12 @@ type CartContextValue = {
   closeCart: () => void
 }
 
+// Ключ, под которым корзина хранится в localStorage браузера
 const storageKey = "nami-cart-v1"
+// Общий контекст корзины
 const CartContext = createContext<CartContextValue | null>(null)
 
+// Проверяет, что неизвестное значение — корректная позиция корзины (данные из localStorage нельзя считать доверенными)
 function isCartLine(value: unknown): value is CartLine {
   if (!value || typeof value !== "object") return false
   const line = value as Partial<CartLine>
@@ -47,26 +62,35 @@ function isCartLine(value: unknown): value is CartLine {
     && Number.isFinite(Number(line.price))
 }
 
+// Читает корзину из localStorage; при любой ошибке возвращает пустую
 function loadCart() {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]")
+    // Оставляем только корректные позиции, не больше 30
     return Array.isArray(parsed) ? parsed.filter(isCartLine).slice(0, 30) : []
   } catch {
     return []
   }
 }
 
+// Провайдер корзины: оборачивает приложение и раздаёт состояние
 export function CartProvider({ children }: { children: ReactNode }) {
+  // Позиции корзины
   const [items, setItems] = useState<CartLine[]>([])
+  // Флаг «корзина уже прочитана из хранилища»
   const [isHydrated, setIsHydrated] = useState(false)
+  // Открыта ли панель корзины
   const [isOpen, setIsOpen] = useState(false)
 
+  // При первом показе загружаем корзину из localStorage
   useEffect(() => {
     setItems(loadCart())
     setIsHydrated(true)
   }, [])
 
+  // После каждого изменения сохраняем корзину обратно
   useEffect(() => {
+    // Пока не загрузили — не перезаписываем сохранённые данные пустой корзиной
     if (!isHydrated) return
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(items))
@@ -75,18 +99,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, isHydrated])
 
+  // Добавление товара
   const addItem = useCallback((product: ProductCardData, quantity = 1) => {
+    // Недоступный товар в корзину не кладём
     if (product.status !== "ACTIVE") {
       toast.error("Эта позиция сейчас недоступна")
       return
     }
     setItems((current) => {
       const existing = current.find((line) => line.productId === product.id)
+      // Товар уже в корзине — увеличиваем количество (максимум 99)
       if (existing) {
         return current.map((line) => line.productId === product.id
           ? { ...line, quantity: Math.min(99, line.quantity + quantity) }
           : line)
       }
+      // Иначе добавляем новую позицию
       return [...current, {
         productId: product.id,
         name: product.name,
@@ -100,6 +128,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     toast.success("Добавлено в корзину", { description: product.name })
   }, [])
 
+  // Изменение количества; если стало меньше 1 — позиция удаляется
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     if (quantity < 1) {
       setItems((current) => current.filter((line) => line.productId !== productId))
@@ -110,18 +139,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
       : line))
   }, [])
 
+  // Удаление позиции
   const removeItem = useCallback((productId: string) => {
     setItems((current) => current.filter((line) => line.productId !== productId))
   }, [])
 
+  // Полная замена содержимого (используется при повторе заказа)
   const replaceItems = useCallback((nextItems: CartLine[]) => {
     setItems(nextItems.filter(isCartLine).slice(0, 30))
   }, [])
 
+  // Очистка корзины после заказа
   const clearCart = useCallback(() => setItems([]), [])
+  // Открыть и закрыть боковую панель
   const openCart = useCallback(() => setIsOpen(true), [])
   const closeCart = useCallback(() => setIsOpen(false), [])
 
+  // Собираем значение контекста; useMemo не даёт пересоздавать его без причины
   const value = useMemo<CartContextValue>(() => ({
     items,
     itemCount: items.reduce((sum, line) => sum + line.quantity, 0),
@@ -140,8 +174,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
+// Хук для доступа к корзине из любого компонента внутри провайдера
 export function useCart() {
   const value = useContext(CartContext)
+  // Защита от использования вне CartProvider
   if (!value) throw new Error("useCart must be used within CartProvider")
   return value
 }
