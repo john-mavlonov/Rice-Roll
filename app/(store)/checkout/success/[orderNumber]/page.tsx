@@ -20,6 +20,7 @@ import { getTwoGisSearchUrl } from "@/lib/map-links"
 import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
 import { hasPaymentInstructionContent } from "@/lib/payment-settings"
 import { DEFAULT_PAYMENT_SETTINGS } from "@/lib/site-config"
+import { getOrderAccessVerifier } from "@/lib/order-access"
 
 // Заголовок вкладки браузера
 export const metadata: Metadata = { title: "Заказ оформлен" }
@@ -42,15 +43,17 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
   try {
     // Загружаем заказ и реквизиты оплаты параллельно (берём только нужные поля)
     ;[order, payment] = await Promise.all([
-      prisma.order.findUnique({ where: { orderNumber }, select: { orderNumber: true, fulfillment: true, paymentMethod: true, total: true, discountAmount: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true, createdAt: true } }),
+      prisma.order.findUnique({ where: { orderNumber }, select: { id: true, phone: true, orderNumber: true, fulfillment: true, paymentMethod: true, total: true, discountAmount: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true, createdAt: true } }),
       prisma.paymentSettings.findUnique({ where: { id: "default" } }),
     ])
   } catch {
     // Ошибка базы — показываем подсказку
     return <div className="mx-auto max-w-3xl px-4 py-12"><DatabaseNotice /></div>
   }
-  // Такого заказа нет — 404
+  // Заказ не найден или не принадлежит этому браузеру — одинаковый 404
   if (!order) notFound()
+  const access = await getOrderAccessVerifier()
+  if (!access.canAccess(order)) notFound()
   const paymentSettings = { ...DEFAULT_PAYMENT_SETTINGS, ...payment }
   const showAutomaticPaymentInstruction = order.paymentMethod === "TRANSFER"
     && paymentSettings.enabled

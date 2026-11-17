@@ -29,6 +29,7 @@ import { getRestaurantStatus, resolvePreorderDateTime } from "@/lib/schedule"
 import { sendTelegramOrder } from "@/lib/telegram"
 import { isPaymentMethodAvailable } from "@/lib/payment-settings"
 import { DEFAULT_PAYMENT_SETTINGS } from "@/lib/site-config"
+import { getOrderAccessVerifier, setOrderAccessCookie } from "@/lib/order-access"
 
 // Нужен Node.js (работа с базой и crypto)
 export const runtime = "nodejs"
@@ -52,6 +53,20 @@ function errorResponse(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } })
 }
 
+function orderSuccessResponse(order: Pick<PrismaTypes.OrderGetPayload<{}>, "id" | "orderNumber" | "total" | "paymentMethod" | "outOfZone" | "addressVerificationStatus" | "scheduledFor" | "orderStatus">, status = 200) {
+  const response = NextResponse.json({
+    orderNumber: order.orderNumber,
+    total: order.total.toString(),
+    paymentMethod: order.paymentMethod,
+    orderStatus: order.orderStatus,
+    outOfZone: order.outOfZone,
+    addressVerificationStatus: order.addressVerificationStatus,
+    scheduledFor: order.scheduledFor?.toISOString() ?? null,
+  }, { status, headers: { "Cache-Control": "no-store" } })
+  setOrderAccessCookie(response, order.orderNumber, order.id)
+  return response
+}
+
 // Возвращает только способы оплаты заказов из локальной истории браузера.
 export async function GET(request: Request) {
   const clientAddress = getClientAddress(request.headers)
@@ -64,11 +79,17 @@ export async function GET(request: Request) {
   if (!orderNumbers.length || orderNumbers.length > 30) return errorResponse("Некорректный список заказов.", 400)
 
   try {
-    const orders = await prisma.order.findMany({
-      where: { orderNumber: { in: orderNumbers } },
-      select: { orderNumber: true, paymentMethod: true },
-    })
-    return NextResponse.json({ orders }, { headers: { "Cache-Control": "no-store" } })
+    const [orders, access] = await Promise.all([
+      prisma.order.findMany({
+        where: { orderNumber: { in: orderNumbers } },
+        select: { id: true, orderNumber: true, paymentMethod: true, outOfZone: true, orderStatus: true, fulfillment: true, phone: true },
+      }),
+      getOrderAccessVerifier(),
+    ])
+    const authorizedOrders = orders
+      .filter((order) => access.canAccess(order))
+      .map(({ orderNumber, paymentMethod, outOfZone, orderStatus, fulfillment }) => ({ orderNumber, paymentMethod, outOfZone, orderStatus, fulfillment }))
+    return NextResponse.json({ orders: authorizedOrders }, { headers: { "Cache-Control": "no-store" } })
   } catch {
     return errorResponse("Не удалось загрузить способы оплаты заказов.", 503)
   }
@@ -127,9 +148,9 @@ export async function POST(request: Request) {
   // Основная логика создания заказа
   try {
     // Защита от дублей: если заказ с таким ключом уже есть — возвращаем его
-    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, paymentMethod: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
-    // Возвращаем ранее созданный заказ
-    if (existing) return NextResponse.json({ orderNumber: existing.orderNumber, total: existing.total.toString(), paymentMethod: existing.paymentMethod, outOfZone: existing.outOfZone, addressVerificationStatus: existing.addressVerificationStatus, scheduledFor: existing.scheduledFor?.toISOString() ?? null }, { headers: { "Cache-Control": "no-store" } })
+    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, orderNumber: true, total: true, paymentMethod: true, orderStatus: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
+    // Возвращаем ранее созданный заказ и восстанавливаем cookie доступа
+    if (existing) return orderSuccessResponse(existing)
 
     // Параллельно загружаем настройки магазина, доставки, оплаты и график работы
     const [settings, delivery, paymentSettings, workingHours] = await Promise.all([
@@ -200,6 +221,9 @@ export async function POST(request: Request) {
     let savedAddress: string | null = null
     // Статус проверки адреса
     let addressVerificationStatus = "NOT_REQUIRED"
+    if (input.fulfillment === "PICKUP") {
+      savedAddress = settings.address.trim() || delivery.restaurantAddress.trim() || null
+    }
     if (input.fulfillment === "DELIVERY") {
       savedAddress = input.address
       addressVerificationStatus = "MANUAL_REVIEW"
@@ -274,6 +298,8 @@ export async function POST(request: Request) {
       total: new Prisma.Decimal(fromCents(totalCents)),
       // Комментарий клиента
       comment: input.comment || null,
+      // Начальное состояние заказа
+      orderStatus: "ACCEPTED" as const,
       // Запрошенное время получения (в UTC) или null для обычного заказа
       scheduledFor,
       // Позиции заказа создаются вместе с ним
@@ -312,9 +338,9 @@ export async function POST(request: Request) {
       // P2002 — нарушение уникальности: параллельный дубль того же заказа
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         // Находим уже созданный заказ
-        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, paymentMethod: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
-        // Возвращаем его вместо ошибки
-        if (duplicate) return NextResponse.json({ orderNumber: duplicate.orderNumber, total: duplicate.total.toString(), paymentMethod: duplicate.paymentMethod, outOfZone: duplicate.outOfZone, addressVerificationStatus: duplicate.addressVerificationStatus, scheduledFor: duplicate.scheduledFor?.toISOString() ?? null }, { headers: { "Cache-Control": "no-store" } })
+        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, orderNumber: true, total: true, paymentMethod: true, orderStatus: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
+        // Возвращаем его вместо ошибки и восстанавливаем cookie доступа
+        if (duplicate) return orderSuccessResponse(duplicate)
       }
       // Остальные ошибки обрабатываются внешним catch
       throw error
@@ -340,8 +366,8 @@ export async function POST(request: Request) {
       await prisma.order.update({ where: { id: order.id }, data: { telegramError: "Не удалось отправить уведомление в Telegram." } }).catch(() => undefined)
     }
 
-    // Возвращаем клиенту номер и сумму заказа
-    return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), paymentMethod: order.paymentMethod, outOfZone: order.outOfZone, addressVerificationStatus: order.addressVerificationStatus, scheduledFor: order.scheduledFor?.toISOString() ?? null }, { status: 201, headers: { "Cache-Control": "no-store" } })
+    // Возвращаем подтверждение и устанавливаем защищённую cookie доступа
+    return orderSuccessResponse(order, 201)
   } catch (error) {
     // Непредвиденная ошибка сервера
     await logAppEvent({ level: "ERROR", category: "orders", event: "order.create_failed", message: "Order could not be completed due to a server error.", route: "/api/orders", statusCode: 500, durationMs: Date.now() - startedAt, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })

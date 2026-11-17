@@ -38,6 +38,23 @@ enum PaymentMethod {
   CASH
 }
 
+// Текущий этап обработки заказа
+// Статусы доставки и самовывоза проверяются по типу получения в серверном действии
+// Принят магазином
+// Подготовка заказа
+// Готов к выдаче в ресторане
+// Передан курьеру
+// Получен клиентом
+// Отменён
+enum OrderStatus {
+  ACCEPTED
+  PREPARING
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
 // Администратор сайта
 model Admin {
   // Уникальный идентификатор
@@ -555,7 +572,7 @@ model Order {
   fulfillment               FulfillmentMethod
   // Способ оплаты
   paymentMethod             PaymentMethod
-  // Адрес доставки
+  // Адрес доставки или адрес самовывоза на момент заказа
   address                   String?
   // Расстояние до клиента, км
   distanceKm                Decimal?
@@ -575,6 +592,8 @@ model Order {
   comment                   String?
   // Запрошенное клиентом время получения; null означает обычный заказ
   scheduledFor              DateTime?
+  // Текущий этап обработки заказа
+  orderStatus               OrderStatus       @default(ACCEPTED)
   // Когда уведомление ушло в Telegram
   telegramSentAt            DateTime?
   // Ошибка отправки в Telegram
@@ -590,6 +609,7 @@ model Order {
   @@index([createdAt])
   @@index([phone, createdAt])
   @@index([fulfillment, createdAt])
+  @@index([orderStatus, createdAt])
 }
 
 // Позиция заказа (копия данных товара на момент заказа)

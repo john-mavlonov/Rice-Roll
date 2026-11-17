@@ -43,7 +43,7 @@ import { getTwoGisSearchUrl } from "@/lib/map-links"
  type DeliveryEstimate = { databaseReady: boolean; configured: boolean; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; freeDeliveryByThreshold?: boolean; remainingToFree?: string; minimumDeliveryOrder?: string; belowMinimumDeliveryOrder?: boolean; remainingToMinimum?: string; deliveryFee?: string; error?: string }
 
 // Ответ сервера на создание заказа
-type OrderResult = { orderNumber?: string; total?: string; paymentMethod?: CheckoutPaymentMethod; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
+type OrderResult = { orderNumber?: string; total?: string; paymentMethod?: CheckoutPaymentMethod; orderStatus?: string; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
 type SavedCustomerProfile = { customerName?: string; phone?: string; address?: string; comment?: string; fulfillment?: "DELIVERY" | "PICKUP" }
 // Загрузчик расчёта доставки для SWR
 const fetcher = async (url: string): Promise<DeliveryEstimate> => {
@@ -143,6 +143,8 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
   const [debouncedAddress, setDebouncedAddress] = useState("")
   // Идёт ли отправка заказа
   const [pending, setPending] = useState(false)
+  const [redirectingToSuccess, setRedirectingToSuccess] = useState(false)
+  const submissionInFlight = useRef(false)
   // Текст ошибки отправки
   const [error, setError] = useState("")
   // Ключ идемпотентности: защищает от дубля заказа при повторной отправке
@@ -208,6 +210,7 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
   const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
     // Отменяем перезагрузку страницы
     event.preventDefault()
+    if (submissionInFlight.current || redirectingToSuccess) return
     setError("")
     // Предварительные проверки на стороне браузера (сервер проверит всё повторно)
     if (!isHydrated || !items.length) {
@@ -242,6 +245,7 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
     // Читаем скрытое поле-ловушку для ботов (honeypot)
     const formValues = new FormData(event.currentTarget)
     const website = String(formValues.get("website") ?? "")
+    submissionInFlight.current = true
     setPending(true)
     try {
       // Один ключ на попытку оформления; при повторном нажатии он тот же
@@ -282,6 +286,8 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
           createdAt: new Date().toISOString(),
           fulfillment,
           paymentMethod: result.paymentMethod ?? paymentMethod,
+          orderStatus: result.orderStatus ?? "ACCEPTED",
+          outOfZone: result.outOfZone ?? false,
           scheduledFor: result.scheduledFor ?? null,
           total: result.total ?? fromCents(totalCents),
           items: items.map((item) => ({ productId: item.productId, name: item.name, imageUrl: item.imageUrl, imageAlt: item.imageAlt, quantity: item.quantity, price: item.price })),
@@ -291,19 +297,22 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
       } catch {
         toast.warning("Заказ оформлен, но историю не удалось сохранить на этом устройстве")
       }
-      // Заказ принят: очищаем корзину и открываем страницу успеха
+      // Заказ принят: сначала блокируем пустое состояние, затем очищаем корзину и переходим к подтверждению
+      setRedirectingToSuccess(true)
       clearCart()
-      router.push(`/checkout/success/${encodeURIComponent(result.orderNumber)}`)
+      router.replace(`/checkout/success/${encodeURIComponent(result.orderNumber)}`)
     } catch {
       // Сеть недоступна
       setError("Не удалось связаться с сервером. Проверьте соединение и повторите попытку.")
     } finally {
+      if (!redirectingToSuccess) submissionInFlight.current = false
       setPending(false)
     }
   }
 
   // Пока корзина не загрузилась — индикатор
   if (!isHydrated) return <div className="flex min-h-52 items-center justify-center text-muted-foreground"><LoaderCircle className="animate-spin" aria-label="Загружаем корзину" /></div>
+  if (redirectingToSuccess) return <div role="status" className="flex min-h-52 items-center justify-center gap-3 text-sm text-muted-foreground"><LoaderCircle className="animate-spin" aria-hidden="true" />Переходим к подтверждению заказа…</div>
   // Корзина пуста — предлагаем перейти в меню
   if (!items.length) return <div className="rounded-3xl border border-dashed border-border px-6 py-12 text-center"><h2 className="font-display text-2xl">Корзина пуста</h2><p className="mt-2 text-sm text-muted-foreground">Выберите блюда из меню, и мы подготовим заказ.</p><Button nativeButton={false} render={<a href="/catalog" />} className="mt-5 rounded-full">Перейти в меню</Button></div>
 

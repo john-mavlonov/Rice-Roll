@@ -7,28 +7,24 @@ import { useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import { useRouter } from "next/navigation"
 // Иконки: часы, загрузка, повтор, удаление
-import { Clock3, LoaderCircle, RotateCcw, Trash2 } from "lucide-react"
+import { Clock3, LoaderCircle, Trash2 } from "lucide-react"
 // Всплывающие уведомления
 import { toast } from "sonner"
 // Блок-сообщение
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 // Кнопка
 import { Button } from "@/components/ui/button"
-import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
+import { OrderHistoryCard, type HistoryOrder } from "@/components/shop/order-history-card"
 // Корзина и тип позиции корзины
 import { useCart, type CartLine } from "@/components/shop/cart-context"
-// Форматирование даты и цены
-import { formatDateTime, formatPrice } from "@/lib/format"
+// Форматирование цены
+import { formatPrice } from "@/lib/format"
 // Тип товара витрины
 import type { ProductCardData, PublicPaymentSettings } from "@/lib/storefront"
 
-// Позиция в истории заказа
-type HistoryItem = { productId: string; name: string; imageUrl: string; imageAlt: string; quantity: number; price: string }
-// Запись истории: заказ целиком
-type HistoryOrder = { orderNumber: string; createdAt: string; fulfillment: "DELIVERY" | "PICKUP"; paymentMethod?: "TRANSFER" | "CASH"; scheduledFor?: string | null; total: string; items: HistoryItem[] }
 // Ответ сервера со списком актуальных товаров
 type ProductResponse = { databaseReady: boolean; products: ProductCardData[] }
-type PaymentMethodsResponse = { orders: Array<{ orderNumber: string; paymentMethod: "TRANSFER" | "CASH" }> }
+type OrderSummariesResponse = { orders: Array<{ orderNumber: string; paymentMethod: "TRANSFER" | "CASH"; orderStatus: string; outOfZone: boolean; fulfillment: "DELIVERY" | "PICKUP" }> }
 // Ключ истории в localStorage (тот же, что использует форма оформления)
 const storageKey = "nami-order-history-v1"
 // Загрузчик товаров для SWR
@@ -36,10 +32,10 @@ const fetcher = async (url: string): Promise<ProductResponse> => {
   const response = await fetch(url, { cache: "no-store" })
   return response.json() as Promise<ProductResponse>
 }
-const paymentMethodsFetcher = async (url: string): Promise<PaymentMethodsResponse> => {
+const orderSummariesFetcher = async (url: string): Promise<OrderSummariesResponse> => {
   const response = await fetch(url, { cache: "no-store" })
   if (!response.ok) throw new Error("Не удалось загрузить способы оплаты заказов")
-  return response.json() as Promise<PaymentMethodsResponse>
+  return response.json() as Promise<OrderSummariesResponse>
 }
 
 // Читает историю из localStorage и отбрасывает некорректные записи
@@ -61,7 +57,7 @@ function readHistory(): HistoryOrder[] {
 }
 
 // История заказов на этом устройстве с возможностью повторить заказ
-export function OrderHistory({ timeZone, payment, customerDataPluginEnabled }: { timeZone: string; payment: PublicPaymentSettings; customerDataPluginEnabled: boolean }) {
+export function OrderHistory({ timeZone, payment, customerDataPluginEnabled, restaurantAddress }: { timeZone: string; payment: PublicPaymentSettings; customerDataPluginEnabled: boolean; restaurantAddress: string }) {
   // Заказы из браузера
   const [orders, setOrders] = useState<HistoryOrder[]>([])
   // Прочитана ли история
@@ -73,11 +69,11 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled }: {
   const key = hydrated && productIds.length ? `/api/products?ids=${encodeURIComponent(productIds.join(","))}` : null
   const { data } = useSWR<ProductResponse>(key, fetcher)
   const orderNumbers = useMemo(() => [...new Set(orders.map((order) => order.orderNumber))], [orders])
-  const paymentMethodsKey = hydrated && payment.enabled && orderNumbers.length
+  const orderSummariesKey = hydrated && orderNumbers.length
     ? `/api/orders?orderNumbers=${encodeURIComponent(orderNumbers.join(","))}`
     : null
-  const { data: paymentMethodsData } = useSWR<PaymentMethodsResponse>(paymentMethodsKey, paymentMethodsFetcher)
-  const savedPaymentMethods = useMemo(() => new Map((paymentMethodsData?.orders ?? []).map((order) => [order.orderNumber, order.paymentMethod])), [paymentMethodsData])
+  const { data: orderSummariesData } = useSWR<OrderSummariesResponse>(orderSummariesKey, orderSummariesFetcher)
+  const savedOrderSummaries = useMemo(() => new Map((orderSummariesData?.orders ?? []).map((order) => [order.orderNumber, order])), [orderSummariesData])
 
   // При первом показе читаем историю
   useEffect(() => {
@@ -134,21 +130,27 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled }: {
       <div className="flex justify-end"><Button type="button" variant="ghost" size="sm" onClick={clearHistory}><Trash2 data-icon="inline-start" aria-hidden="true" />Очистить историю</Button></div>
       {/* Если база недоступна, повтор заказа отключён */}
       {data && !data.databaseReady && <Alert><AlertTitle>Повтор заказа пока недоступен</AlertTitle><AlertDescription>Настройте SQLite, чтобы проверить актуальность блюд и повторить покупку.</AlertDescription></Alert>}
-      {/* Карточка каждого заказа */}
-      {orders.map((order) => (
-        <article key={order.orderNumber} className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-4">
-            {/* Номер, дата и способ получения */}
-            <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЗАКАЗ</p><h2 className="font-display mt-1 text-2xl">{order.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">{formatDateTime(order.createdAt, timeZone)} · {order.fulfillment === "PICKUP" ? "самовывоз" : "доставка"}</p>{order.scheduledFor && <p className="mt-2 text-xs font-medium text-foreground">Предзаказ на {formatDateTime(order.scheduledFor, timeZone)}</p>}</div>
-            {/* Сумма и действия заказа */}
-            <div className="text-right"><p className="font-semibold tabular-nums">{formatPrice(order.total)}</p><div className="mt-3 flex flex-wrap justify-end gap-2">{payment.enabled && (savedPaymentMethods.get(order.orderNumber) ?? order.paymentMethod) === "TRANSFER" && <PaymentInstructionDialog payment={payment} paymentMethod="TRANSFER" triggerLabel="Инструкция по оплате" />}<Button type="button" size="sm" className="rounded-full" disabled={!data?.databaseReady} onClick={() => repeatOrder(order)}><RotateCcw data-icon="inline-start" aria-hidden="true" />Повторить</Button></div></div>
-          </div>
-          {/* Состав заказа */}
-          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-            {order.items.map((item, index) => <li key={`${order.orderNumber}-${item.productId}-${index}`}>{item.name} × {item.quantity}</li>)}
-          </ul>
-        </article>
-      ))}
+      {/* Карточки заказов: краткая сводка ведёт к полной странице заказа */}
+      {orders.map((order) => {
+        const summary = savedOrderSummaries.get(order.orderNumber)
+        const orderWithSummary = summary ? {
+          ...order,
+          fulfillment: summary.fulfillment,
+          paymentMethod: summary.paymentMethod,
+          orderStatus: summary.orderStatus,
+          outOfZone: summary.outOfZone,
+        } : order
+
+        return <OrderHistoryCard
+          key={order.orderNumber}
+          order={orderWithSummary}
+          timeZone={timeZone}
+          payment={payment}
+          restaurantAddress={restaurantAddress}
+          canRepeat={Boolean(data?.databaseReady)}
+          onRepeat={() => repeatOrder(order)}
+        />
+      })}
     </div>
   )
 }
