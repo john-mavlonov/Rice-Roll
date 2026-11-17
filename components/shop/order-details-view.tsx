@@ -143,10 +143,11 @@ export function OrderDetailsView({ orderNumber, order, payment, timeZone, restau
   const repeatOrder = () => {
     if (!viewOrder) return
     const currentProducts = new Map((productsData?.products ?? []).map((product) => [product.id, product]))
+    const hasProductCheck = productsData?.databaseReady === true
     const nextItems: CartLine[] = viewOrder.items.flatMap((item) => {
       if (!item.productId) return []
       const product = currentProducts.get(item.productId)
-      return product?.status === "ACTIVE" ? [{
+      if (product?.status === "ACTIVE") return [{
         productId: product.id,
         name: product.name,
         slug: product.slug,
@@ -154,7 +155,18 @@ export function OrderDetailsView({ orderNumber, order, payment, timeZone, restau
         imageAlt: product.imageAlt,
         price: product.price,
         quantity: item.quantity,
-      }] : []
+      }]
+
+      if (!hasProductCheck) return [{
+        productId: item.productId,
+        name: item.name,
+        slug: "",
+        imageUrl: item.imageUrl ?? "",
+        imageAlt: item.imageAlt || item.name,
+        price: item.unitPrice,
+        quantity: item.quantity,
+      }]
+      return []
     })
 
     if (!nextItems.length) {
@@ -162,6 +174,7 @@ export function OrderDetailsView({ orderNumber, order, payment, timeZone, restau
       return
     }
     if (nextItems.length < viewOrder.items.length) toast.warning("Часть блюд больше не доступна и не добавлена")
+    if (!hasProductCheck) toast.warning("Актуальность блюд не удалось проверить. Проверьте корзину перед оформлением.")
     replaceItems(nextItems)
     if (customerDataPluginEnabled) router.push("/checkout")
     else openCart()
@@ -193,7 +206,7 @@ export function OrderDetailsView({ orderNumber, order, payment, timeZone, restau
   const canShowPaymentInstructions = payment.enabled
     && viewOrder.paymentMethod === "TRANSFER"
     && hasPaymentInstructionContent(payment)
-  const canRepeat = Boolean(productsData?.databaseReady)
+  const canRepeat = Boolean(viewOrder.items.some((item) => item.productId))
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">

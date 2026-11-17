@@ -88,12 +88,13 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled, res
     toast.success("История на этом устройстве очищена")
   }
 
-  // Повтор заказа: берём только блюда, которые всё ещё есть в меню, по актуальным ценам
+  // Повтор заказа: используем актуальные товары, а при временной ошибке проверки — сохранённые данные заказа.
   const repeatOrder = (order: HistoryOrder) => {
     const currentProducts = new Map((data?.products ?? []).map((product) => [product.id, product]))
+    const hasProductCheck = data?.databaseReady === true
     const nextItems: CartLine[] = order.items.flatMap((item) => {
       const product = currentProducts.get(item.productId)
-      return product?.status === "ACTIVE" ? [{
+      if (product?.status === "ACTIVE") return [{
         productId: product.id,
         name: product.name,
         slug: product.slug,
@@ -101,7 +102,20 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled, res
         imageAlt: product.imageAlt,
         price: product.price,
         quantity: item.quantity,
-      }] : []
+      }]
+
+      // Корзина всё равно перепроверяется сервером при оформлении. Это позволяет повторить заказ,
+      // даже если запрос проверки меню временно не ответил.
+      if (!hasProductCheck && item.productId) return [{
+        productId: item.productId,
+        name: item.name,
+        slug: "",
+        imageUrl: item.imageUrl || "",
+        imageAlt: item.imageAlt || item.name,
+        price: item.price,
+        quantity: item.quantity,
+      }]
+      return []
     })
     // Ни одного доступного блюда — повторять нечего
     if (!nextItems.length) {
@@ -110,6 +124,7 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled, res
     }
     // Часть блюд пропала — предупреждаем
     if (nextItems.length < order.items.length) toast.warning("Часть блюд больше не доступна и не добавлена")
+    if (!hasProductCheck) toast.warning("Актуальность блюд не удалось проверить. Проверьте корзину перед оформлением.")
     // Включённый плагин ведёт к форме, где cookie-профиль сразу заполнит контакты
     replaceItems(nextItems)
     if (customerDataPluginEnabled) router.push("/checkout")
@@ -147,7 +162,7 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled, res
           timeZone={timeZone}
           payment={payment}
           restaurantAddress={restaurantAddress}
-          canRepeat={Boolean(data?.databaseReady)}
+          canRepeat={order.items.some((item) => Boolean(item.productId))}
           onRepeat={() => repeatOrder(order)}
         />
       })}

@@ -271,10 +271,16 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
           items: items.map(({ productId, quantity }) => ({ productId, quantity })),
         }),
       })
-      const result = await response.json() as OrderResult
+      const responseText = await response.text()
+      let result: OrderResult = {}
+      try {
+        result = JSON.parse(responseText) as OrderResult
+      } catch {
+        // Прокси или сервер могли вернуть HTML вместо JSON при аварийной ошибке.
+      }
       // Сервер отказал или не вернул номер заказа
       if (!response.ok || !result.orderNumber) {
-        setError(result.error || "Не удалось оформить заказ. Проверьте данные и попробуйте ещё раз.")
+        setError(result.error || `Сервер не принял заказ (код ${response.status}). Повторите попытку позже.`)
         return
       }
 
