@@ -1,8 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { AlertCircle, Banknote, CreditCard, MapPin, RotateCcw } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Banknote, CreditCard, MapPin, RotateCcw } from "lucide-react"
+import { CourierPickupNotice } from "@/components/shop/courier-pickup-notice"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
@@ -83,14 +83,8 @@ export function OrderHistoryCard({ order, timeZone, payment, restaurantAddress, 
         <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-border/70 pt-4 text-sm leading-relaxed text-muted-foreground">
           {order.items.map((item, index) => <li key={`${order.orderNumber}-${item.productId}-${index}`}>{item.name} × {item.quantity}</li>)}
         </ul>
-        {order.outOfZone && !isPickup && (
-          <Alert className="mt-4 border-store-accent/50 bg-store-accent/10 text-foreground">
-            <AlertCircle aria-hidden="true" />
-            <AlertTitle>Доставка вне зоны обслуживания</AlertTitle>
-            <AlertDescription>Ваш адрес находится за пределами нашей зоны доставки. Для получения заказа вам необходимо самостоятельно заказать курьера на указанный адрес.</AlertDescription>
-          </Alert>
-        )}
       </Link>
+      {order.outOfZone && !isPickup && <CourierPickupNotice restaurantAddress={restaurantAddress} className="mt-4" />}
 
       <div className="mt-4 flex flex-wrap gap-2 border-t border-border/70 pt-4">
         <Link href={`/orders/${encodeURIComponent(order.orderNumber)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>Подробнее</Link>

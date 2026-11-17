@@ -43,7 +43,6 @@ import { CONTACT_WIDGET_SVG_MAX_BYTES, isContactWidgetIcon, sanitizeContactWidge
 import { getInfoPageTextLength, sanitizeInfoPageContent } from "@/lib/info-page-content"
 import { isSafeStoreHref } from "@/lib/navigation-links"
 import { isSafeGridCssValue } from "@/lib/category-grid"
-import { isOrderStatusAllowed } from "@/lib/order-status"
 
 // Приводим старые внутренние адреса админки к текущему пути и добавляем маркер уведомления.
 async function redirectAdminAction(destination: string): Promise<never> {
@@ -1076,26 +1075,6 @@ export async function saveCategoryDisplaySettingsAction(formData: FormData) {
 
   refreshStorefront()
   return redirectAdminAction(`${adminPath}/categories?saved=1`)
-}
-
-// Изменение статуса заказа из защищённой панели администратора
-export async function updateOrderStatusAction(formData: FormData) {
-  await requireAdmin()
-
-  const adminPath = await getAdminPath()
-  const id = field(formData, "id")
-  const status = field(formData, "orderStatus")
-  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction(`${adminPath}/orders?error=invalid-id`)
-
-  const order = await prisma.order.findUnique({ where: { id }, select: { orderNumber: true, fulfillment: true } })
-  if (!order) return redirectAdminAction(`${adminPath}/orders?error=not-found`)
-  if (!isOrderStatusAllowed(order.fulfillment, status)) return redirectAdminAction(`${adminPath}/orders?error=order-status`)
-
-  await prisma.order.update({ where: { id }, data: { orderStatus: status } })
-  revalidatePath(`${adminPath}/orders`)
-  revalidatePath("/history")
-  revalidatePath(`/orders/${encodeURIComponent(order.orderNumber)}`)
-  return redirectAdminAction(`${adminPath}/orders?saved=1`)
 }
 
 // Удаление заказа

@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
 // Серверные действия: удаление заказа и повтор отправки в Telegram
-import { deleteOrderAction, retryTelegramAction, updateOrderStatusAction } from "@/app/admin/actions"
-import { getOrderStatusLabel, getOrderStatusOptions } from "@/lib/order-status"
+import { deleteOrderAction, retryTelegramAction } from "@/app/admin/actions"
+import { getOrderStatusLabel } from "@/lib/order-status"
 // Форматирование даты и цены
 import { formatDateTime, formatPrice } from "@/lib/format"
 // Настройки магазина (нужен часовой пояс)
@@ -127,16 +127,6 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
             <div><h3 className="mb-3 text-xs font-semibold">Состав заказа</h3><div className="space-y-2">{order.items.map((item) => <div key={item.id} className="flex justify-between gap-4 text-xs"><span>{item.productName} × {item.quantity}</span><span className="whitespace-nowrap">{formatPrice(item.lineTotal.toString())}</span></div>)}</div><div className="mt-4 border-t border-border/70 pt-3 text-xs"><p>Товары: {formatPrice(order.subtotal.toString())}</p>{Number(order.discountAmount.toString()) > 0 && <p className="mt-1">Скидка при самовывозе: −{formatPrice(order.discountAmount.toString())}</p>}{order.fulfillment === "DELIVERY" && <p className="mt-1">Доставка: {formatPrice(order.deliveryFee.toString())}{order.outOfZone && <span className="ml-2 text-foreground">Вне зоны ({order.distanceKm?.toString()} км)</span>}</p>}<p className="mt-2 font-semibold">Итого: {formatPrice(order.total.toString())} · {order.paymentMethod === "TRANSFER" ? "Перевод" : "Наличные"}</p></div></div>
             {/* Контакты клиента, ошибка Telegram и кнопки действий */}
             <div className="space-y-3 rounded-2xl bg-secondary/20 p-4 text-xs"><p><span className="text-muted-foreground">Телефон: </span><a href={`tel:${order.phone}`} className="font-medium underline">{order.phone}</a></p>{order.address && <p><span className="text-muted-foreground">Адрес: </span>{order.address}</p>}{order.scheduledFor && <p><span className="text-muted-foreground">Предзаказ на: </span>{formatDateTime(order.scheduledFor, settings.timeZone)}</p>}{order.comment && <p><span className="text-muted-foreground">Комментарий: </span>{order.comment}</p>}{order.telegramError && <p role="status" className="text-destructive">{order.telegramError}</p>}
-              <form action={updateOrderStatusAction} className="flex flex-wrap items-end gap-2">
-                <input type="hidden" name="id" value={order.id} />
-                <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium">
-                  <span>Статус заказа</span>
-                  <select name="orderStatus" defaultValue={order.orderStatus} className="h-9 min-w-0 rounded-lg border border-input bg-background px-2 text-xs">
-                    {getOrderStatusOptions(order.fulfillment).map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-                  </select>
-                </label>
-                <Button type="submit" size="sm" variant="outline">Сохранить</Button>
-              </form>
               {/* Повторить отправку в Telegram (если не ушло) и удалить заказ */}
               <div className="flex flex-wrap gap-2">{(!order.telegramSentAt || order.telegramError) && <form action={retryTelegramAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="outline" className="rounded-full text-[10px]">Повторить Telegram</Button></form>}<form action={deleteOrderAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="ghost" className="rounded-full text-[10px] text-destructive hover:text-destructive">Удалить</Button></form></div>
             </div>

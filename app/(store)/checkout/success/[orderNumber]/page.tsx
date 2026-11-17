@@ -16,6 +16,7 @@ import { prisma, isDatabaseConfigured } from "@/lib/db"
 import { formatDateTime, formatPrice } from "@/lib/format"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+import { CourierPickupNotice } from "@/components/shop/courier-pickup-notice"
 import { getTwoGisSearchUrl } from "@/lib/map-links"
 import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
 import { hasPaymentInstructionContent } from "@/lib/payment-settings"
@@ -93,7 +94,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
             </div>
           )}
           {/* Вне зоны покупатель самостоятельно заказывает курьера к ресторану */}
-          {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес вне зоны доставки. Закажите курьера самостоятельно на адрес ресторана{restaurantAddress ? <>: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{restaurantAddress}</a></> : "; адрес нужно уточнить у ресторана"}. Стоимость курьера оплачивается отдельно и не входит в сумму заказа.</div>}
+          {order.fulfillment === "DELIVERY" && order.outOfZone && <CourierPickupNotice restaurantAddress={restaurantAddress} />}
           {/* Предупреждение: адрес не удалось проверить автоматически */}
           {order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm leading-6">Не удалось проверить адрес автоматически. Заказ принят; менеджер уточнит детали доставки перед подтверждением.</div>}
           {/* Инструкция открывается только для перевода, активного плагина и включённого автопоказа. */}

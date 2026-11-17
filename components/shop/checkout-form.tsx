@@ -37,6 +37,7 @@ import type { RestaurantStatus } from "@/lib/schedule"
 // Тип настроек доставки
 import type { PublicDeliverySettings, PublicPaymentSettings, PublicWorkingHours } from "@/lib/storefront"
 import { getAvailablePaymentMethods, isPaymentMethodAvailable, type CheckoutPaymentMethod } from "@/lib/payment-settings"
+import { CourierPickupNotice } from "@/components/shop/courier-pickup-notice"
 import { getTwoGisSearchUrl } from "@/lib/map-links"
 
 // Ответ сервера с расчётом доставки
@@ -350,21 +351,21 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
               <div className="mt-2"><AddressAutocomplete id="address" value={address} onChange={setAddress} onBlur={(value) => saveCustomerProfileField({ address: value })} /></div>
               <p className="mt-2 text-[11px] text-muted-foreground">Адрес проверяется по радиусу доставки. Вне зоны вы сами заказываете курьера на адрес ресторана.</p>
               {estimateLoading && <p className="mt-2 text-xs text-muted-foreground">Проверяем расстояние…</p>}
-              {estimate?.configured && typeof estimate.distanceKm === "number" && (
-                <Alert className={`mt-3 ${estimate.outOfZone ? "border-store-accent/50 bg-store-accent/10" : "border-primary/25 bg-secondary/40"}`}>
+              {estimate?.configured && typeof estimate.distanceKm === "number" && (estimate.outOfZone && !estimate.belowMinimumDeliveryOrder ? (
+                <CourierPickupNotice className="mt-3" restaurantAddress={restaurantAddress} distance={`Адрес находится в ${estimate.distanceKm.toFixed(1)} км от ресторана, за пределами радиуса ${estimate.radiusKm} км.`} />
+              ) : (
+                <Alert className="mt-3 border-primary/25 bg-secondary/40">
                   {estimate.outOfZone ? <AlertCircle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
                   <AlertTitle>{estimate.belowMinimumDeliveryOrder ? "Минимальная сумма заказа не достигнута" : estimate.outOfZone ? "Адрес вне зоны доставки" : freeDeliveryThresholdMet ? "Бесплатная доставка от суммы" : deliveryFeeCents > 0 ? "Фиксированная стоимость в зоне" : "Доставка в зоне бесплатная"}</AlertTitle>
                   <AlertDescription>
                     {estimate.belowMinimumDeliveryOrder ? (
                       <>Минимальная сумма для доставки в зоне — {formatPrice(estimate.minimumDeliveryOrder ?? delivery.minimumDeliveryOrder)}. Добавьте в заказ товаров ещё на {formatPrice(estimate.remainingToMinimum ?? "0")} или выберите самовывоз.</>
-                    ) : estimate.outOfZone ? (
-                      <>Адрес находится в {estimate.distanceKm.toFixed(1)} км от ресторана, за пределами радиуса {estimate.radiusKm} км. Закажите курьера самостоятельно{restaurantAddress ? <> на адрес ресторана: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">{restaurantAddress}</a></> : "; адрес ресторана нужно уточнить у магазина"}. Стоимость курьера оплачивается отдельно.</>
                     ) : (
                       <>{estimate.distanceKm.toFixed(1)} км от ресторана · в радиусе {estimate.radiusKm} км{freeDeliveryThresholdMet ? " · бесплатная доставка по сумме заказа" : deliveryFeeCents > 0 ? ` · доставка ${formatPrice(estimate.deliveryFee ?? "0")}` : " · доставка бесплатная"}.</>
                     )}
                   </AlertDescription>
                 </Alert>
-              )}
+              ))}
               {(!geocoderConfigured || estimate?.configured === false) && (
                 <Alert className="mt-3 border-accent/40 bg-accent/10">
                   <AlertCircle aria-hidden="true" />

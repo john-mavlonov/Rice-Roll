@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { CourierPickupNotice } from "@/components/shop/courier-pickup-notice"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
@@ -229,11 +230,7 @@ export function OrderDetailsView({ orderNumber, order, payment, timeZone, restau
       )}
 
       {!isPickup && viewOrder.outOfZone && (
-        <Alert className="mb-6 border-store-accent/50 bg-store-accent/10 text-foreground">
-          <AlertCircle aria-hidden="true" />
-          <AlertTitle>Доставка вне зоны обслуживания</AlertTitle>
-          <AlertDescription>Ваш адрес находится за пределами нашей зоны доставки. Для получения заказа вам необходимо самостоятельно заказать курьера на указанный адрес.</AlertDescription>
-        </Alert>
+        <CourierPickupNotice restaurantAddress={restaurantAddress} className="mb-6" />
       )}
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
