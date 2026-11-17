@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Check, Copy } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -13,9 +13,11 @@ type PaymentInstructionDialogProps = {
   paymentMethod: CheckoutPaymentMethod
   autoOpen?: boolean
   triggerLabel?: string
+  triggerIcon?: ReactNode
+  triggerAriaLabel?: string
 }
 
-export function PaymentInstructionDialog({ payment, paymentMethod, autoOpen = false, triggerLabel }: PaymentInstructionDialogProps) {
+export function PaymentInstructionDialog({ payment, paymentMethod, autoOpen = false, triggerLabel, triggerIcon, triggerAriaLabel }: PaymentInstructionDialogProps) {
   const entries = getPaymentInstructionEntries(payment)
   const hasContent = hasPaymentInstructionContent(payment)
   const canShow = payment.enabled && paymentMethod === "TRANSFER" && hasContent
@@ -44,9 +46,9 @@ export function PaymentInstructionDialog({ payment, paymentMethod, autoOpen = fa
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      {triggerLabel && payment.enabled && paymentMethod === "TRANSFER" && (
-        <DialogTrigger render={<Button type="button" variant="outline" size="sm" className="rounded-full" />}>
-          {triggerLabel}
+      {(triggerLabel || triggerIcon) && payment.enabled && paymentMethod === "TRANSFER" && (
+        <DialogTrigger render={<Button type="button" variant="outline" size={triggerIcon ? "icon-sm" : "sm"} className="rounded-full" aria-label={triggerIcon ? triggerAriaLabel : undefined} title={triggerIcon ? triggerAriaLabel : undefined} />}>
+          {triggerIcon ?? triggerLabel}
         </DialogTrigger>
       )}
       <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[1.5rem] border border-border/70 bg-card p-5 text-foreground sm:p-6">

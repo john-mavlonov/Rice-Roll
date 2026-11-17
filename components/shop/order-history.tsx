@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import { useRouter } from "next/navigation"
 // Иконки: часы, загрузка, повтор, удаление
-import { Clock3, LoaderCircle, RotateCcw, Trash2 } from "lucide-react"
+import { Clock3, LoaderCircle, ReceiptText, RotateCcw, Trash2 } from "lucide-react"
 // Всплывающие уведомления
 import { toast } from "sonner"
 // Блок-сообщение
@@ -141,7 +141,7 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled }: {
             {/* Номер, дата и способ получения */}
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ЗАКАЗ</p><h2 className="font-display mt-1 text-2xl">{order.orderNumber}</h2><p className="mt-1 text-xs text-muted-foreground">{formatDateTime(order.createdAt, timeZone)} · {order.fulfillment === "PICKUP" ? "самовывоз" : "доставка"}</p>{order.scheduledFor && <p className="mt-2 text-xs font-medium text-foreground">Предзаказ на {formatDateTime(order.scheduledFor, timeZone)}</p>}</div>
             {/* Сумма и действия заказа */}
-            <div className="text-right"><p className="font-semibold tabular-nums">{formatPrice(order.total)}</p><div className="mt-3 flex flex-wrap justify-end gap-2">{payment.enabled && (savedPaymentMethods.get(order.orderNumber) ?? order.paymentMethod) === "TRANSFER" && <PaymentInstructionDialog payment={payment} paymentMethod="TRANSFER" triggerLabel="Инструкция по оплате" />}<Button type="button" size="sm" className="rounded-full" disabled={!data?.databaseReady} onClick={() => repeatOrder(order)}><RotateCcw data-icon="inline-start" aria-hidden="true" />Повторить</Button></div></div>
+            <div className="text-right"><p className="font-semibold tabular-nums">{formatPrice(order.total)}</p><div className="mt-3 flex flex-wrap justify-end gap-2">{payment.enabled && (savedPaymentMethods.get(order.orderNumber) ?? order.paymentMethod) === "TRANSFER" && <PaymentInstructionDialog payment={payment} paymentMethod="TRANSFER" triggerIcon={<ReceiptText aria-hidden="true" />} triggerAriaLabel="Инструкция по оплате" />}<Button type="button" size="sm" className="rounded-full" disabled={!data?.databaseReady} onClick={() => repeatOrder(order)}><RotateCcw data-icon="inline-start" aria-hidden="true" />Повторить</Button></div></div>
           </div>
           {/* Состав заказа */}
           <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
