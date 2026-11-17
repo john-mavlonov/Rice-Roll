@@ -5,6 +5,10 @@ import path from "node:path"
 // Клиент базы данных Prisma
 import { prisma } from "@/lib/db"
 
+export function isLocalImageUrl(value: string) {
+  return !value || (/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/.test(value) && !value.includes(".."))
+}
+
 // Возвращает пути каталога загрузок внутри папки public
 export function publicUploadDirectory() {
   // Абсолютный путь к папке public проекта

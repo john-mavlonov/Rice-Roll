@@ -17,6 +17,9 @@ import { formatDateTime, formatPrice } from "@/lib/format"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
 import { getTwoGisSearchUrl } from "@/lib/map-links"
+import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
+import { hasPaymentInstructionContent } from "@/lib/payment-settings"
+import { DEFAULT_PAYMENT_SETTINGS } from "@/lib/site-config"
 
 // Заголовок вкладки браузера
 export const metadata: Metadata = { title: "Заказ оформлен" }
@@ -48,6 +51,11 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
   }
   // Такого заказа нет — 404
   if (!order) notFound()
+  const paymentSettings = { ...DEFAULT_PAYMENT_SETTINGS, ...payment }
+  const showAutomaticPaymentInstruction = order.paymentMethod === "TRANSFER"
+    && paymentSettings.enabled
+    && paymentSettings.showInstructions
+    && hasPaymentInstructionContent(paymentSettings)
   // Настройки магазина (нужен часовой пояс)
   const { settings, delivery } = await getStoreContext()
   const restaurantAddress = settings.address || delivery.restaurantAddress
@@ -85,14 +93,15 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
           {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес вне зоны доставки. Закажите курьера самостоятельно на адрес ресторана{restaurantAddress ? <>: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{restaurantAddress}</a></> : "; адрес нужно уточнить у ресторана"}. Стоимость курьера оплачивается отдельно и не входит в сумму заказа.</div>}
           {/* Предупреждение: адрес не удалось проверить автоматически */}
           {order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm leading-6">Не удалось проверить адрес автоматически. Заказ принят; менеджер уточнит детали доставки перед подтверждением.</div>}
-          {/* Блок оплаты: перевод с реквизитами или наличные */}
-          {order.paymentMethod === "TRANSFER" ? (
+          {/* Инструкция открывается только для перевода, активного плагина и включённого автопоказа. */}
+          {showAutomaticPaymentInstruction && <PaymentInstructionDialog payment={paymentSettings} paymentMethod={order.paymentMethod} autoOpen />}
+          {order.paymentMethod === "TRANSFER" && paymentSettings.enabled && paymentSettings.showInstructions && !hasPaymentInstructionContent(paymentSettings) && (
             <div className="rounded-2xl border border-border p-5">
               <h2 className="font-display text-xl">Оплата переводом</h2>
-              {/* Если реквизиты заполнены — показываем их, иначе сообщение */}
-              {payment?.transferDetails ? <div className="mt-3 space-y-2 text-sm"><p><span className="text-muted-foreground">Банк: </span>{payment.bankName || "—"}</p><p><span className="text-muted-foreground">Получатель: </span>{payment.recipientName || "—"}</p><p className="font-semibold">{payment.transferDetails}</p>{payment.showInstructions && payment.instructions && <p className="whitespace-pre-line text-xs leading-5 text-muted-foreground">{payment.instructions}</p>}{payment.qrCodeImage && <img src={payment.qrCodeImage} alt="QR-код для оплаты" className="mt-4 size-48 rounded-2xl border border-border object-contain" />}</div> : <p className="mt-2 text-sm leading-6 text-muted-foreground">Реквизиты ещё не настроены. Мы свяжемся с вами для подтверждения оплаты.</p>}
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Реквизиты ещё не настроены. Мы свяжемся с вами для подтверждения оплаты.</p>
             </div>
-          ) : <p className="rounded-2xl bg-secondary/20 p-4 text-sm">Оплата наличными при получении заказа.</p>}
+          )}
+          {order.paymentMethod === "CASH" && <p className="rounded-2xl bg-secondary/20 p-4 text-sm">Оплата наличными при получении заказа.</p>}
           {/* Время создания заказа в часовом поясе магазина */}
           <p className="text-xs text-muted-foreground">Создан: {formatDateTime(order.createdAt, settings.timeZone)}</p>
           {/* Кнопки: вернуться в меню или открыть историю заказов */}

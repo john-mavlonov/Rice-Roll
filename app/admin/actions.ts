@@ -13,7 +13,7 @@ import { redirect as nextRedirect } from "next/navigation"
 import { z } from "zod"
 // Клиент базы данных
 import { prisma } from "@/lib/db"
-import { deleteUnusedUpload } from "@/lib/media"
+import { deleteUnusedUpload, isLocalImageUrl } from "@/lib/media"
 // Нормализация и чтение пользовательского пути админки
 import { ADMIN_NOT_FOUND_SLUG, getAdminPath, normalizeAdminPath, resolveAdminRedirect } from "@/lib/admin-path"
 // Выход из аккаунта
@@ -148,12 +148,6 @@ function rawField(formData: FormData, key: string) {
   const value = formData.get(key)
   // Возвращаем строку как есть
   return typeof value === "string" ? value : ""
-}
-
-// Проверяет, что адрес картинки локальный и безопасный (или пустой)
-function localImage(value: string) {
-  // Пусто или путь вида /uploads/... без ".."
-  return !value || (/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/.test(value) && !value.includes(".."))
 }
 
 // Превращает строку в Decimal (запятая заменяется на точку)
@@ -369,7 +363,7 @@ export async function saveCategoryAction(formData: FormData) {
     isActive: formData.get("isActive") === "on" ? "on" : "",
   })
   // Неверные данные или небезопасная картинка — ошибка
-  if (!parsed.success || !localImage(parsed.data.imageUrl)) return redirectAdminAction("/admin/categories?error=check-fields")
+  if (!parsed.success || !isLocalImageUrl(parsed.data.imageUrl)) return redirectAdminAction("/admin/categories?error=check-fields")
   // Идентификатор (если редактируем)
   const id = parsed.data.id || undefined
   // Данные для сохранения
@@ -502,7 +496,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   // Проверка часового пояса
   let validTimeZone = false
   try { new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date()); validTimeZone = true } catch { validTimeZone = false }
-  if (!validText || !validUrls || !validContacts || !validTimeZone || !localImage(logoUrl) || !localImage(faviconUrl)) return redirectAdminAction(`${adminPath}/settings?error=check-fields`)
+  if (!validText || !validUrls || !validContacts || !validTimeZone || !isLocalImageUrl(logoUrl) || !isLocalImageUrl(faviconUrl)) return redirectAdminAction(`${adminPath}/settings?error=check-fields`)
 
   // Читаем прежний бренд, чтобы синхронно обновить подписи в теме и тексты витрины
   const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, faviconUrl: true } })
@@ -740,32 +734,6 @@ export async function updateFooterVisibilityAction(formData: FormData) {
   return redirectAdminAction(`${adminPath}/settings?saved=1`)
 }
 
-// Настройки оплаты переводом
-export async function updatePaymentSettingsAction(formData: FormData) {
-  // Только для администратора
-  await requireAdmin()
-  const adminPath = await getAdminPath()
-  // Читаем поля формы
-  const bankName = field(formData, "bankName")
-  const recipientName = field(formData, "recipientName")
-  const transferDetails = field(formData, "transferDetails")
-  const instructions = field(formData, "instructions")
-  const showInstructions = formData.getAll("showInstructions").includes("true")
-  const qrCodeImage = field(formData, "qrCodeImage")
-  // Проверяем длины и безопасность картинки QR
-  if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) return redirectAdminAction(`${adminPath}/settings?error=payment`)
-  // Создаём или обновляем настройки оплаты
-  await prisma.paymentSettings.upsert({
-    where: { id: "default" },
-  create: { id: "default", bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
-  update: { bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
-
-  })
-  // Обновляем витрину
-  refreshStorefront()
-  revalidatePath(`${adminPath}/settings`)
-  return redirectAdminAction(`${adminPath}/settings?saved=1`)
-}
 
 // Разбирает строку интервалов вида "11:00-15:00, 17:00-23:00"
 function parseIntervals(value: string) {
@@ -975,8 +943,8 @@ export async function saveBannerAction(formData: FormData) {
   }
 
   if (
-    !imageUrl || !localImage(imageUrl) ||
-    !localImage(tabletImageUrl) || !localImage(mobileImageUrl) ||
+    !imageUrl || !isLocalImageUrl(imageUrl) ||
+    !isLocalImageUrl(tabletImageUrl) || !isLocalImageUrl(mobileImageUrl) ||
     !hexColorSchema.safeParse(overlayColor).success ||
     !["LIGHT", "DARK", "BOTH"].includes(theme) ||
     !Number.isInteger(overlayOpacity) || overlayOpacity < 0 || overlayOpacity > 100 ||

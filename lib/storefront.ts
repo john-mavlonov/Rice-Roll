@@ -88,7 +88,7 @@ export type PublicDeliverySettings = Pick<DeliverySettings,
 
 // Публичные настройки оплаты
 export type PublicPaymentSettings = Pick<PaymentSettings,
-  "id" | "bankName" | "recipientName" | "transferDetails" | "instructions" | "showInstructions" | "qrCodeImage"
+  "id" | "enabled" | "deliveryCashEnabled" | "deliveryTransferEnabled" | "pickupCashEnabled" | "pickupTransferEnabled" | "bankName" | "recipientName" | "transferPhone" | "transferCardNumber" | "transferDetails" | "instructions" | "showInstructions" | "qrCodeImage"
 >
 
 // Допустимая тема показа баннера
@@ -239,7 +239,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Настройки оплаты
     prisma.paymentSettings.findUnique({
       where: { id: "default" },
-      select: { id: true, bankName: true, recipientName: true, transferDetails: true, instructions: true, showInstructions: true, qrCodeImage: true },
+      select: { id: true, enabled: true, deliveryCashEnabled: true, deliveryTransferEnabled: true, pickupCashEnabled: true, pickupTransferEnabled: true, bankName: true, recipientName: true, transferPhone: true, transferCardNumber: true, transferDetails: true, instructions: true, showInstructions: true, qrCodeImage: true },
     }),
     // График работы по дням недели
     prisma.workingHours.findMany({ orderBy: { weekday: "asc" }, select: { weekday: true, isClosed: true, intervals: true } }),
@@ -248,6 +248,18 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
     // Секции главной страницы
     prisma.homeSection.findMany({ orderBy: { sortOrder: "asc" }, select: { key: true, label: true, isActive: true, sortOrder: true, spacingBefore: true, spacingAfter: true } }),
   ])
+
+  const mergedPayment = { ...DEFAULT_PAYMENT_SETTINGS, ...payment }
+  const publicPayment: PublicPaymentSettings = mergedPayment.enabled ? mergedPayment : {
+    ...mergedPayment,
+    bankName: "",
+    recipientName: "",
+    transferPhone: "",
+    transferCardNumber: "",
+    transferDetails: "",
+    instructions: "",
+    qrCodeImage: null,
+  }
 
   // Собираем итоговый контекст
   return {
@@ -267,8 +279,8 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       minimumOrder: delivery?.minimumOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumOrder,
       minimumDeliveryOrder: delivery?.minimumDeliveryOrder.toString() ?? DEFAULT_DELIVERY_SETTINGS.minimumDeliveryOrder,
     },
-    // Оплата: по умолчанию, затем из базы
-    payment: { ...DEFAULT_PAYMENT_SETTINGS, ...payment },
+    // Публичные реквизиты скрываются, если плагин выключен
+    payment: publicPayment,
     // График работы в простом виде
     workingHours: workingHours.map(({ weekday, isClosed, intervals }) => ({ weekday, isClosed, intervals })),
     // Баннеры из базы или баннер по умолчанию
@@ -279,7 +291,7 @@ const getCachedStoreContext = unstable_cache(async (): Promise<StoreContext> => 
       : DEFAULT_HOME_SECTIONS,
   }
   // Ключ кэша и параметры обновления
-}, ["nami-store-context-v18"], { revalidate: 120, tags: ["nami-storefront"] })
+}, ["nami-store-context-v19"], { revalidate: 120, tags: ["nami-storefront"] })
 
 // Публичная функция получения контекста магазина
 export async function getStoreContext(options: { includeIntegrationConfig?: boolean } = {}): Promise<StoreContext> {

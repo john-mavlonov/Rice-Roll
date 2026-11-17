@@ -170,21 +170,22 @@ export const DEFAULT_DELIVERY_SETTINGS = {
   pickupDiscountPercent: 0,
 }
 
-// Настройки оплаты по умолчанию
+// Настройки плагина оплаты по умолчанию
 export const DEFAULT_PAYMENT_SETTINGS = {
-  // Идентификатор записи
   id: "default",
-  // Название банка
+  enabled: true,
+  deliveryCashEnabled: false,
+  deliveryTransferEnabled: true,
+  pickupCashEnabled: true,
+  pickupTransferEnabled: true,
   bankName: "",
-  // Получатель перевода
   recipientName: "",
-  // Реквизиты для перевода
+  transferPhone: "",
+  transferCardNumber: "",
+  // Старые реквизиты сохраняются для совместимости с существующими магазинами.
   transferDetails: "",
-  // Инструкция клиенту
   instructions: "Оплата переводом после подтверждения заказа.",
-  // Показывать инструкцию клиенту после заказа
   showInstructions: true,
-  // QR-код оплаты (пока не загружен)
   qrCodeImage: null,
 }
 

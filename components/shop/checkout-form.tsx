@@ -35,14 +35,15 @@ import { PreorderWheelPicker } from "@/components/shop/preorder-wheel-picker"
 // Тип статуса «открыто/закрыто»
 import type { RestaurantStatus } from "@/lib/schedule"
 // Тип настроек доставки
-import type { PublicDeliverySettings, PublicWorkingHours } from "@/lib/storefront"
+import type { PublicDeliverySettings, PublicPaymentSettings, PublicWorkingHours } from "@/lib/storefront"
+import { getAvailablePaymentMethods, isPaymentMethodAvailable, type CheckoutPaymentMethod } from "@/lib/payment-settings"
 import { getTwoGisSearchUrl } from "@/lib/map-links"
 
 // Ответ сервера с расчётом доставки
  type DeliveryEstimate = { databaseReady: boolean; configured: boolean; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; freeDeliveryByThreshold?: boolean; remainingToFree?: string; minimumDeliveryOrder?: string; belowMinimumDeliveryOrder?: boolean; remainingToMinimum?: string; deliveryFee?: string; error?: string }
 
 // Ответ сервера на создание заказа
-type OrderResult = { orderNumber?: string; total?: string; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
+type OrderResult = { orderNumber?: string; total?: string; paymentMethod?: CheckoutPaymentMethod; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
 type SavedCustomerProfile = { customerName?: string; phone?: string; address?: string; comment?: string; fulfillment?: "DELIVERY" | "PICKUP" }
 // Загрузчик расчёта доставки для SWR
 const fetcher = async (url: string): Promise<DeliveryEstimate> => {
@@ -86,9 +87,10 @@ function findFirstPreorderSlot(
 }
 
 // Форма оформления заказа: способ получения, контакты, оплата и сводка
-export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConfigured, customerDataCookieEnabled, customerProfile, preordersEnabled, preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes, timeZone, nowIso, workingHours, minPreorderDate, maxPreorderDate }: {
+export function CheckoutForm({ status, delivery, payment, restaurantAddress, geocoderConfigured, customerDataCookieEnabled, customerProfile, preordersEnabled, preorderIntervalMinutes, deliveryPreorderLeadMinutes, pickupPreorderLeadMinutes, timeZone, nowIso, workingHours, minPreorderDate, maxPreorderDate }: {
   status: RestaurantStatus
   delivery: PublicDeliverySettings
+  payment: PublicPaymentSettings
   restaurantAddress: string
   geocoderConfigured: boolean
   customerDataCookieEnabled: boolean
@@ -117,8 +119,9 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
     () => findFirstPreorderSlot(minPreorderDate, maxPreorderDate, workingHours, preorderIntervalMinutes, timeZone, preorderNow, preorderLeadTimeMinutes),
     [minPreorderDate, maxPreorderDate, workingHours, preorderIntervalMinutes, timeZone, preorderNow, preorderLeadTimeMinutes],
   )
-  // Способ оплаты: перевод или наличные
-  const [paymentMethod, setPaymentMethod] = useState<"TRANSFER" | "CASH">("TRANSFER")
+  // Начинаем с первого способа, разрешённого для выбранного получения заказа.
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod | null>(() => getAvailablePaymentMethods(payment, initialFulfillment)[0] ?? null)
+  const availablePaymentMethods = getAvailablePaymentMethods(payment, fulfillment)
   // Предзаказ обязателен, когда магазин закрыт по расписанию
   const [isPreorder, setIsPreorder] = useState(preordersEnabled && !status.isOpen)
   const [scheduledDate, setScheduledDate] = useState(initialPreorderSelection.date)
@@ -159,6 +162,14 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
     }
 
     profileSaveQueue.current = profileSaveQueue.current.then(save, save)
+  }
+
+  const changeFulfillment = (nextFulfillment: "DELIVERY" | "PICKUP") => {
+    setFulfillment(nextFulfillment)
+    const nextMethods = getAvailablePaymentMethods(payment, nextFulfillment)
+    setPaymentMethod((current) => nextMethods.length === 1 ? nextMethods[0] : current && nextMethods.includes(current) ? current : null)
+    updatePreorderSelection(nextFulfillment)
+    saveCustomerProfileField({ fulfillment: nextFulfillment })
   }
 
   // Debounce адреса: ждём 450 мс после последнего символа
@@ -223,6 +234,10 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
       setError("Самовывоз отключён. Обновите страницу и выберите доступный способ получения.")
       return
     }
+    if (!paymentMethod || !isPaymentMethodAvailable(payment, fulfillment, paymentMethod)) {
+      setError("Выберите доступный способ оплаты для этого типа получения.")
+      return
+    }
 
     // Читаем скрытое поле-ловушку для ботов (honeypot)
     const formValues = new FormData(event.currentTarget)
@@ -239,8 +254,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
           customerName,
           phone,
           fulfillment,
-          // Для доставки оплата всегда переводом
-          paymentMethod: fulfillment === "DELIVERY" ? "TRANSFER" : paymentMethod,
+          paymentMethod,
           // Для самовывоза адрес не нужен
           address: fulfillment === "DELIVERY" ? address : "",
           comment,
@@ -267,6 +281,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
           orderNumber: result.orderNumber,
           createdAt: new Date().toISOString(),
           fulfillment,
+          paymentMethod: result.paymentMethod ?? paymentMethod,
           scheduledFor: result.scheduledFor ?? null,
           total: result.total ?? fromCents(totalCents),
           items: items.map((item) => ({ productId: item.productId, name: item.name, imageUrl: item.imageUrl, imageAlt: item.imageAlt, quantity: item.quantity, price: item.price })),
@@ -304,13 +319,13 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
           <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ получения</legend>
             {canDeliver && (
               <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "DELIVERY" ? "border-primary bg-primary/5" : "border-border"}`}>
-                <input type="radio" name="fulfillment" value="DELIVERY" checked={fulfillment === "DELIVERY"} onChange={() => { setFulfillment("DELIVERY"); setPaymentMethod("TRANSFER"); updatePreorderSelection("DELIVERY"); saveCustomerProfileField({ fulfillment: "DELIVERY" }) }} className="mt-1 accent-[var(--store-primary)]" />
+                <input type="radio" name="fulfillment" value="DELIVERY" checked={fulfillment === "DELIVERY"} onChange={() => changeFulfillment("DELIVERY")} className="mt-1 accent-[var(--store-primary)]" />
                 <span><span className="flex items-center gap-2 text-sm font-semibold"><MapPin aria-hidden="true" />Доставка</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">В пределах {delivery.radiusKm} км · {formatPrice(delivery.deliveryFee)}; вне зоны — курьер за ваш счёт</span></span>
               </label>
             )}
             {canPickup && (
               <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${fulfillment === "PICKUP" ? "border-primary bg-primary/5" : "border-border"}`}>
-                <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} onChange={() => { setFulfillment("PICKUP"); updatePreorderSelection("PICKUP"); saveCustomerProfileField({ fulfillment: "PICKUP" }) }} className="mt-1 accent-[var(--store-primary)]" />
+                <input type="radio" name="fulfillment" value="PICKUP" checked={fulfillment === "PICKUP"} onChange={() => changeFulfillment("PICKUP")} className="mt-1 accent-[var(--store-primary)]" />
                 <span><span className="flex items-center gap-2 text-sm font-semibold"><Store aria-hidden="true" />Самовывоз</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{delivery.pickupDiscountPercent > 0 ? `Скидка ${delivery.pickupDiscountPercent}% при самовывозе · без платы за доставку` : "Получение в ресторане без платы за доставку"}</span></span>
               </label>
             )}
@@ -396,12 +411,33 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
 
         {/* Шаг 3: оплата */}
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
-          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Без онлайн-эквайринга</p></div></div>
-          {/* Для доставки выбора нет: только перевод; для самовывоза — перевод или наличные */}
-          {fulfillment === "DELIVERY" ? <div className="rounded-2xl bg-secondary/20 p-4"><p className="text-sm font-semibold">Перевод на карту или по QR</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Реквизиты появятся на следующем шаге. Сначала проверим ваш заказ.</p></div> : (
+          <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Выберите доступный вариант для выбранного способа получения</p></div></div>
+          {availablePaymentMethods.length === 0 ? (
+            <Alert variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>Способы оплаты временно недоступны</AlertTitle><AlertDescription>Свяжитесь с рестораном или попробуйте позже.</AlertDescription></Alert>
+          ) : availablePaymentMethods.length === 1 ? (
+            <div className="rounded-2xl bg-secondary/20 p-4">
+              <p className="text-sm font-semibold">{availablePaymentMethods[0] === "TRANSFER" ? "Перевод" : "Наличные"}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {availablePaymentMethods[0] === "CASH"
+                  ? fulfillment === "DELIVERY" ? "Оплата курьеру при получении." : "Оплата при получении в ресторане."
+                  : !payment.enabled ? "Детали перевода ресторан подтвердит после оформления."
+                    : payment.showInstructions ? "Инструкция с реквизитами откроется после оформления заказа."
+                      : "Инструкцию можно открыть позже в истории заказов."}
+              </p>
+            </div>
+          ) : (
             <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ оплаты</legend>
-              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "TRANSFER" ? "border-primary bg-primary/5" : "border-border"}`}><input type="radio" name="paymentMethod" value="TRANSFER" checked={paymentMethod === "TRANSFER"} onChange={() => setPaymentMethod("TRANSFER")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Перевод</span><span className="mt-1 block text-xs text-muted-foreground">Реквизиты после заказа</span></span></label>
-              <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "CASH" ? "border-primary bg-primary/5" : "border-border"}`}><input type="radio" name="paymentMethod" value="CASH" checked={paymentMethod === "CASH"} onChange={() => setPaymentMethod("CASH")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Наличные</span><span className="mt-1 block text-xs text-muted-foreground">При получении в ресторане</span></span></label>
+              {availablePaymentMethods.map((method) => (
+                <label key={method} className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === method ? "border-primary bg-primary/5" : "border-border"}`}>
+                  <input type="radio" name="paymentMethod" value={method} checked={paymentMethod === method} onChange={() => setPaymentMethod(method)} className="mt-1 accent-[var(--store-primary)]" />
+                  <span>
+                    <span className="block text-sm font-semibold">{method === "TRANSFER" ? "Перевод" : "Наличные"}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {method === "CASH" ? fulfillment === "DELIVERY" ? "При получении у курьера" : "При получении в ресторане" : !payment.enabled ? "Детали ресторан подтвердит после оформления" : payment.showInstructions ? "Инструкция появится после оформления" : "Инструкция будет доступна в истории заказов"}
+                    </span>
+                  </span>
+                </label>
+              ))}
             </fieldset>
           )}
         </section>
@@ -432,7 +468,7 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
         {/* Итоговая сумма */}
         <div className="mt-5 flex items-end justify-between border-t border-border/70 pt-4"><span className="text-sm font-medium">Итого</span><span className="font-display text-3xl font-semibold tabular-nums">{formatPrice(fromCents(totalCents))}</span></div>
         {deliveryOrderBelowMinimum && <Alert variant="destructive" className="mt-4"><AlertCircle aria-hidden="true" /><AlertTitle>Сумма меньше минимальной</AlertTitle><AlertDescription>Добавьте в заказ товаров ещё на {formatPrice(verifiedEstimate?.remainingToMinimum ?? "0")} или выберите самовывоз.</AlertDescription></Alert>}
-        <Button type="submit" disabled={pending || (!canDeliver && !canPickup) || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "PICKUP" && !canPickup) || deliveryOrderBelowMinimum} className="mt-5 h-12 w-full rounded-full">
+        <Button type="submit" disabled={pending || !paymentMethod || !availablePaymentMethods.includes(paymentMethod) || (!canDeliver && !canPickup) || (!status.isOpen && !preorderSelected) || (preorderSelected && (!scheduledDate || !scheduledTime)) || !validCart || (fulfillment === "DELIVERY" && !canDeliver) || (fulfillment === "PICKUP" && !canPickup) || deliveryOrderBelowMinimum} className="mt-5 h-12 w-full rounded-full">
           {pending ? <LoaderCircle data-icon="inline-start" className="animate-spin" aria-hidden="true" /> : null}{pending ? "Оформляем…" : "Подтвердить заказ"}
         </Button>
         <p className="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Нажимая кнопку, вы соглашаетесь на обработку данных для выполнения заказа.</p>

@@ -12,8 +12,8 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 // Подпись к полю
 import { Label } from "@/components/ui/label"
-// Многострочное поле ввода
 import { Textarea } from "@/components/ui/textarea"
+// Многострочное поле ввода
 // Клиент базы данных
 import { prisma } from "@/lib/db"
 // Загрузка настроек магазина
@@ -25,7 +25,7 @@ import { getTimeZoneOptions } from "@/lib/time-zones"
 // Страницы, на которых можно скрыть футер, и разбор настройки
 import { parseStoreFooterVisibility, STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 // Серверные действия: сохранение каждого раздела настроек
-import { updateAdminPathAction, updateFooterVisibilityAction, updatePaymentSettingsAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
+import { updateAdminPathAction, updateFooterVisibilityAction, updateStoreSettingsAction, updateWorkingHoursAction } from "@/app/admin/actions"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
@@ -60,7 +60,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   // Часы работы по номеру дня недели для быстрого доступа
   const byWeekday = new Map(hours.map((day) => [day.weekday, day]))
   // Основные настройки
-  const { settings, payment } = context
+  const { settings } = context
   // Варианты часовых поясов; если сохранённого нет в списке — берём Москву
   const timeZoneOptions = getTimeZoneOptions(settings.timeZone)
   const selectedTimeZone = timeZoneOptions.some((option) => option.value === settings.timeZone) ? settings.timeZone : "Europe/Moscow"
@@ -70,7 +70,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   return (
     <div>
       {/* Заголовок страницы */}
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, логотип, подписи, расписание и оплата. Цвета и фон — в разделе «Тема», уведомления Telegram и плашка статуса — в «Плагинах».</p></header>
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">КОНТРОЛЬ МАГАЗИНА</p><h1 className="font-display mt-2 text-4xl tracking-tight">Настройки</h1><p className="mt-2 text-sm text-muted-foreground">Контакты, логотип, подписи и расписание. Цвета и фон — в разделе «Тема», оплата, уведомления Telegram и плашка статуса — в «Плагинах».</p></header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
 
@@ -168,18 +168,6 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           {/* Строка на каждый день: интервалы и флажок «Выходной» */}
           {weekDays.map((label, weekday) => { const day = byWeekday.get(weekday); return <div key={weekday} className="grid gap-3 rounded-2xl border border-border/70 p-3 sm:grid-cols-[150px_1fr_auto] sm:items-center"><Label htmlFor={`intervals-${weekday}`} className="text-xs">{label}</Label><Input id={`intervals-${weekday}`} name={`intervals-${weekday}`} defaultValue={intervalText(day?.intervals)} placeholder="11:00–23:00" className="text-xs" /><label className="flex items-center gap-2 text-xs"><input type="checkbox" name={`closed-${weekday}`} defaultChecked={day?.isClosed ?? false} className="size-4 accent-[var(--store-primary)]" />Выходной</label></div> })}
           <Button type="submit" className="rounded-full">Сохранить расписание</Button>
-        </form>
-      </section>
-
-      {/* Раздел 5: реквизиты оплаты переводом */}
-      <section className="mb-6 rounded-3xl border border-border/70 bg-card p-5 sm:p-7">
-        <div className="mb-6"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">ПЕРЕВОД</p><h2 className="font-display mt-2 text-2xl">Реквизиты оплаты</h2><p className="mt-2 text-xs text-muted-foreground">Ссылки и QR появятся после подтверждения заказа. Не сохраняйте секреты платёжных сервисов в этих полях.</p></div>
-        <form action={updatePaymentSettingsAction} className="space-y-5">
-          {/* Банк, получатель, номер для перевода и инструкция */}
-          <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="bank-name">Банк</Label><Input id="bank-name" name="bankName" maxLength={100} defaultValue={payment.bankName} className="mt-2" /></div><div><Label htmlFor="recipient-name">Получатель</Label><Input id="recipient-name" name="recipientName" maxLength={140} defaultValue={payment.recipientName} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="transfer-details">Номер карты или телефона для перевода</Label><Input id="transfer-details" name="transferDetails" maxLength={180} defaultValue={payment.transferDetails} className="mt-2" /></div><div className="md:col-span-2"><Label htmlFor="payment-instructions">Инструкция</Label><Textarea id="payment-instructions" name="instructions" maxLength={500} defaultValue={payment.instructions} className="mt-2 min-h-20" /><p className="mt-2 text-xs leading-5 text-muted-foreground">Текст можно изменить или оставить скрытым для покупателя.</p></div><input type="hidden" name="showInstructions" value="false" /><label className="md:col-span-2 flex items-start gap-3 rounded-xl bg-secondary/40 p-4"><input id="show-payment-instructions" type="checkbox" name="showInstructions" value="true" defaultChecked={payment.showInstructions} className="mt-1 size-4 shrink-0 accent-[var(--store-primary)]" /><span><strong className="text-sm">Показывать инструкцию после оформления</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Если снять отметку, реквизиты и QR-код останутся доступны, а текст инструкции не появится.</span></span></label></div>
-          {/* QR-код оплаты */}
-          <div><Label>QR-код оплаты</Label><div className="mt-2"><ImageUrlField name="qrCodeImage" initialUrl={payment.qrCodeImage ?? ""} label="QR-код для оплаты" /></div></div>
-          <Button type="submit" className="rounded-full">Сохранить реквизиты</Button>
         </form>
       </section>
 

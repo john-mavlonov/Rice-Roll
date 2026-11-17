@@ -481,24 +481,36 @@ model WorkingHours {
   updatedAt DateTime @updatedAt
 }
 
-// Настройки оплаты переводом (одна запись с id = "default")
+// Настройки плагина оплаты (одна запись с id = "default")
 model PaymentSettings {
   // Идентификатор единственной записи
-  id               String   @id @default("default")
+  id                    String   @id @default("default")
+  // Включён ли плагин оплаты
+  enabled               Boolean  @default(true)
+  // Разрешённые способы для доставки
+  deliveryCashEnabled   Boolean  @default(false)
+  deliveryTransferEnabled Boolean @default(true)
+  // Разрешённые способы для самовывоза
+  pickupCashEnabled     Boolean  @default(true)
+  pickupTransferEnabled Boolean  @default(true)
   // Название банка
-  bankName         String   @default("")
+  bankName              String   @default("")
   // Получатель перевода
-  recipientName    String   @default("")
-  // Реквизиты для перевода
-  transferDetails  String   @default("")
+  recipientName         String   @default("")
+  // Номер телефона для перевода
+  transferPhone         String   @default("")
+  // Номер банковской карты
+  transferCardNumber    String   @default("")
+  // Реквизиты, сохранённые в прежней версии настроек
+  transferDetails       String   @default("")
   // Инструкция для клиента
-  instructions     String   @default("Оплата переводом после подтверждения заказа.")
-  // Показывать ли инструкцию клиенту после оформления
-  showInstructions Boolean  @default(true)
+  instructions          String   @default("Оплата переводом после подтверждения заказа.")
+  // Автоматически показывать инструкцию после оформления
+  showInstructions      Boolean  @default(true)
   // Картинка QR-кода
-  qrCodeImage      String?
+  qrCodeImage           String?
   // Дата последнего изменения
-  updatedAt        DateTime @updatedAt
+  updatedAt             DateTime @updatedAt
 }
 
 // Настройки интеграций (одна запись с id = "default")

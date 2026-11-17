@@ -27,6 +27,8 @@ import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 import { getRestaurantStatus, resolvePreorderDateTime } from "@/lib/schedule"
 // Отправка заказа в Telegram
 import { sendTelegramOrder } from "@/lib/telegram"
+import { isPaymentMethodAvailable } from "@/lib/payment-settings"
+import { DEFAULT_PAYMENT_SETTINGS } from "@/lib/site-config"
 
 // Нужен Node.js (работа с базой и crypto)
 export const runtime = "nodejs"
@@ -48,6 +50,28 @@ function newOrderNumber(storeName: string) {
 function errorResponse(message: string, status: number) {
   // JSON с текстом ошибки и запретом кэширования
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } })
+}
+
+// Возвращает только способы оплаты заказов из локальной истории браузера.
+export async function GET(request: Request) {
+  const clientAddress = getClientAddress(request.headers)
+  const limit = consumeRateLimit(`order-history:${clientAddress}`, 30, 15 * 60_000)
+  if (!limit.allowed) return errorResponse("Слишком много запросов. Попробуйте позже.", 429)
+  if (!isDatabaseConfigured()) return NextResponse.json({ orders: [] }, { headers: { "Cache-Control": "no-store" } })
+
+  const rawOrderNumbers = new URL(request.url).searchParams.get("orderNumbers") ?? ""
+  const orderNumbers = [...new Set(rawOrderNumbers.split(",").map((value) => value.trim()).filter((value) => value.length > 0 && value.length <= 100))]
+  if (!orderNumbers.length || orderNumbers.length > 30) return errorResponse("Некорректный список заказов.", 400)
+
+  try {
+    const orders = await prisma.order.findMany({
+      where: { orderNumber: { in: orderNumbers } },
+      select: { orderNumber: true, paymentMethod: true },
+    })
+    return NextResponse.json({ orders }, { headers: { "Cache-Control": "no-store" } })
+  } catch {
+    return errorResponse("Не удалось загрузить способы оплаты заказов.", 503)
+  }
 }
 
 // POST /api/orders — приём и сохранение нового заказа
@@ -103,16 +127,18 @@ export async function POST(request: Request) {
   // Основная логика создания заказа
   try {
     // Защита от дублей: если заказ с таким ключом уже есть — возвращаем его
-    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
+    const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, paymentMethod: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
     // Возвращаем ранее созданный заказ
-    if (existing) return NextResponse.json({ orderNumber: existing.orderNumber, total: existing.total.toString(), outOfZone: existing.outOfZone, addressVerificationStatus: existing.addressVerificationStatus, scheduledFor: existing.scheduledFor?.toISOString() ?? null })
+    if (existing) return NextResponse.json({ orderNumber: existing.orderNumber, total: existing.total.toString(), paymentMethod: existing.paymentMethod, outOfZone: existing.outOfZone, addressVerificationStatus: existing.addressVerificationStatus, scheduledFor: existing.scheduledFor?.toISOString() ?? null }, { headers: { "Cache-Control": "no-store" } })
 
-    // Параллельно загружаем настройки магазина, доставки и график работы
-    const [settings, delivery, workingHours] = await Promise.all([
+    // Параллельно загружаем настройки магазина, доставки, оплаты и график работы
+    const [settings, delivery, paymentSettings, workingHours] = await Promise.all([
       // Настройки магазина
       prisma.storeSettings.findUnique({ where: { id: "default" } }),
       // Настройки доставки
       prisma.deliverySettings.findUnique({ where: { id: "default" } }),
+      // Текущие способы оплаты
+      prisma.paymentSettings.findUnique({ where: { id: "default" } }),
       // График работы
       prisma.workingHours.findMany({ orderBy: { weekday: "asc" } }),
     ])
@@ -134,8 +160,10 @@ export async function POST(request: Request) {
     if (input.fulfillment === "PICKUP" && !delivery.pickupEnabled) return errorResponse("Самовывоз сейчас недоступен.", 409)
     // Доставка должна быть включена
     if (input.fulfillment === "DELIVERY" && !delivery.deliveryEnabled) return errorResponse("Доставка сейчас недоступна.", 409)
-    // Для доставки возможна только оплата переводом
-    if (input.fulfillment === "DELIVERY" && input.paymentMethod !== "TRANSFER") return errorResponse("Для доставки доступна оплата переводом.", 400)
+    const paymentOptions = { ...DEFAULT_PAYMENT_SETTINGS, ...paymentSettings }
+    if (!isPaymentMethodAvailable(paymentOptions, input.fulfillment, input.paymentMethod)) {
+      return errorResponse("Выбранный способ оплаты сейчас недоступен для этого типа получения.", 409)
+    }
 
     // Объединяем одинаковые товары, суммируя количество
     const uniqueItems = new Map<string, number>()
@@ -222,8 +250,8 @@ export async function POST(request: Request) {
       idempotencyKey: input.idempotencyKey,
       // Доставка или самовывоз
       fulfillment: input.fulfillment,
-      // Для доставки всегда перевод
-      paymentMethod: input.fulfillment === "DELIVERY" ? "TRANSFER" as const : input.paymentMethod,
+      // Сохраняем выбранный способ оплаты независимо от способа получения
+      paymentMethod: input.paymentMethod,
       // Имя клиента
       customerName: input.customerName,
       // Телефон клиента
@@ -284,9 +312,9 @@ export async function POST(request: Request) {
       // P2002 — нарушение уникальности: параллельный дубль того же заказа
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         // Находим уже созданный заказ
-        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
+        const duplicate = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { orderNumber: true, total: true, paymentMethod: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true } })
         // Возвращаем его вместо ошибки
-        if (duplicate) return NextResponse.json({ orderNumber: duplicate.orderNumber, total: duplicate.total.toString(), outOfZone: duplicate.outOfZone, addressVerificationStatus: duplicate.addressVerificationStatus, scheduledFor: duplicate.scheduledFor?.toISOString() ?? null }, { headers: { "Cache-Control": "no-store" } })
+        if (duplicate) return NextResponse.json({ orderNumber: duplicate.orderNumber, total: duplicate.total.toString(), paymentMethod: duplicate.paymentMethod, outOfZone: duplicate.outOfZone, addressVerificationStatus: duplicate.addressVerificationStatus, scheduledFor: duplicate.scheduledFor?.toISOString() ?? null }, { headers: { "Cache-Control": "no-store" } })
       }
       // Остальные ошибки обрабатываются внешним catch
       throw error
@@ -313,7 +341,7 @@ export async function POST(request: Request) {
     }
 
     // Возвращаем клиенту номер и сумму заказа
-    return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), outOfZone: order.outOfZone, addressVerificationStatus: order.addressVerificationStatus, scheduledFor: order.scheduledFor?.toISOString() ?? null }, { status: 201, headers: { "Cache-Control": "no-store" } })
+    return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), paymentMethod: order.paymentMethod, outOfZone: order.outOfZone, addressVerificationStatus: order.addressVerificationStatus, scheduledFor: order.scheduledFor?.toISOString() ?? null }, { status: 201, headers: { "Cache-Control": "no-store" } })
   } catch (error) {
     // Непредвиденная ошибка сервера
     await logAppEvent({ level: "ERROR", category: "orders", event: "order.create_failed", message: "Order could not be completed due to a server error.", route: "/api/orders", statusCode: 500, durationMs: Date.now() - startedAt, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })

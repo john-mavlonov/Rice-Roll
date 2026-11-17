@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db"
 import { encryptIntegrationSecret } from "@/lib/integrations"
 import { PREORDER_LEAD_TIME_OPTIONS } from "@/lib/schedule"
 import { logAppEvent } from "@/lib/app-logger"
+import { isLocalImageUrl } from "@/lib/media"
 
 const retentionOptions = [7, 30, 90, 365] as const
 
@@ -26,6 +27,7 @@ async function refreshPluginPages(adminPath: string) {
   revalidatePath(`${adminPath}/plugins/preorders`)
   revalidatePath(`${adminPath}/plugins/telegram`)
   revalidatePath(`${adminPath}/plugins/status-banner`)
+  revalidatePath(`${adminPath}/plugins/payment`)
   revalidatePath(`${adminPath}/theme`)
   revalidatePath(`${adminPath}/settings`)
   revalidatePath("/", "layout")
@@ -93,7 +95,7 @@ function formField(formData: FormData, name: string) {
   return typeof value === "string" ? value.trim() : ""
 }
 
-function parsePluginEnabled(formData: FormData, adminPath: string, plugin: "delivery" | "pickup" | "preorders" | "telegram" | "status-banner") {
+function parsePluginEnabled(formData: FormData, adminPath: string, plugin: "delivery" | "pickup" | "preorders" | "telegram" | "status-banner" | "payment") {
   const value = formData.get("enabled")
   if (value !== "true" && value !== "false") redirect(`${adminPath}/plugins/${plugin}?error=plugin-settings`)
   return value === "true"
@@ -173,6 +175,94 @@ export async function toggleTelegramPluginAction(formData: FormData) {
 
   await refreshPluginPages(adminPath)
   redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function togglePaymentPluginAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const enabled = parsePluginEnabled(formData, adminPath, "payment")
+
+  await prisma.paymentSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", enabled },
+    update: { enabled },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins?saved=1`)
+}
+
+export async function savePaymentPluginSettingsAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const bankName = formField(formData, "bankName")
+  const recipientName = formField(formData, "recipientName")
+  const transferPhone = formField(formData, "transferPhone")
+  const transferCardNumber = formField(formData, "transferCardNumber")
+  const transferDetails = formField(formData, "transferDetails")
+  const instructions = formField(formData, "instructions")
+  const qrCodeImage = formField(formData, "qrCodeImage")
+  const deliveryCashEnabled = formData.getAll("deliveryCashEnabled").includes("true")
+  const deliveryTransferEnabled = formData.getAll("deliveryTransferEnabled").includes("true")
+  const pickupCashEnabled = formData.getAll("pickupCashEnabled").includes("true")
+  const pickupTransferEnabled = formData.getAll("pickupTransferEnabled").includes("true")
+  const showInstructions = formData.getAll("showInstructions").includes("true")
+
+  if (
+    bankName.length > 100
+    || recipientName.length > 140
+    || transferPhone.length > 40
+    || transferCardNumber.length > 40
+    || transferDetails.length > 180
+    || instructions.length > 500
+    || !isLocalImageUrl(qrCodeImage)
+  ) redirect(`${adminPath}/plugins/payment?error=plugin-settings`)
+
+  const delivery = await prisma.deliverySettings.findUnique({
+    where: { id: "default" },
+    select: { deliveryEnabled: true, pickupEnabled: true },
+  })
+
+  if (
+    ((delivery?.deliveryEnabled ?? true) && !deliveryCashEnabled && !deliveryTransferEnabled)
+    || ((delivery?.pickupEnabled ?? true) && !pickupCashEnabled && !pickupTransferEnabled)
+  ) redirect(`${adminPath}/plugins/payment?error=payment-methods`)
+
+  await prisma.paymentSettings.upsert({
+    where: { id: "default" },
+    create: {
+      id: "default",
+      bankName,
+      recipientName,
+      transferPhone,
+      transferCardNumber,
+      transferDetails,
+      instructions,
+      qrCodeImage: qrCodeImage || null,
+      deliveryCashEnabled,
+      deliveryTransferEnabled,
+      pickupCashEnabled,
+      pickupTransferEnabled,
+      showInstructions,
+    },
+    update: {
+      bankName,
+      recipientName,
+      transferPhone,
+      transferCardNumber,
+      transferDetails,
+      instructions,
+      qrCodeImage: qrCodeImage || null,
+      deliveryCashEnabled,
+      deliveryTransferEnabled,
+      pickupCashEnabled,
+      pickupTransferEnabled,
+      showInstructions,
+    },
+  })
+
+  await refreshPluginPages(adminPath)
+  redirect(`${adminPath}/plugins/payment?saved=1`)
 }
 
 export async function toggleStatusBannerPluginAction(formData: FormData) {

@@ -52,11 +52,6 @@ export const orderSchema = z.object({
     // Добавляем ошибку к полю адреса
     context.addIssue({ code: "custom", path: ["address"], message: "Укажите адрес доставки" })
   }
-  // Доставка оплачивается только переводом
-  if (order.fulfillment === "DELIVERY" && order.paymentMethod !== "TRANSFER") {
-    // Добавляем ошибку к способу оплаты
-    context.addIssue({ code: "custom", path: ["paymentMethod"], message: "Доставка оплачивается переводом" })
-  }
 })
 
 // Схема формы товара в админке
