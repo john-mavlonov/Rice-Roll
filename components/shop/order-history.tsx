@@ -6,19 +6,21 @@ import { useEffect, useMemo, useState } from "react"
 // SWR: запрос данных с кэшем
 import useSWR from "swr"
 import { useRouter } from "next/navigation"
-// Иконки: часы, загрузка, повтор, удаление
-import { Clock3, LoaderCircle, Trash2 } from "lucide-react"
+// Иконки: история, загрузка, адрес, очистка
+import { Clock3, LoaderCircle, MapPin, Trash2 } from "lucide-react"
 // Всплывающие уведомления
 import { toast } from "sonner"
 // Блок-сообщение
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 // Кнопка
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { OrderHistoryCard, type HistoryOrder } from "@/components/shop/order-history-card"
+import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
 // Корзина и тип позиции корзины
 import { useCart, type CartLine } from "@/components/shop/cart-context"
 // Форматирование цены
 import { formatPrice } from "@/lib/format"
+import { getTwoGisSearchUrl } from "@/lib/map-links"
 // Тип товара витрины
 import type { ProductCardData, PublicPaymentSettings } from "@/lib/storefront"
 
@@ -131,41 +133,47 @@ export function OrderHistory({ timeZone, payment, customerDataPluginEnabled, res
     else openCart()
   }
 
-  // Пока история не прочитана — индикатор
-  if (!hydrated) return <div className="flex min-h-48 items-center justify-center text-muted-foreground"><LoaderCircle aria-label="Загружаем историю" className="animate-spin" /></div>
-
-  // История пуста — подсказка
-  if (!orders.length) {
-    return <div className="rounded-[1.6rem] border border-dashed border-border px-6 py-16 text-center"><Clock3 className="mx-auto text-foreground" aria-hidden="true" /><h2 className="font-display mt-4 text-2xl">Заказов пока нет</h2><p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">После покупки история появится здесь на этом устройстве.</p></div>
-  }
-
   return (
-    <div className="space-y-5">
-      {/* Кнопка очистки истории */}
-      <div className="flex justify-end"><Button type="button" variant="ghost" size="sm" onClick={clearHistory}><Trash2 data-icon="inline-start" aria-hidden="true" />Очистить историю</Button></div>
-      {/* Если база недоступна, повтор заказа отключён */}
-      {data && !data.databaseReady && <Alert><AlertTitle>Повтор заказа пока недоступен</AlertTitle><AlertDescription>Настройте SQLite, чтобы проверить актуальность блюд и повторить покупку.</AlertDescription></Alert>}
-      {/* Карточки заказов: краткая сводка ведёт к полной странице заказа */}
-      {orders.map((order) => {
-        const summary = savedOrderSummaries.get(order.orderNumber)
-        const orderWithSummary = summary ? {
-          ...order,
-          fulfillment: summary.fulfillment,
-          paymentMethod: summary.paymentMethod,
-          orderStatus: summary.orderStatus,
-          outOfZone: summary.outOfZone,
-        } : order
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <MapPin data-icon="inline-start" aria-hidden="true" />Как добраться
+          </a>
+          <PaymentInstructionDialog payment={payment} paymentMethod="TRANSFER" triggerLabel="Инструкция по оплате" showUnavailableTrigger />
+        </div>
+        <Button type="button" variant="ghost" size="sm" onClick={clearHistory}><Trash2 data-icon="inline-start" aria-hidden="true" />Очистить историю</Button>
+      </div>
+      {!hydrated ? (
+        <div className="flex min-h-48 items-center justify-center text-muted-foreground"><LoaderCircle aria-label="Загружаем историю" className="animate-spin" /></div>
+      ) : !orders.length ? (
+        <div className="rounded-[1.6rem] border border-dashed border-border px-6 py-16 text-center"><Clock3 className="mx-auto text-foreground" aria-hidden="true" /><h2 className="font-display mt-4 text-2xl">Заказов пока нет</h2><p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">После покупки история появится здесь на этом устройстве.</p></div>
+      ) : (
+        <>
+          {/* Если база недоступна, повтор заказа отключён */}
+          {data && !data.databaseReady && <Alert><AlertTitle>Повтор заказа пока недоступен</AlertTitle><AlertDescription>Настройте SQLite, чтобы проверить актуальность блюд и повторить покупку.</AlertDescription></Alert>}
+          {/* Карточки заказов: краткая сводка ведёт к полной странице заказа */}
+          {orders.map((order) => {
+            const summary = savedOrderSummaries.get(order.orderNumber)
+            const orderWithSummary = summary ? {
+              ...order,
+              fulfillment: summary.fulfillment,
+              paymentMethod: summary.paymentMethod,
+              orderStatus: summary.orderStatus,
+              outOfZone: summary.outOfZone,
+            } : order
 
-        return <OrderHistoryCard
-          key={order.orderNumber}
-          order={orderWithSummary}
-          timeZone={timeZone}
-          payment={payment}
-          restaurantAddress={restaurantAddress}
-          canRepeat={order.items.some((item) => Boolean(item.productId))}
-          onRepeat={() => repeatOrder(order)}
-        />
-      })}
+            return <OrderHistoryCard
+              key={order.orderNumber}
+              order={orderWithSummary}
+              timeZone={timeZone}
+              restaurantAddress={restaurantAddress}
+              canRepeat={order.items.some((item) => Boolean(item.productId))}
+              onRepeat={() => repeatOrder(order)}
+            />
+          })}
+        </>
+      )}
     </div>
   )
 }

@@ -13,9 +13,10 @@ type PaymentInstructionDialogProps = {
   paymentMethod: CheckoutPaymentMethod
   autoOpen?: boolean
   triggerLabel?: string
+  showUnavailableTrigger?: boolean
 }
 
-export function PaymentInstructionDialog({ payment, paymentMethod, autoOpen = false, triggerLabel }: PaymentInstructionDialogProps) {
+export function PaymentInstructionDialog({ payment, paymentMethod, autoOpen = false, triggerLabel, showUnavailableTrigger = false }: PaymentInstructionDialogProps) {
   const entries = getPaymentInstructionEntries(payment)
   const hasContent = hasPaymentInstructionContent(payment)
   const canShow = payment.enabled && paymentMethod === "TRANSFER" && hasContent
@@ -44,7 +45,7 @@ export function PaymentInstructionDialog({ payment, paymentMethod, autoOpen = fa
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      {triggerLabel && payment.enabled && paymentMethod === "TRANSFER" && (
+      {triggerLabel && (showUnavailableTrigger || (payment.enabled && paymentMethod === "TRANSFER")) && (
         <DialogTrigger render={<Button type="button" variant="outline" size="sm" className="rounded-full" />}>
           {triggerLabel}
         </DialogTrigger>

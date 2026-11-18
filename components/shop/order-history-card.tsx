@@ -1,16 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { Banknote, CreditCard, MapPin, RotateCcw } from "lucide-react"
+import { Banknote, CreditCard, RotateCcw } from "lucide-react"
 import { CourierPickupNotice } from "@/components/shop/courier-pickup-notice"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
 import { formatDateTime, formatPrice } from "@/lib/format"
-import { hasPaymentInstructionContent, type CheckoutPaymentMethod } from "@/lib/payment-settings"
 import { getOrderStatusLabel } from "@/lib/order-status"
-import { getTwoGisSearchUrl } from "@/lib/map-links"
-import type { PublicPaymentSettings } from "@/lib/storefront"
+import type { CheckoutPaymentMethod } from "@/lib/payment-settings"
 
 export type HistoryItem = {
   productId: string
@@ -33,18 +30,14 @@ export type HistoryOrder = {
   items: HistoryItem[]
 }
 
-export function OrderHistoryCard({ order, timeZone, payment, restaurantAddress, canRepeat, onRepeat }: {
+export function OrderHistoryCard({ order, timeZone, restaurantAddress, canRepeat, onRepeat }: {
   order: HistoryOrder
   timeZone: string
-  payment: PublicPaymentSettings
   restaurantAddress: string
   canRepeat: boolean
   onRepeat: () => void
 }) {
   const isPickup = order.fulfillment === "PICKUP"
-  const canShowPaymentInstructions = payment.enabled
-    && order.paymentMethod === "TRANSFER"
-    && hasPaymentInstructionContent(payment)
   const statusVariant = order.orderStatus === "CANCELLED"
     ? "destructive"
     : order.orderStatus === "DELIVERED" || order.orderStatus === "READY_FOR_PICKUP"
@@ -88,12 +81,6 @@ export function OrderHistoryCard({ order, timeZone, payment, restaurantAddress, 
 
       <div className="mt-4 flex flex-wrap gap-2 border-t border-border/70 pt-4">
         <Link href={`/orders/${encodeURIComponent(order.orderNumber)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>Подробнее</Link>
-        {isPickup && restaurantAddress.trim() && (
-          <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <MapPin data-icon="inline-start" aria-hidden="true" />Как добраться
-          </a>
-        )}
-        {canShowPaymentInstructions && <PaymentInstructionDialog payment={payment} paymentMethod="TRANSFER" triggerLabel="Инструкция по оплате" />}
         <Button type="button" size="sm" variant="outline" disabled={!canRepeat} onClick={onRepeat}>
           <RotateCcw data-icon="inline-start" aria-hidden="true" />Повторить заказ
         </Button>
