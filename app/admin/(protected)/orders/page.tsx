@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input"
 import { prisma } from "@/lib/db"
 // Серверные действия: удаление заказа и повтор отправки в Telegram
 import { deleteOrderAction, retryTelegramAction } from "@/app/admin/actions"
+import { getOrderStatusLabel } from "@/lib/order-status"
 // Форматирование даты и цены
 import { formatDateTime, formatPrice } from "@/lib/format"
 // Настройки магазина (нужен часовой пояс)
@@ -119,7 +120,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         {/* Каждый заказ — раскрывающаяся карточка */}
         {orders.map((order) => <details key={order.id} className="group rounded-3xl border border-border/70 bg-card p-4 sm:p-5">
           {/* Заголовок карточки: номер, время, клиент, бейджи и сумма */}
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3"><div><span className="font-semibold">{order.orderNumber}</span><span className="ml-2 text-[11px] text-muted-foreground">{formatDateTime(order.createdAt, settings.timeZone)}</span><p className="mt-1 text-xs text-muted-foreground">{order.customerName} · {order.phone}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge>{order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <Badge variant="outline" className="border-accent text-foreground">Адрес вручную</Badge>}{order.scheduledFor && <Badge variant="outline">Предзаказ</Badge>}<Badge variant={order.telegramSentAt && !order.telegramError ? "secondary" : "outline"}>{order.telegramSentAt && !order.telegramError ? "Telegram отправлен" : "Telegram не отправлен"}</Badge><strong className="min-w-24 text-right text-sm">{formatPrice(order.total.toString())}</strong></div></summary>
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3"><div><span className="font-semibold">{order.orderNumber}</span><span className="ml-2 text-[11px] text-muted-foreground">{formatDateTime(order.createdAt, settings.timeZone)}</span><p className="mt-1 text-xs text-muted-foreground">{order.customerName} · {order.phone}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge><Badge variant="outline">{getOrderStatusLabel(order.orderStatus)}</Badge>{order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <Badge variant="outline" className="border-accent text-foreground">Адрес вручную</Badge>}{order.scheduledFor && <Badge variant="outline">Предзаказ</Badge>}<Badge variant={order.telegramSentAt && !order.telegramError ? "secondary" : "outline"}>{order.telegramSentAt && !order.telegramError ? "Telegram отправлен" : "Telegram не отправлен"}</Badge><strong className="min-w-24 text-right text-sm">{formatPrice(order.total.toString())}</strong></div></summary>
           {/* Раскрытая часть: слева состав, справа контакты и действия */}
           <div className="mt-5 grid gap-5 border-t border-border/70 pt-5 lg:grid-cols-[1fr_280px]">
             {/* Состав заказа и итоги */}

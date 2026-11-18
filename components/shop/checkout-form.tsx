@@ -37,13 +37,14 @@ import type { RestaurantStatus } from "@/lib/schedule"
 // Тип настроек доставки
 import type { PublicDeliverySettings, PublicPaymentSettings, PublicWorkingHours } from "@/lib/storefront"
 import { getAvailablePaymentMethods, isPaymentMethodAvailable, type CheckoutPaymentMethod } from "@/lib/payment-settings"
+import { CourierPickupNotice } from "@/components/shop/courier-pickup-notice"
 import { getTwoGisSearchUrl } from "@/lib/map-links"
 
 // Ответ сервера с расчётом доставки
  type DeliveryEstimate = { databaseReady: boolean; configured: boolean; distanceKm?: number; outOfZone?: boolean; radiusKm?: number; freeDeliveryByThreshold?: boolean; remainingToFree?: string; minimumDeliveryOrder?: string; belowMinimumDeliveryOrder?: boolean; remainingToMinimum?: string; deliveryFee?: string; error?: string }
 
 // Ответ сервера на создание заказа
-type OrderResult = { orderNumber?: string; total?: string; paymentMethod?: CheckoutPaymentMethod; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
+type OrderResult = { orderNumber?: string; total?: string; paymentMethod?: CheckoutPaymentMethod; orderStatus?: string; error?: string; outOfZone?: boolean; scheduledFor?: string | null }
 type SavedCustomerProfile = { customerName?: string; phone?: string; address?: string; comment?: string; fulfillment?: "DELIVERY" | "PICKUP" }
 // Загрузчик расчёта доставки для SWR
 const fetcher = async (url: string): Promise<DeliveryEstimate> => {
@@ -143,6 +144,8 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
   const [debouncedAddress, setDebouncedAddress] = useState("")
   // Идёт ли отправка заказа
   const [pending, setPending] = useState(false)
+  const [redirectingToSuccess, setRedirectingToSuccess] = useState(false)
+  const submissionInFlight = useRef(false)
   // Текст ошибки отправки
   const [error, setError] = useState("")
   // Ключ идемпотентности: защищает от дубля заказа при повторной отправке
@@ -208,6 +211,7 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
   const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
     // Отменяем перезагрузку страницы
     event.preventDefault()
+    if (submissionInFlight.current || redirectingToSuccess) return
     setError("")
     // Предварительные проверки на стороне браузера (сервер проверит всё повторно)
     if (!isHydrated || !items.length) {
@@ -242,6 +246,7 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
     // Читаем скрытое поле-ловушку для ботов (honeypot)
     const formValues = new FormData(event.currentTarget)
     const website = String(formValues.get("website") ?? "")
+    submissionInFlight.current = true
     setPending(true)
     try {
       // Один ключ на попытку оформления; при повторном нажатии он тот же
@@ -266,10 +271,16 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
           items: items.map(({ productId, quantity }) => ({ productId, quantity })),
         }),
       })
-      const result = await response.json() as OrderResult
+      const responseText = await response.text()
+      let result: OrderResult = {}
+      try {
+        result = JSON.parse(responseText) as OrderResult
+      } catch {
+        // Прокси или сервер могли вернуть HTML вместо JSON при аварийной ошибке.
+      }
       // Сервер отказал или не вернул номер заказа
       if (!response.ok || !result.orderNumber) {
-        setError(result.error || "Не удалось оформить заказ. Проверьте данные и попробуйте ещё раз.")
+        setError(result.error || `Сервер не принял заказ (код ${response.status}). Повторите попытку позже.`)
         return
       }
 
@@ -282,6 +293,8 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
           createdAt: new Date().toISOString(),
           fulfillment,
           paymentMethod: result.paymentMethod ?? paymentMethod,
+          orderStatus: result.orderStatus ?? "ACCEPTED",
+          outOfZone: result.outOfZone ?? false,
           scheduledFor: result.scheduledFor ?? null,
           total: result.total ?? fromCents(totalCents),
           items: items.map((item) => ({ productId: item.productId, name: item.name, imageUrl: item.imageUrl, imageAlt: item.imageAlt, quantity: item.quantity, price: item.price })),
@@ -291,19 +304,22 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
       } catch {
         toast.warning("Заказ оформлен, но историю не удалось сохранить на этом устройстве")
       }
-      // Заказ принят: очищаем корзину и открываем страницу успеха
+      // Заказ принят: сначала блокируем пустое состояние, затем очищаем корзину и переходим к подтверждению
+      setRedirectingToSuccess(true)
       clearCart()
-      router.push(`/checkout/success/${encodeURIComponent(result.orderNumber)}`)
+      router.replace(`/checkout/success/${encodeURIComponent(result.orderNumber)}`)
     } catch {
       // Сеть недоступна
       setError("Не удалось связаться с сервером. Проверьте соединение и повторите попытку.")
     } finally {
+      if (!redirectingToSuccess) submissionInFlight.current = false
       setPending(false)
     }
   }
 
   // Пока корзина не загрузилась — индикатор
   if (!isHydrated) return <div className="flex min-h-52 items-center justify-center text-muted-foreground"><LoaderCircle className="animate-spin" aria-label="Загружаем корзину" /></div>
+  if (redirectingToSuccess) return <div role="status" className="flex min-h-52 items-center justify-center gap-3 text-sm text-muted-foreground"><LoaderCircle className="animate-spin" aria-hidden="true" />Переходим к подтверждению заказа…</div>
   // Корзина пуста — предлагаем перейти в меню
   if (!items.length) return <div className="rounded-3xl border border-dashed border-border px-6 py-12 text-center"><h2 className="font-display text-2xl">Корзина пуста</h2><p className="mt-2 text-sm text-muted-foreground">Выберите блюда из меню, и мы подготовим заказ.</p><Button nativeButton={false} render={<a href="/catalog" />} className="mt-5 rounded-full">Перейти в меню</Button></div>
 
@@ -341,21 +357,21 @@ export function CheckoutForm({ status, delivery, payment, restaurantAddress, geo
               <div className="mt-2"><AddressAutocomplete id="address" value={address} onChange={setAddress} onBlur={(value) => saveCustomerProfileField({ address: value })} /></div>
               <p className="mt-2 text-[11px] text-muted-foreground">Адрес проверяется по радиусу доставки. Вне зоны вы сами заказываете курьера на адрес ресторана.</p>
               {estimateLoading && <p className="mt-2 text-xs text-muted-foreground">Проверяем расстояние…</p>}
-              {estimate?.configured && typeof estimate.distanceKm === "number" && (
-                <Alert className={`mt-3 ${estimate.outOfZone ? "border-store-accent/50 bg-store-accent/10" : "border-primary/25 bg-secondary/40"}`}>
+              {estimate?.configured && typeof estimate.distanceKm === "number" && (estimate.outOfZone && !estimate.belowMinimumDeliveryOrder ? (
+                <CourierPickupNotice className="mt-3" restaurantAddress={restaurantAddress} distance={`Адрес находится в ${estimate.distanceKm.toFixed(1)} км от ресторана, за пределами радиуса ${estimate.radiusKm} км.`} />
+              ) : (
+                <Alert className="mt-3 border-primary/25 bg-secondary/40">
                   {estimate.outOfZone ? <AlertCircle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
                   <AlertTitle>{estimate.belowMinimumDeliveryOrder ? "Минимальная сумма заказа не достигнута" : estimate.outOfZone ? "Адрес вне зоны доставки" : freeDeliveryThresholdMet ? "Бесплатная доставка от суммы" : deliveryFeeCents > 0 ? "Фиксированная стоимость в зоне" : "Доставка в зоне бесплатная"}</AlertTitle>
                   <AlertDescription>
                     {estimate.belowMinimumDeliveryOrder ? (
                       <>Минимальная сумма для доставки в зоне — {formatPrice(estimate.minimumDeliveryOrder ?? delivery.minimumDeliveryOrder)}. Добавьте в заказ товаров ещё на {formatPrice(estimate.remainingToMinimum ?? "0")} или выберите самовывоз.</>
-                    ) : estimate.outOfZone ? (
-                      <>Адрес находится в {estimate.distanceKm.toFixed(1)} км от ресторана, за пределами радиуса {estimate.radiusKm} км. Закажите курьера самостоятельно{restaurantAddress ? <> на адрес ресторана: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">{restaurantAddress}</a></> : "; адрес ресторана нужно уточнить у магазина"}. Стоимость курьера оплачивается отдельно.</>
                     ) : (
                       <>{estimate.distanceKm.toFixed(1)} км от ресторана · в радиусе {estimate.radiusKm} км{freeDeliveryThresholdMet ? " · бесплатная доставка по сумме заказа" : deliveryFeeCents > 0 ? ` · доставка ${formatPrice(estimate.deliveryFee ?? "0")}` : " · доставка бесплатная"}.</>
                     )}
                   </AlertDescription>
                 </Alert>
-              )}
+              ))}
               {(!geocoderConfigured || estimate?.configured === false) && (
                 <Alert className="mt-3 border-accent/40 bg-accent/10">
                   <AlertCircle aria-hidden="true" />

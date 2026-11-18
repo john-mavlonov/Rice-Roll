@@ -16,10 +16,12 @@ import { prisma, isDatabaseConfigured } from "@/lib/db"
 import { formatDateTime, formatPrice } from "@/lib/format"
 // Загрузка настроек магазина
 import { getStoreContext } from "@/lib/storefront"
+import { CourierPickupNotice } from "@/components/shop/courier-pickup-notice"
 import { getTwoGisSearchUrl } from "@/lib/map-links"
 import { PaymentInstructionDialog } from "@/components/shop/payment-instruction-dialog"
 import { hasPaymentInstructionContent } from "@/lib/payment-settings"
 import { DEFAULT_PAYMENT_SETTINGS } from "@/lib/site-config"
+import { getOrderAccessVerifier } from "@/lib/order-access"
 
 // Заголовок вкладки браузера
 export const metadata: Metadata = { title: "Заказ оформлен" }
@@ -42,15 +44,17 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
   try {
     // Загружаем заказ и реквизиты оплаты параллельно (берём только нужные поля)
     ;[order, payment] = await Promise.all([
-      prisma.order.findUnique({ where: { orderNumber }, select: { orderNumber: true, fulfillment: true, paymentMethod: true, total: true, discountAmount: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true, createdAt: true } }),
+      prisma.order.findUnique({ where: { orderNumber }, select: { id: true, phone: true, orderNumber: true, fulfillment: true, paymentMethod: true, total: true, discountAmount: true, outOfZone: true, addressVerificationStatus: true, scheduledFor: true, createdAt: true } }),
       prisma.paymentSettings.findUnique({ where: { id: "default" } }),
     ])
   } catch {
     // Ошибка базы — показываем подсказку
     return <div className="mx-auto max-w-3xl px-4 py-12"><DatabaseNotice /></div>
   }
-  // Такого заказа нет — 404
+  // Заказ не найден или не принадлежит этому браузеру — одинаковый 404
   if (!order) notFound()
+  const access = await getOrderAccessVerifier()
+  if (!access.canAccess(order)) notFound()
   const paymentSettings = { ...DEFAULT_PAYMENT_SETTINGS, ...payment }
   const showAutomaticPaymentInstruction = order.paymentMethod === "TRANSFER"
     && paymentSettings.enabled
@@ -90,7 +94,7 @@ export default async function OrderSuccessPage({ params }: { params: RouteParams
             </div>
           )}
           {/* Вне зоны покупатель самостоятельно заказывает курьера к ресторану */}
-          {order.outOfZone && <div className="rounded-2xl border border-store-accent/40 bg-store-accent/10 p-4 text-sm leading-6">Адрес вне зоны доставки. Закажите курьера самостоятельно на адрес ресторана{restaurantAddress ? <>: <a href={getTwoGisSearchUrl(restaurantAddress)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">{restaurantAddress}</a></> : "; адрес нужно уточнить у ресторана"}. Стоимость курьера оплачивается отдельно и не входит в сумму заказа.</div>}
+          {order.fulfillment === "DELIVERY" && order.outOfZone && <CourierPickupNotice restaurantAddress={restaurantAddress} />}
           {/* Предупреждение: адрес не удалось проверить автоматически */}
           {order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4 text-sm leading-6">Не удалось проверить адрес автоматически. Заказ принят; менеджер уточнит детали доставки перед подтверждением.</div>}
           {/* Инструкция открывается только для перевода, активного плагина и включённого автопоказа. */}

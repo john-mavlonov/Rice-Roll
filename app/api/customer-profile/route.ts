@@ -6,11 +6,24 @@ export const dynamic = "force-dynamic"
 
 function isSameOriginRequest(request: Request) {
   const origin = request.headers.get("origin")
-  const host = request.headers.get("x-forwarded-host")?.split(",")[0].trim() || request.headers.get("host")
-  if (!origin || !host) return false
+  if (!origin) return false
 
   try {
-    return new URL(origin).host.toLowerCase() === host.toLowerCase()
+    const originUrl = new URL(origin)
+    // In a reverse proxy, the browser-facing host and upstream host can differ.
+    const requestHosts = [request.headers.get("x-forwarded-host"), request.headers.get("host")]
+      .filter((host): host is string => Boolean(host))
+      .flatMap((host) => host.split(","))
+      .map((host) => host.trim())
+      .filter(Boolean)
+
+    return requestHosts.some((host) => {
+      try {
+        return new URL(`${originUrl.protocol}//${host}`).host.toLowerCase() === originUrl.host.toLowerCase()
+      } catch {
+        return false
+      }
+    })
   } catch {
     return false
   }

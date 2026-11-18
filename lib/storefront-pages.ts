@@ -79,6 +79,7 @@ export function getStoreFooterPageKey(pathname: string): StoreFooterPageKey | nu
 
 // Решает, показывать ли футер на странице
 export function shouldShowStoreFooter(pathname: string, visibility: string | null | undefined) {
+  if (/^\/orders\/[^/]+\/?$/.test(pathname)) return false
   // Находим ключ текущей страницы
   const pageKey = getStoreFooterPageKey(pathname)
   // Для страниц вне списка футер всегда виден
