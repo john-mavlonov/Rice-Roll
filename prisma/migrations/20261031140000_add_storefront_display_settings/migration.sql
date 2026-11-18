@@ -1,0 +1,2 @@
+ALTER TABLE "StoreSettings" ADD COLUMN "brandSubtitle" TEXT NOT NULL DEFAULT 'SUSHI ATELIER';
+ALTER TABLE "StoreSettings" ADD COLUMN "footerVisibility" TEXT NOT NULL DEFAULT '{}';

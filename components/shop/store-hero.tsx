@@ -1,65 +1,129 @@
+"use client"
+
 import Image from "next/image"
 import Link from "next/link"
-import { ArrowDown, ArrowUpRight, Leaf, MapPin, Sparkles } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import type { PublicBanner, PublicDeliverySettings, PublicStoreSettings } from "@/lib/storefront"
-import type { RestaurantStatus } from "@/lib/schedule"
+import { useTheme } from "next-themes"
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type UIEvent } from "react"
+import { cn } from "@/lib/utils"
+import type { PublicBanner } from "@/lib/storefront"
+import { isExternalWebHref, isInternalStoreHref } from "@/lib/navigation-links"
 
-export function StoreHero({
-  banner,
-  settings,
-  delivery,
-  status,
-}: {
-  banner: PublicBanner
-  settings: PublicStoreSettings
-  delivery: PublicDeliverySettings
-  status: RestaurantStatus
-}) {
+type DragState = {
+  pointerId: number
+  startX: number
+  startScrollLeft: number
+}
+
+export function StoreHero({ banners, defaultTheme }: { banners: PublicBanner[]; defaultTheme: string }) {
+  const { resolvedTheme } = useTheme()
+  const activeTheme = resolvedTheme === "dark" || (!resolvedTheme && defaultTheme === "dark") ? "DARK" : "LIGHT"
+  const slides = banners.filter((banner) => banner.theme === "BOTH" || banner.theme === activeTheme)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<DragState | null>(null)
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const activeIndex = slides.length ? Math.min(currentIndex, slides.length - 1) : 0
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    viewport.scrollTo({ left: 0, behavior: "auto" })
+    setCurrentIndex(0)
+  }, [activeTheme])
+
+  if (!slides.length) return null
+
+  const goToSlide = (index: number) => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    viewport.scrollTo({ left: index * viewport.clientWidth, behavior })
+  }
+
+  const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+    const viewport = event.currentTarget
+    const nextIndex = Math.max(0, Math.min(slides.length - 1, Math.round(viewport.scrollLeft / viewport.clientWidth)))
+    setCurrentIndex((current) => current === nextIndex ? current : nextIndex)
+  }
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || event.button !== 0 || slides.length < 2) return
+    if (event.target instanceof Element && event.target.closest("a, button, input, select, textarea")) return
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startScrollLeft: event.currentTarget.scrollLeft }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    event.currentTarget.scrollLeft = drag.startScrollLeft - (event.clientX - drag.startX)
+  }
+
+  const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault()
+      goToSlide((activeIndex + 1) % slides.length)
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      goToSlide((activeIndex - 1 + slides.length) % slides.length)
+    }
+  }
+
   return (
-    <section className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-10 lg:pt-6">
-      <div className="relative isolate min-h-[540px] overflow-hidden rounded-[1.8rem] bg-[#1c3029] sm:min-h-[590px] lg:min-h-[650px] lg:rounded-[2.2rem]">
-        <Image src={banner.imageUrl} alt={banner.imageAlt} fill priority sizes="100vw" className="-z-20 object-cover object-[62%_center]" />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(10,27,23,0.84)_0%,rgba(10,27,23,0.58)_42%,rgba(10,27,23,0.04)_100%)]" />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(10,27,23,0.35),transparent_40%)]" />
-
-        <div className="flex min-h-[540px] flex-col justify-between px-6 py-7 sm:min-h-[590px] sm:px-10 sm:py-9 lg:min-h-[650px] lg:px-16 lg:py-12">
-          <div className="flex items-start justify-between gap-5">
-            <Badge variant="outline" className="h-auto rounded-full border-white/35 bg-white/10 px-3 py-1.5 text-[10px] tracking-[0.17em] text-white backdrop-blur-sm">
-              <Leaf data-icon="inline-start" aria-hidden="true" /> СУШИ-БАР · {settings.name}
-            </Badge>
-            <div className="hidden max-w-[180px] text-right text-[11px] leading-5 text-white/80 sm:block">
-              <p>{settings.tagline}</p>
-            </div>
+    <section role="region" aria-label="Промо-баннеры" aria-roledescription="карусель" className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5">
+      <div
+        ref={viewportRef}
+        role="group"
+        aria-label="Проведите пальцем, прокрутите или перетащите мышью для просмотра баннеров"
+        tabIndex={slides.length > 1 ? 0 : undefined}
+        onScroll={handleScroll}
+        onKeyDown={handleKeyDown}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        className="relative flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto overflow-y-hidden rounded-[1.5rem] bg-muted cursor-grab outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:aspect-video sm:rounded-[1.9rem] lg:aspect-[2.35/1] lg:rounded-[2.2rem]"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {slides.map((banner, index) => (
+          <div key={banner.id} role="group" aria-roledescription="слайд" aria-label={`Баннер ${index + 1} из ${slides.length}`} aria-hidden={index !== activeIndex} className="relative isolate h-full min-w-full shrink-0 snap-start select-none">
+            <picture className="pointer-events-none absolute inset-0">
+              {banner.mobileImageUrl && <source media="(max-width: 639px)" srcSet={banner.mobileImageUrl} />}
+              {banner.tabletImageUrl && <source media="(min-width: 640px) and (max-width: 1023px)" srcSet={banner.tabletImageUrl} />}
+              <Image src={banner.imageUrl} alt="" fill priority={index === 0} sizes="100vw" draggable={false} className="pointer-events-none object-cover" />
+            </picture>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundColor: banner.overlayColor, opacity: banner.overlayOpacity / 100 }} />
+            {banner.ctaSettings.buttons.length > 0 && <div className="absolute inset-0 flex flex-col p-4 sm:p-8" style={{ justifyContent: { top: "flex-start", center: "center", bottom: "flex-end" }[banner.ctaSettings.verticalPosition], alignItems: { left: "flex-start", center: "center", right: "flex-end" }[banner.ctaSettings.horizontalAlignment] }}>
+              <div role="group" aria-label="Действия баннера" className={`flex max-w-full ${banner.ctaSettings.direction === "row" ? "flex-row flex-wrap" : "flex-col"}`} style={{ gap: banner.ctaSettings.gap }}>
+                {banner.ctaSettings.buttons.map((button) => {
+                  const className = "inline-flex min-h-10 max-w-full items-center justify-center rounded-full px-4 py-2 text-center text-xs font-semibold shadow-lg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-12 sm:px-6 sm:py-3 sm:text-sm"
+                  const style = { backgroundColor: button.backgroundColor, color: button.textColor }
+                  const tabIndex = index === activeIndex ? 0 : -1
+                  return isInternalStoreHref(button.href)
+                    ? <Link key={button.id} href={button.href} tabIndex={tabIndex} className={className} style={style}>{button.label}</Link>
+                    : <a key={button.id} href={button.href} tabIndex={tabIndex} target={isExternalWebHref(button.href) ? "_blank" : undefined} rel={isExternalWebHref(button.href) ? "noopener noreferrer" : undefined} className={className} style={style}>{button.label}</a>
+                })}
+              </div>
+            </div>}
           </div>
-
-          <div className="max-w-[620px] pb-5 pt-14 text-white sm:pb-8 sm:pt-16">
-            <p className="mb-4 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.24em] text-white/75 sm:text-xs">
-              <Sparkles aria-hidden="true" /> Рис, рыба и внимание к деталям
-            </p>
-            <h1 className="font-display max-w-[600px] text-5xl leading-[0.97] font-medium tracking-[-0.045em] sm:text-6xl lg:text-[76px]">{banner.title}</h1>
-            <p className="mt-5 max-w-[440px] text-sm leading-6 text-white/80 sm:mt-6 sm:text-base sm:leading-7">{banner.description}</p>
-            <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8">
-              <Button render={<Link href={banner.href} />} className="h-12 rounded-full bg-background px-6 text-sm text-foreground hover:bg-white/90">
-                {banner.buttonText}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-              </Button>
-              <span className="flex items-center gap-2 rounded-full border border-white/20 bg-black/15 px-4 py-3 text-xs text-white/90 backdrop-blur-sm">
-                <span className={`size-2 rounded-full ${status.isOpen ? "bg-emerald-300" : "bg-amber-300"}`} />
-                {status.isOpen ? status.label : status.label}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-end justify-between gap-5 text-[10px] uppercase tracking-[0.16em] text-white/65 sm:text-[11px]">
-            <div className="flex items-center gap-2">
-              <MapPin aria-hidden="true" />
-              <span>{delivery.restaurantAddress || "Доставка и самовывоз"}</span>
-            </div>
-            <a href="#menu" className="hidden items-center gap-2 transition-colors hover:text-white sm:flex">Листать меню <ArrowDown aria-hidden="true" /></a>
-          </div>
-        </div>
+        ))}
       </div>
+
+      {slides.length > 1 && (
+        <ol aria-hidden="true" className="mt-4 flex items-center justify-center gap-2">
+          {slides.map((banner, index) => (
+            <li key={banner.id}>
+              <span className={cn("block h-2 rounded-full transition-[width,background-color] duration-300", index === activeIndex ? "w-6 bg-primary" : "w-2 bg-foreground/20")} />
+            </li>
+          ))}
+        </ol>
+      )}
+      <span className="sr-only" aria-live="polite" aria-atomic="true">Баннер {activeIndex + 1} из {slides.length}</span>
     </section>
   )
 }
