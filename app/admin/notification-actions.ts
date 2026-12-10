@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db"
 import { decryptIntegrationSecret, encryptIntegrationSecret, getIntegrationConfig } from "@/lib/integrations"
 import { applyMaxEvent } from "@/lib/max-events"
 import { maxRequest, sendMaxText } from "@/lib/max-bot"
-import { previewValues, renderTelegramOrderTemplate } from "@/lib/telegram-template"
+import { getUnknownTelegramTemplateVariables, previewValues, renderTelegramOrderTemplate } from "@/lib/telegram-template"
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { getAdminPath } from "@/lib/admin-path"
@@ -29,7 +29,7 @@ export async function connectMax(token: string) {
     const current = await tx.integrationSettings.findUnique({ where: { id: "default" } })
     if (current?.maxBotId !== bot.user_id) await tx.maxRecipient.updateMany({ where: { botId: bot.user_id }, data: { selected: false } })
     await tx.integrationSettings.upsert({ where: { id: "default" }, create: { id: "default", ...credentials },
-      update: { ...credentials, ...(current?.maxBotId && current.maxBotId !== bot.user_id ? { maxEnabled: false } : {}) } })
+      update: { ...credentials, ...(current?.maxBotId !== bot.user_id ? { maxEnabled: false } : {}) } })
   })
   revalidatePath(`${await getAdminPath()}/plugins/telegram`)
   return `Подключён бот: ${bot.name || bot.first_name || bot.user_id}`
@@ -60,9 +60,22 @@ export async function discoverMaxGroup() {
 
 export async function saveNotificationChannels(form: FormData) {
   await requireAdmin()
-  const data = { telegramOrderNotificationsEnabled: form.has("telegram"), maxEnabled: form.has("max") }
-  await prisma.integrationSettings.upsert({ where: { id: "default" }, create: { id: "default", ...data }, update: data })
   const plugins = `${await getAdminPath()}/plugins`
+  const telegramEnabled = form.has("telegram")
+  const maxEnabled = form.has("max")
+  if (telegramEnabled) {
+    const config = await getIntegrationConfig()
+    const workerReady = config.telegramTransport !== "CLOUDFLARE_WORKER" || Boolean(config.telegramWorkerUrl && config.telegramWorkerSecret)
+    if (!config.telegramBotToken || !config.telegramChatId || !workerReady) redirect(`${plugins}/telegram?tab=telegram&error=telegram-channel`)
+  }
+  if (maxEnabled) {
+    const current = await prisma.integrationSettings.findUnique({ where: { id: "default" } })
+    const token = decryptIntegrationSecret(current?.maxTokenEncrypted)
+    const groups = current?.maxBotId ? await prisma.maxRecipient.count({ where: { botId: current.maxBotId, selected: true, available: true } }) : 0
+    if (!current?.maxBotId || !token || !groups) redirect(`${plugins}/telegram?tab=max&error=max-channel`)
+  }
+  const data = { telegramOrderNotificationsEnabled: telegramEnabled, maxEnabled }
+  await prisma.integrationSettings.upsert({ where: { id: "default" }, create: { id: "default", ...data }, update: data })
   revalidatePath(plugins)
   revalidatePath(`${plugins}/telegram`)
   const tab = form.get("tab")
@@ -102,6 +115,8 @@ export async function testMaxGroup(id: string) {
   const { token, botId } = await maxConnection()
   const group = await prisma.maxRecipient.findFirstOrThrow({ where: { id, botId, available: true } })
   const { telegramOrderTemplate } = await getIntegrationConfig()
+  const unknown = getUnknownTelegramTemplateVariables(telegramOrderTemplate)
+  if (unknown.length) throw new Error(`Неизвестные теги шаблона: ${unknown.map(name => `{${name}}`).join(", ")}`)
   await sendMaxText(token, group.chatId, renderTelegramOrderTemplate(telegramOrderTemplate, previewValues))
   return `Тестовый заказ отправлен: ${group.title}`
 }
