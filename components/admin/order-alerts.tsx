@@ -4,13 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { acceptOrder } from "@/app/admin/order-alert-actions"
-import { makeOrderChime } from "./order-alert-sound"
+import { loadOrderChime } from "./order-alert-sound"
 
 type AlertOrder = { id: string; orderNumber: string }
 const Alerts = createContext<{ orders: AlertOrder[]; accept: (id: string) => Promise<void> } | null>(null)
 const preference = "rice-roll.order-sound.since"
 
-export function OrderAlerts({ children, visibleIds }: { children: ReactNode; visibleIds: string[] }) {
+export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode; visibleIds?: string[] }) {
   const router = useRouter()
   const [enabled, setEnabled] = useState(false)
   const [ready, setReady] = useState(false)
@@ -19,6 +19,7 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
   const [orders, setOrders] = useState<AlertOrder[]>([])
   const audio = useRef<AudioContext | null>(null)
   const chime = useRef<AudioBuffer | null>(null)
+  const audioLoading = useRef<Promise<AudioBuffer> | null>(null)
   const source = useRef<AudioBufferSourceNode | null>(null)
   const heard = useRef(new Set<string>())
   const deadlines = useRef(new Map<string, number>())
@@ -27,8 +28,8 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
 
   const stop = useCallback(() => {
     if (source.current) {
-      source.current.stop()
-      source.current.disconnect()
+      try { source.current.stop() } catch { /* Источник уже завершился. */ }
+      try { source.current.disconnect() } catch { /* Источник уже отключён. */ }
       source.current = null
     }
   }, [])
@@ -56,18 +57,23 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
       node.start()
       source.current = node
     }
-    source.current.stop(end)
+    try { source.current.stop(end) } catch { stop() }
   }, [stop])
 
   const prepareAudio = useCallback(() => {
     const ctx = audio.current ?? new AudioContext()
     audio.current = ctx
-    chime.current ??= makeOrderChime(ctx)
-    ctx.onstatechange = () => {
-      setReady(ctx.state === "running")
-      if (ctx.state === "running") play(latest.current)
+    if (!chime.current) {
+      audioLoading.current ??= loadOrderChime(ctx)
+        .then(buffer => { chime.current = buffer; return buffer })
+        .catch(error => { audioLoading.current = null; throw error })
     }
-    setReady(ctx.state === "running")
+    ctx.onstatechange = () => {
+      const playable = ctx.state === "running" && Boolean(chime.current)
+      setReady(playable)
+      if (playable) play(latest.current)
+    }
+    setReady(ctx.state === "running" && Boolean(chime.current))
     return ctx
   }, [play])
 
@@ -80,7 +86,12 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
       setEnabled(Boolean(event.newValue))
     }
     window.addEventListener("storage", sync)
-    return () => { window.removeEventListener("storage", sync); void audio.current?.close(); audio.current = null }
+    return () => {
+      window.removeEventListener("storage", sync)
+      void audio.current?.close()
+      audio.current = null
+      audioLoading.current = null
+    }
   }, [])
 
   useEffect(() => {
@@ -90,18 +101,29 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
       deadlines.current.clear()
       latest.current = []
       setOrders([])
+      setConnected(false)
+      setReady(false)
       return
     }
-    // Chrome may already allow this origin to play after navigation or a reload.
-    // If autoplay is blocked, the explicit unlock button remains available.
-    try { void prepareAudio().resume().catch(() => setReady(false)) } catch { setReady(false) }
+    // MP3 декодируется при включённом звуке; браузер может потребовать отдельный клик.
+    try {
+      const ctx = prepareAudio()
+      void ctx.resume().then(async () => {
+        if (audioLoading.current) await audioLoading.current
+        const playable = ctx.state === "running" && Boolean(chime.current)
+        setReady(playable)
+        if (playable) play(latest.current)
+      }).catch(() => setReady(false))
+    } catch { setReady(false) }
     let stream: EventSource
     function connect() {
       stream?.close()
       const cursor = since.current
       stream = new EventSource("/api/admin/order-alerts" + (cursor && cursor !== "on" ? "?since=" + encodeURIComponent(cursor) : ""))
       stream.onmessage = event => {
-        const data = JSON.parse(event.data) as { since: number; orders: AlertOrder[] }
+        let data: { since: number; orders: AlertOrder[] }
+        try { data = JSON.parse(event.data) as { since: number; orders: AlertOrder[] } }
+        catch { setError("Сервер прислал некорректное событие о заказе."); return }
         since.current = String(data.since)
         if (localStorage.getItem(preference) !== since.current) localStorage.setItem(preference, since.current)
         setConnected(true)
@@ -113,7 +135,13 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
       }
       stream.onerror = () => setConnected(false)
     }
-    const restore = () => { if (document.visibilityState === "visible") connect() }
+    const restore = () => {
+      if (document.visibilityState !== "visible") return
+      connect()
+      if (audio.current?.state === "suspended") {
+        void audio.current.resume().then(() => play(latest.current)).catch(() => setReady(false))
+      }
+    }
     connect()
     const offline = () => { stream.close(); setConnected(false) }
     document.addEventListener("resume", connect)
@@ -136,7 +164,9 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
     try {
       const ctx = prepareAudio()
       await ctx.resume()
-      setReady(ctx.state === "running")
+      if (audioLoading.current) await audioLoading.current
+      if (ctx.state !== "running" || !chime.current) throw new Error("Audio is not ready")
+      setReady(true)
       if (!since.current) {
         since.current = "on"
         localStorage.setItem(preference, "on")
@@ -144,7 +174,10 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
       setEnabled(true)
       setError("")
       play(latest.current)
-    } catch { setError("Звук недоступен. Проверьте разрешение на звук в настройках сайта.") }
+    } catch {
+      setReady(false)
+      setError("Не удалось загрузить или включить звуковое уведомление. Проверьте звук браузера и доступность MP3-файла.")
+    }
   }
 
   function disable() {
@@ -152,6 +185,8 @@ export function OrderAlerts({ children, visibleIds }: { children: ReactNode; vis
     since.current = ""
     localStorage.removeItem(preference)
     setEnabled(false)
+    setReady(false)
+    setError("")
   }
 
   async function accept(id: string) {
