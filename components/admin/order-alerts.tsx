@@ -4,39 +4,119 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { acceptOrder } from "@/app/admin/order-alert-actions"
+import { DEFAULT_ORDER_SOUND_URL, defaultOrderSoundSettings, type OrderSoundSettings } from "@/lib/order-sound-settings"
 import { loadOrderChime } from "./order-alert-sound"
 
 type AlertOrder = { id: string; orderNumber: string }
-const Alerts = createContext<{ orders: AlertOrder[]; accept: (id: string) => Promise<void> } | null>(null)
+type SoundFile = { id: string; name: string; url: string; createdAt: string }
+type SoundSettingsResponse = { sounds: SoundFile[]; settings: OrderSoundSettings }
+
+type AlertsContextValue = {
+  orders: AlertOrder[]
+  accept: (id: string) => Promise<void>
+  enabled: boolean
+  ready: boolean
+  connected: boolean
+  error: string
+  sounds: SoundFile[]
+  soundSettings: OrderSoundSettings
+  settingsLoaded: boolean
+  previewing: boolean
+  enableSound: () => Promise<void>
+  disableSound: () => void
+  saveSoundSettings: (settings: OrderSoundSettings) => Promise<void>
+  uploadSound: (file: File) => Promise<void>
+  deleteSound: (id: string) => Promise<void>
+  previewSound: (settings: OrderSoundSettings) => Promise<void>
+  stopPreview: () => void
+}
+
+const Alerts = createContext<AlertsContextValue | null>(null)
 const preference = "rice-roll.order-sound.since"
 
-export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode; visibleIds?: string[] }) {
+export function useOrderAlerts() {
+  const value = useContext(Alerts)
+  if (!value) throw new Error("useOrderAlerts must be used inside OrderAlerts")
+  return value
+}
+
+export function OrderAlerts({ children }: { children: ReactNode }) {
   const router = useRouter()
   const [enabled, setEnabled] = useState(false)
   const [ready, setReady] = useState(false)
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState("")
   const [orders, setOrders] = useState<AlertOrder[]>([])
+  const [sounds, setSounds] = useState<SoundFile[]>([])
+  const [soundSettings, setSoundSettings] = useState<OrderSoundSettings>(defaultOrderSoundSettings)
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
+
   const audio = useRef<AudioContext | null>(null)
-  const chime = useRef<AudioBuffer | null>(null)
-  const audioLoading = useRef<Promise<AudioBuffer> | null>(null)
-  const source = useRef<AudioBufferSourceNode | null>(null)
+  const buffers = useRef(new Map<string, AudioBuffer>())
+  const loadingBuffers = useRef(new Map<string, Promise<AudioBuffer>>())
+  const activeSource = useRef<AudioBufferSourceNode | null>(null)
+  const activeGain = useRef<GainNode | null>(null)
+  const previewSource = useRef<AudioBufferSourceNode | null>(null)
+  const previewGain = useRef<GainNode | null>(null)
   const heard = useRef(new Set<string>())
   const deadlines = useRef(new Map<string, number>())
   const since = useRef("")
   const latest = useRef<AlertOrder[]>([])
+  const soundsRef = useRef<SoundFile[]>([])
+  const settingsRef = useRef<OrderSoundSettings>(defaultOrderSoundSettings)
+  const soundUrlRef = useRef(DEFAULT_ORDER_SOUND_URL)
+
+  const resolveSoundUrl = useCallback((soundId: string | null, list = soundsRef.current) => {
+    return soundId ? list.find(sound => sound.id === soundId)?.url ?? DEFAULT_ORDER_SOUND_URL : DEFAULT_ORDER_SOUND_URL
+  }, [])
+
+  const loadBuffer = useCallback((context: AudioContext, url: string) => {
+    const cached = buffers.current.get(url)
+    if (cached) return Promise.resolve(cached)
+    const pending = loadingBuffers.current.get(url)
+    if (pending) return pending
+
+    const promise = loadOrderChime(context, url)
+      .then(buffer => {
+        buffers.current.set(url, buffer)
+        return buffer
+      })
+      .finally(() => loadingBuffers.current.delete(url))
+    loadingBuffers.current.set(url, promise)
+    return promise
+  }, [])
 
   const stop = useCallback(() => {
-    if (source.current) {
-      try { source.current.stop() } catch { /* Источник уже завершился. */ }
-      try { source.current.disconnect() } catch { /* Источник уже отключён. */ }
-      source.current = null
+    if (activeSource.current) {
+      try { activeSource.current.stop() } catch { /* Источник уже завершился. */ }
+      try { activeSource.current.disconnect() } catch { /* Источник уже отключён. */ }
+      activeSource.current = null
     }
+    if (activeGain.current) {
+      try { activeGain.current.disconnect() } catch { /* Узел уже отключён. */ }
+      activeGain.current = null
+    }
+  }, [])
+
+  const stopPreview = useCallback(() => {
+    if (previewSource.current) {
+      try { previewSource.current.stop() } catch { /* Предпрослушивание уже завершилось. */ }
+      try { previewSource.current.disconnect() } catch { /* Источник уже отключён. */ }
+      previewSource.current = null
+    }
+    if (previewGain.current) {
+      try { previewGain.current.disconnect() } catch { /* Узел уже отключён. */ }
+      previewGain.current = null
+    }
+    setPreviewing(false)
   }, [])
 
   const play = useCallback((list: AlertOrder[]) => {
     const ctx = audio.current
-    if (!ctx || ctx.state !== "running" || !chime.current) return
+    const buffer = buffers.current.get(soundUrlRef.current)
+    if (!ctx || ctx.state !== "running" || !buffer) return
+
     const now = ctx.currentTime
     const pending = new Set(list.map(order => order.id))
     for (const id of heard.current) if (!pending.has(id)) heard.current.delete(id)
@@ -44,38 +124,90 @@ export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode
     for (const { id } of list) {
       if (heard.current.has(id)) continue
       heard.current.add(id)
-      deadlines.current.set(id, now + 10)
+      deadlines.current.set(id, now + settingsRef.current.durationSeconds)
     }
+
     const end = Math.max(now, ...deadlines.current.values())
     if (end <= now) { stop(); return }
-    if (!source.current) {
-      const node = ctx.createBufferSource()
-      node.buffer = chime.current
-      node.loop = true
-      node.connect(ctx.destination)
-      node.onended = () => { if (source.current === node) source.current = null; node.disconnect() }
-      node.start()
-      source.current = node
+
+    if (!activeSource.current) {
+      const source = ctx.createBufferSource()
+      const gain = ctx.createGain()
+      source.buffer = buffer
+      source.loop = true
+      gain.gain.setValueAtTime(settingsRef.current.volume / 100, now)
+      source.connect(gain)
+      gain.connect(ctx.destination)
+      source.onended = () => {
+        if (activeSource.current === source) activeSource.current = null
+        if (activeGain.current === gain) activeGain.current = null
+        source.disconnect()
+        gain.disconnect()
+      }
+      source.start(now)
+      activeSource.current = source
+      activeGain.current = gain
     }
-    try { source.current.stop(end) } catch { stop() }
+
+    try { activeSource.current.stop(end) } catch { stop() }
   }, [stop])
+
+  const applySoundData = useCallback((data: SoundSettingsResponse) => {
+    const previousUrl = soundUrlRef.current
+    const previousDuration = settingsRef.current.durationSeconds
+    soundsRef.current = data.sounds
+    settingsRef.current = data.settings
+    setSounds(data.sounds)
+    setSoundSettings(data.settings)
+    setSettingsLoaded(true)
+
+    const nextUrl = resolveSoundUrl(data.settings.activeSoundId, data.sounds)
+    soundUrlRef.current = nextUrl
+
+    if (activeGain.current && audio.current) {
+      activeGain.current.gain.setTargetAtTime(data.settings.volume / 100, audio.current.currentTime, 0.03)
+    }
+    if (previousUrl !== nextUrl) {
+      stop()
+      if (audio.current) {
+        void loadBuffer(audio.current, nextUrl)
+          .then(() => { if (audio.current?.state === "running") play(latest.current) })
+          .catch(() => setError("Не удалось загрузить выбранный MP3-файл. Выберите другой звук."))
+      }
+    }
+    if (previousDuration !== data.settings.durationSeconds && audio.current?.state === "running") {
+      const now = audio.current.currentTime
+      for (const order of latest.current) deadlines.current.set(order.id, now + data.settings.durationSeconds)
+      play(latest.current)
+    }
+  }, [loadBuffer, play, resolveSoundUrl, stop])
+
+  const refreshSoundSettings = useCallback(async () => {
+    const response = await fetch("/api/admin/order-sounds", { cache: "no-store" })
+    if (!response.ok) throw new Error("Не удалось загрузить настройки звука.")
+    const data = await response.json() as SoundSettingsResponse
+    applySoundData(data)
+  }, [applySoundData])
+
+  useEffect(() => {
+    void refreshSoundSettings().catch(() => {
+      setSettingsLoaded(true)
+      setError("Не удалось загрузить настройки звука. Проверьте соединение и обновите страницу.")
+    })
+  }, [refreshSoundSettings])
 
   const prepareAudio = useCallback(() => {
     const ctx = audio.current ?? new AudioContext()
     audio.current = ctx
-    if (!chime.current) {
-      audioLoading.current ??= loadOrderChime(ctx)
-        .then(buffer => { chime.current = buffer; return buffer })
-        .catch(error => { audioLoading.current = null; throw error })
-    }
+    const bufferPromise = loadBuffer(ctx, soundUrlRef.current)
     ctx.onstatechange = () => {
-      const playable = ctx.state === "running" && Boolean(chime.current)
+      const playable = ctx.state === "running" && buffers.current.has(soundUrlRef.current)
       setReady(playable)
       if (playable) play(latest.current)
     }
-    setReady(ctx.state === "running" && Boolean(chime.current))
-    return ctx
-  }, [play])
+    setReady(ctx.state === "running" && buffers.current.has(soundUrlRef.current))
+    return { ctx, bufferPromise }
+  }, [loadBuffer, play])
 
   useEffect(() => {
     since.current = localStorage.getItem(preference) || ""
@@ -88,15 +220,19 @@ export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener("storage", sync)
+      stop()
+      stopPreview()
       void audio.current?.close()
       audio.current = null
-      audioLoading.current = null
+      buffers.current.clear()
+      loadingBuffers.current.clear()
     }
-  }, [])
+  }, [stop, stopPreview])
 
   useEffect(() => {
     if (!enabled) {
       stop()
+      stopPreview()
       heard.current.clear()
       deadlines.current.clear()
       latest.current = []
@@ -105,16 +241,17 @@ export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode
       setReady(false)
       return
     }
-    // MP3 декодируется при включённом звуке; браузер может потребовать отдельный клик.
+
     try {
-      const ctx = prepareAudio()
+      const { ctx, bufferPromise } = prepareAudio()
       void ctx.resume().then(async () => {
-        if (audioLoading.current) await audioLoading.current
-        const playable = ctx.state === "running" && Boolean(chime.current)
+        await bufferPromise
+        const playable = ctx.state === "running" && buffers.current.has(soundUrlRef.current)
         setReady(playable)
         if (playable) play(latest.current)
       }).catch(() => setReady(false))
     } catch { setReady(false) }
+
     let stream: EventSource
     function connect() {
       stream?.close()
@@ -144,7 +281,6 @@ export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode
     }
     connect()
     const offline = () => { stream.close(); setConnected(false) }
-    document.addEventListener("resume", connect)
     window.addEventListener("offline", offline)
     window.addEventListener("online", connect)
     window.addEventListener("pageshow", restore)
@@ -152,20 +288,20 @@ export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode
     return () => {
       stream.close()
       setConnected(false)
-      document.removeEventListener("resume", connect)
       window.removeEventListener("offline", offline)
       window.removeEventListener("online", connect)
       window.removeEventListener("pageshow", restore)
       document.removeEventListener("visibilitychange", restore)
     }
-  }, [enabled, router, play, stop, prepareAudio])
+  }, [enabled, router, play, stop, stopPreview, prepareAudio])
 
-  async function enable() {
+  async function enableSound() {
     try {
-      const ctx = prepareAudio()
+      if (!settingsLoaded) await refreshSoundSettings()
+      const { ctx, bufferPromise } = prepareAudio()
       await ctx.resume()
-      if (audioLoading.current) await audioLoading.current
-      if (ctx.state !== "running" || !chime.current) throw new Error("Audio is not ready")
+      await bufferPromise
+      if (ctx.state !== "running" || !buffers.current.has(soundUrlRef.current)) throw new Error("Audio is not ready")
       setReady(true)
       if (!since.current) {
         since.current = "on"
@@ -176,17 +312,81 @@ export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode
       play(latest.current)
     } catch {
       setReady(false)
-      setError("Не удалось загрузить или включить звуковое уведомление. Проверьте звук браузера и доступность MP3-файла.")
+      setError("Не удалось включить звук. Проверьте разрешение браузера и доступность MP3-файла.")
     }
   }
 
-  function disable() {
+  function disableSound() {
     stop()
+    stopPreview()
     since.current = ""
     localStorage.removeItem(preference)
     setEnabled(false)
     setReady(false)
     setError("")
+  }
+
+  async function saveSoundSettings(settings: OrderSoundSettings) {
+    const response = await fetch("/api/admin/order-sounds", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    })
+    const data = await response.json().catch(() => null) as SoundSettingsResponse | { error?: string } | null
+    if (!response.ok || !data || !("settings" in data)) throw new Error(data && "error" in data ? data.error : "Не удалось сохранить настройки.")
+    applySoundData(data)
+  }
+
+  async function uploadSound(file: File) {
+    const form = new FormData()
+    form.set("file", file)
+    const response = await fetch("/api/admin/order-sounds", { method: "POST", body: form })
+    const data = await response.json().catch(() => null) as SoundSettingsResponse | { error?: string } | null
+    if (!response.ok || !data || !("settings" in data)) throw new Error(data && "error" in data ? data.error : "Не удалось загрузить MP3.")
+    applySoundData(data)
+  }
+
+  async function deleteSound(id: string) {
+    const response = await fetch("/api/admin/order-sounds", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    })
+    const data = await response.json().catch(() => null) as SoundSettingsResponse | { error?: string } | null
+    if (!response.ok || !data || !("settings" in data)) throw new Error(data && "error" in data ? data.error : "Не удалось удалить звук.")
+    applySoundData(data)
+  }
+
+  async function previewSound(settings: OrderSoundSettings) {
+    const ctx = audio.current ?? new AudioContext()
+    audio.current = ctx
+    const url = resolveSoundUrl(settings.activeSoundId)
+    const bufferPromise = loadBuffer(ctx, url)
+    await ctx.resume()
+    const buffer = await bufferPromise
+    if (ctx.state !== "running") throw new Error("Браузер заблокировал воспроизведение.")
+    stopPreview()
+    stop()
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    source.buffer = buffer
+    source.loop = true
+    gain.gain.setValueAtTime(settings.volume / 100, ctx.currentTime)
+    source.connect(gain)
+    gain.connect(ctx.destination)
+    source.onended = () => {
+      if (previewSource.current === source) previewSource.current = null
+      if (previewGain.current === gain) previewGain.current = null
+      source.disconnect()
+      gain.disconnect()
+      setPreviewing(false)
+      if (enabled && latest.current.length) play(latest.current)
+    }
+    source.start()
+    source.stop(ctx.currentTime + settings.durationSeconds)
+    previewSource.current = source
+    previewGain.current = gain
+    setPreviewing(true)
   }
 
   async function accept(id: string) {
@@ -199,21 +399,27 @@ export function OrderAlerts({ children, visibleIds = [] }: { children: ReactNode
     } catch { setError("Не удалось принять заказ. Проверьте соединение и попробуйте ещё раз.") }
   }
 
-  return <Alerts.Provider value={{ orders: enabled ? orders : [], accept }}>
-    <section className="mb-5 space-y-2 rounded-2xl border border-border bg-card p-4 text-card-foreground">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant={enabled ? "secondary" : "outline"} onClick={enabled ? disable : enable}>
-          {enabled ? "Выключить звук заказов" : "Включить звук заказов"}
-        </Button>
-        {enabled && !ready && <Button type="button" onClick={enable}>Разрешить звук в браузере</Button>}
-        <span role="status" className="text-sm text-muted-foreground">{!enabled ? "Звук выключен" : !connected ? "Ожидаем соединения с сервером" : ready ? "Звук включён · ожидаем заказы" : "Для звука требуется нажатие"}</span>
-      </div>
-      {enabled && orders.filter(order => !visibleIds.includes(order.id)).map(order =>
-        <div key={order.id} className="flex items-center gap-3 text-sm">Заказ {order.orderNumber}<AcceptOrderButton id={order.id} /></div>)}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </section>
-    {children}
-  </Alerts.Provider>
+  const value: AlertsContextValue = {
+    orders: enabled ? orders : [],
+    accept,
+    enabled,
+    ready,
+    connected,
+    error,
+    sounds,
+    soundSettings,
+    settingsLoaded,
+    previewing,
+    enableSound,
+    disableSound,
+    saveSoundSettings,
+    uploadSound,
+    deleteSound,
+    previewSound,
+    stopPreview,
+  }
+
+  return <Alerts.Provider value={value}>{children}</Alerts.Provider>
 }
 
 export function AcceptOrderButton({ id }: { id: string }) {

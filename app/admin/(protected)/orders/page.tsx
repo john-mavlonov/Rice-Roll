@@ -1,4 +1,5 @@
 import { AcceptOrderButton } from "@/components/admin/order-alerts"
+import { OrderAlertSettings } from "@/components/admin/order-alert-settings"
 import { retryDelivery } from "@/app/admin/notification-actions"
 // Ссылки между страницами
 import Link from "next/link"
@@ -107,6 +108,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       {/* Уведомления подключены в общей оболочке админки. */}
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
+      <OrderAlertSettings />
       {/* Форма поиска и фильтров */}
       <form action={`${adminPath}/orders`} role="search" className="mb-6 grid gap-2 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_180px_180px_auto]">
         <label htmlFor="order-search" className="sr-only">Найти заказ</label><Input id="order-search" name="q" defaultValue={query} placeholder="Номер, имя или телефон" />

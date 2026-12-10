@@ -23,6 +23,8 @@ export async function deleteUnusedUpload(url: string) {
   const references = await Promise.all([
     // Фото товаров
     prisma.productImage.count({ where: { url } }),
+    // Пользовательские MP3 уведомлений
+    prisma.orderNotificationSound.count({ where: { url } }),
     // Фото, сохранённые в исторических позициях заказов
     prisma.orderItem.count({ where: { imageUrl: url } }),
     // Картинки категорий

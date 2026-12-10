@@ -324,6 +324,12 @@ model StoreSettings {
   acceptingOrders               Boolean  @default(true)
   // Часовой пояс ресторана
   timeZone                      String   @default("Europe/Moscow")
+  // Активный звук уведомления о заказе; null означает встроенный MP3
+  activeOrderSoundId            String?
+  // Продолжительность сигнала при новом заказе, в секундах
+  orderSoundDurationSeconds     Int      @default(10)
+  // Громкость звукового уведомления, 0–100
+  orderSoundVolume              Int      @default(80)
   // Включён ли плагин верхней плашки статуса
   statusBannerEnabled           Boolean  @default(true)
   // Когда показывать плашку статуса
@@ -368,6 +374,20 @@ model StoreSettings {
   createdAt                     DateTime @default(now())
   // Дата последнего изменения
   updatedAt                     DateTime @updatedAt
+}
+
+// Загруженный администратором MP3 для звукового уведомления о новом заказе
+model OrderNotificationSound {
+  // Уникальный идентификатор
+  id        String   @id @default(uuid())
+  // Название файла, показываемое в админке
+  name      String
+  // Публичный путь к MP3 в постоянном хранилище
+  url       String   @unique
+  // Дата загрузки
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // Порядок категорий и товаров, применяемый при первом открытии меню
