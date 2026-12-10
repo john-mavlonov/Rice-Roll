@@ -17,6 +17,7 @@ import { ArrowUpRight, BarChart3, ClipboardList, FileText, LayoutDashboard, LogO
 import { Button } from "@/components/ui/button"
 // Серверное действие выхода из админки
 import { logoutAction } from "@/app/admin/actions"
+import { OrderAlerts } from "@/components/admin/order-alerts"
 
 // Пункты меню админки: адрес, название и иконка
 function getAdminLinks(adminPath: string) {
@@ -103,7 +104,9 @@ export function AdminShell({ children, adminPath, storeName, logoUrl, adminName 
           </nav>
         </header>
         {/* Сюда подставляется содержимое страницы админки */}
-        <main className="mx-auto min-h-dvh w-full min-w-0 max-w-[1600px] overflow-x-clip px-4 py-7 sm:px-6 sm:py-10 lg:px-10">{children}</main>
+        <main className="mx-auto min-h-dvh w-full min-w-0 max-w-[1600px] overflow-x-clip px-4 py-7 sm:px-6 sm:py-10 lg:px-10">
+          <OrderAlerts>{children}</OrderAlerts>
+        </main>
       </div>
     </div>
   )
