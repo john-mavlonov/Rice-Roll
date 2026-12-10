@@ -65,7 +65,7 @@ export async function saveNotificationChannels(form: FormData) {
   const maxEnabled = form.has("max")
   if (telegramEnabled) {
     const config = await getIntegrationConfig()
-    const workerReady = config.telegramTransport !== "CLOUDFLARE_WORKER" || Boolean(config.telegramWorkerUrl && config.telegramWorkerSecret)
+    const workerReady = config.telegramTransport !== "CLOUDFLARE_WORKER" || config.telegramWorkers.some(w => w.enabled && w.secret)
     if (!config.telegramBotToken || !config.telegramChatId || !workerReady) redirect(`${plugins}/telegram?tab=telegram&error=telegram-channel`)
   }
   if (maxEnabled) {

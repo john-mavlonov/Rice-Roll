@@ -24,7 +24,8 @@ export async function POST(request: Request) {
   // Выполняем проверку подключения
   try {
     // Узнаём, настроен ли бот
-    const result = await testTelegramConnection()
+    const workerId = new URL(request.url).searchParams.get("workerId") || undefined
+    const result = await testTelegramConnection(workerId)
     // Если токен или чат не заданы
     if (!result.configured) {
       // Записываем предупреждение
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     }
 
     // Отправляем тестовое сообщение
-    await sendTelegramTestMessage()
+    await sendTelegramTestMessage(workerId)
     // Записываем успех
     await logAppEvent({ level: "INFO", category: "notifications", event: "telegram.test.completed", message: "Telegram test message was sent.", route: "/api/admin/telegram/test", statusCode: 200 })
     // Возвращаем имя бота
@@ -56,9 +57,9 @@ export async function POST(request: Request) {
     const message = telegramError
       ? `Telegram API: ${telegramError.message}`
       : transportError?.transport === "CLOUDFLARE_WORKER"
-        ? timedOut
-          ? "Cloudflare Worker не ответил за 12 секунд. Проверьте URL Worker и соединение сервера с Cloudflare."
-          : "Не удалось подключиться к Cloudflare Worker. Проверьте URL и секрет CHECK_SECRET."
+        ? errorType === "DELIVERY_UNKNOWN"
+          ? "Результат отправки неизвестен. Проверьте чат перед повтором."
+          : "Нет доступных совместимых Worker. Проверьте URL, ключ и журнал."
         : timedOut
           ? "Telegram не ответил за 8 секунд. Проверьте исходящее HTTPS-соединение сервера с api.telegram.org."
           : transportError

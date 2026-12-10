@@ -6,6 +6,7 @@ import { prisma, isDatabaseConfigured } from "@/lib/db"
 import { logAppEvent } from "@/lib/app-logger"
 // Шаблон Telegram-сообщения по умолчанию
 import { DEFAULT_TELEGRAM_ORDER_TEMPLATE } from "@/lib/telegram-template"
+import { readWorkerPool, type TelegramWorker, type WorkerStrategy } from "@/lib/telegram-worker-pool"
 
 // Как настройки интеграций хранятся в базе (секреты в зашифрованном виде)
 type StoredIntegrationSettings = {
@@ -19,6 +20,7 @@ type StoredIntegrationSettings = {
   telegramWorkerUrl: string | null
   // Зашифрованный общий секрет Cloudflare Worker
   telegramWorkerSecretEncrypted: string | null
+  telegramWorkersJson: string | null
   // Шаблон сообщения о заказе
   telegramOrderTemplate: string | null
   // Включена ли отправка уведомлений о новых заказах
@@ -40,6 +42,8 @@ export type IntegrationConfig = {
   // Адрес и секрет Worker
   telegramWorkerUrl: string | null
   telegramWorkerSecret: string | null
+  telegramWorkers: TelegramWorker[]
+  telegramWorkerStrategy: WorkerStrategy
   // Шаблон сообщения
   telegramOrderTemplate: string
   // Отправлять ли уведомления о новых заказах
@@ -122,6 +126,7 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
           telegramTransport: true,
           telegramWorkerUrl: true,
           telegramWorkerSecretEncrypted: true,
+          telegramWorkersJson: true,
           // Шаблон сообщения
           telegramOrderTemplate: true,
           telegramOrderNotificationsEnabled: true,
@@ -141,6 +146,8 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
   // Расшифровываем секреты Telegram
   const telegramToken = decryptIntegrationSecret(stored?.telegramBotTokenEncrypted)
   const telegramWorkerSecret = decryptIntegrationSecret(stored?.telegramWorkerSecretEncrypted)
+  const pool = readWorkerPool(stored?.telegramWorkersJson, stored?.telegramWorkerUrl, stored?.telegramWorkerSecretEncrypted)
+  const telegramWorkers = pool.workers.map(({ secretEncrypted, ...worker }) => ({ ...worker, secret: decryptIntegrationSecret(secretEncrypted) }))
   const telegramTransport = stored?.telegramTransport === "CLOUDFLARE_WORKER" ? "CLOUDFLARE_WORKER" : "DIRECT"
   const hasStoredTelegramToken = stored?.telegramBotTokenEncrypted !== null && stored?.telegramBotTokenEncrypted !== undefined
   const hasStoredTelegramChatId = stored?.telegramChatId !== null && stored?.telegramChatId !== undefined
@@ -155,6 +162,8 @@ export async function getIntegrationConfig(): Promise<IntegrationConfig> {
     telegramTransport,
     telegramWorkerUrl: stored?.telegramWorkerUrl?.trim() || null,
     telegramWorkerSecret,
+    telegramWorkers,
+    telegramWorkerStrategy: pool.strategy,
     // Свой шаблон или шаблон по умолчанию
     telegramOrderTemplate: stored?.telegramOrderTemplate?.trim() ? stored.telegramOrderTemplate : DEFAULT_TELEGRAM_ORDER_TEMPLATE,
     telegramOrderNotificationsEnabled: stored?.telegramOrderNotificationsEnabled ?? true,

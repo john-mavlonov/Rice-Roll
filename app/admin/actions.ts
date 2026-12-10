@@ -843,6 +843,7 @@ export async function saveOrderTemplateAction(formData: FormData) {
 }
 
 export async function updateIntegrationSettingsAction(formData: FormData) {
+  const { readWorkerPool, saveWorkerPool } = await import("@/lib/telegram-worker-pool")
   // Только для администратора
   await requireAdmin()
   const adminPath = await getAdminPath()
@@ -854,8 +855,16 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Транспорт и параметры Cloudflare Worker
   const telegramTransport = field(formData, "telegramTransport") || current?.telegramTransport || "DIRECT"
   const useWorker = telegramTransport === "CLOUDFLARE_WORKER"
-  const telegramWorkerUrl = useWorker ? field(formData, "telegramWorkerUrl") : ""
-  const telegramWorkerSecret = useWorker ? field(formData, "telegramWorkerSecret") : ""
+  let pool = readWorkerPool(current?.telegramWorkersJson, current?.telegramWorkerUrl, current?.telegramWorkerSecretEncrypted)
+  let telegramWorkersJson = current?.telegramWorkersJson ?? null
+  if (formData.has("telegramWorkers")) {
+    try {
+      pool = saveWorkerPool(rawField(formData, "telegramWorkers"), pool, encryptIntegrationSecret)
+      telegramWorkersJson = JSON.stringify(pool)
+    } catch {
+      return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=telegram-worker`)
+    }
+  }
   // Шаблон сообщения (пробелы и переносы сохраняем)
   const telegramOrderTemplate = formData.has("telegramOrderTemplate") ? rawField(formData, "telegramOrderTemplate") : undefined
   // Ключ Яндекса
@@ -868,29 +877,19 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Chat ID: число или @имя канала
   const validChatId = !telegramChatId || /^-?\d{3,30}$/.test(telegramChatId) || /^@[A-Za-z0-9_]{5,32}$/.test(telegramChatId)
   const validTelegramTransport = telegramTransport === "DIRECT" || telegramTransport === "CLOUDFLARE_WORKER"
-  const validWorkerSecret = !telegramWorkerSecret || (telegramWorkerSecret.length >= 32 && telegramWorkerSecret.length <= 256)
-  const hasWorkerSecret = telegramWorkerSecret.length >= 32 || Boolean(current?.telegramWorkerSecretEncrypted)
-  const validWorkerUrl = !telegramWorkerUrl || (() => {
-    try {
-      const url = new URL(telegramWorkerUrl)
-      return url.protocol === "https:" && url.hostname.endsWith(".workers.dev") && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash
-    } catch {
-      return false
-    }
-  })()
   // Шаблон не пустой и не длиннее лимита
   const validTelegramTemplate = telegramOrderTemplate === undefined || (Boolean(telegramOrderTemplate.trim()) && telegramOrderTemplate.length <= TELEGRAM_TEMPLATE_MAX_LENGTH)
   // Ключ Яндекса: допустимые символы и длина
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   // Неверные значения интеграций
   if (!validTelegramToken || !validChatId || !validYandexKey) return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=integration`)
-  if (!validTelegramTransport || !validWorkerUrl || !validWorkerSecret || (telegramTransport === "CLOUDFLARE_WORKER" && (!telegramWorkerUrl || !hasWorkerSecret))) {
+  if (!validTelegramTransport || (useWorker && !pool.workers.some(w => w.enabled && w.secretEncrypted))) {
     return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=telegram-worker`)
   }
   // Неверный шаблон
   if (!validTelegramTemplate) return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=telegram-template`)
   // Для шифрования секретов нужен AUTH_SECRET длиной от 32 символов
-  if ((telegramBotToken || telegramWorkerSecret || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
+  if ((telegramBotToken || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
     return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=auth-secret`)
   }
 
@@ -901,13 +900,11 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const hasEnvTelegramChatId = Boolean(process.env.TELEGRAM_CHAT_ID?.trim())
   const telegramChatIdValue = telegramChatId || (hasStoredTelegramChatId || hasEnvTelegramChatId ? "" : null)
   let telegramBotTokenEncrypted = current?.telegramBotTokenEncrypted ?? null
-  let telegramWorkerSecretEncrypted = current?.telegramWorkerSecretEncrypted ?? null
   let yandexGeocoderKeyEncrypted = current?.yandexGeocoderKeyEncrypted ?? null
   try {
     if (telegramBotToken) telegramBotTokenEncrypted = encryptIntegrationSecret(telegramBotToken)
     else if (hasStoredTelegramToken || hasEnvTelegramToken) telegramBotTokenEncrypted = encryptIntegrationSecret("")
     else telegramBotTokenEncrypted = null
-    if (telegramWorkerSecret) telegramWorkerSecretEncrypted = encryptIntegrationSecret(telegramWorkerSecret)
     // Очистка или шифрование ключа Яндекса
     if (clearYandexGeocoderApiKey) yandexGeocoderKeyEncrypted = null
     else if (yandexGeocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(yandexGeocoderApiKey)
@@ -926,8 +923,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       // Пустой ID отключает значение из переменной окружения
       telegramChatId: telegramChatIdValue,
       telegramTransport,
-      telegramWorkerUrl: telegramWorkerUrl || null,
-      telegramWorkerSecretEncrypted,
+      telegramWorkersJson,
       telegramOrderTemplate,
       yandexGeocoderKeyEncrypted,
     },
@@ -936,8 +932,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       // Пустой ID отключает значение из переменной окружения
       telegramChatId: telegramChatIdValue,
       telegramTransport,
-      telegramWorkerUrl: useWorker ? telegramWorkerUrl : undefined,
-      telegramWorkerSecretEncrypted: telegramWorkerSecret ? telegramWorkerSecretEncrypted : undefined,
+      telegramWorkersJson,
       telegramOrderTemplate,
       yandexGeocoderKeyEncrypted,
     },

@@ -14,7 +14,7 @@ function authorized(request, env) {
 }
 
 function authorizationError() {
-  return jsonResponse({ ok: false, error_code: 401, description: "Worker secret is invalid." }, 401)
+  return jsonResponse({ ok: false, error_code: 401, description: "Worker secret is invalid.", relay_status: "rejected" }, 401)
 }
 
 async function checkTelegramReachability() {
@@ -29,25 +29,25 @@ async function checkTelegramReachability() {
 async function relayTelegramRequest(request) {
   const contentLength = Number(request.headers.get("content-length") || 0)
   if (contentLength > 12000) {
-    return jsonResponse({ ok: false, error_code: 413, description: "Request is too large." }, 413)
+    return jsonResponse({ ok: false, error_code: 413, description: "Request is too large.", relay_status: "rejected" }, 413)
   }
 
   const payload = await request.json().catch(() => null)
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return jsonResponse({ ok: false, error_code: 400, description: "Invalid request body." }, 400)
+    return jsonResponse({ ok: false, error_code: 400, description: "Invalid request body.", relay_status: "rejected" }, 400)
   }
 
   const { botToken, method, body } = payload
   if (typeof botToken !== "string" || !/^\d+:[A-Za-z0-9_-]{20,}$/.test(botToken)) {
-    return jsonResponse({ ok: false, error_code: 400, description: "Invalid bot token format." }, 400)
+    return jsonResponse({ ok: false, error_code: 400, description: "Invalid bot token format.", relay_status: "rejected" }, 400)
   }
   if (typeof method !== "string" || !ALLOWED_METHODS.has(method)) {
-    return jsonResponse({ ok: false, error_code: 400, description: "Telegram method is not allowed." }, 400)
+    return jsonResponse({ ok: false, error_code: 400, description: "Telegram method is not allowed.", relay_status: "rejected" }, 400)
   }
   if (method === "sendMessage") {
     const chatId = body?.chat_id
-    if ((!Number.isSafeInteger(chatId) && typeof chatId !== "string") || typeof body?.text !== "string" || !body.text.length || body.text.length > 4096) {
-      return jsonResponse({ ok: false, error_code: 400, description: "Invalid sendMessage payload." }, 400)
+    if ((!Number.isSafeInteger(chatId) && typeof chatId !== "string") || typeof body?.text !== "string" || !body.text.length || Array.from(body.text).length > 4096) {
+      return jsonResponse({ ok: false, error_code: 400, description: "Invalid sendMessage payload.", relay_status: "rejected" }, 400)
     }
   }
 
@@ -61,12 +61,13 @@ async function relayTelegramRequest(request) {
     const responseBody = await response.text()
     return new Response(responseBody, {
       status: response.status,
-      headers: RESPONSE_HEADERS,
+      headers: { ...RESPONSE_HEADERS, "x-telegram-relay": "upstream" },
     })
   } catch (error) {
     return jsonResponse({
       ok: false,
       error_code: 502,
+      relay_status: "unknown",
       description: error instanceof Error && error.name === "TimeoutError"
         ? "Telegram API request timed out in the Worker."
         : "Worker could not reach the Telegram API.",

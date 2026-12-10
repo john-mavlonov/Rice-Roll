@@ -11,14 +11,17 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 
 // Кнопка проверки соединения с Telegram; configured=false отключает её
-export function TelegramTestButton({ configured, connectionOnly = false }: { configured: boolean; connectionOnly?: boolean }) {
+export function TelegramTestButton({ configured, connectionOnly = false, workerId }: { configured: boolean; connectionOnly?: boolean; workerId?: string }) {
   // Идёт ли проверка
   const [pending, setPending] = useState(false)
   // Запрашивает у сервера проверку бота
   const test = async () => {
     setPending(true)
     try {
-      const response = await fetch(connectionOnly ? "/api/admin/telegram/test?mode=connection" : "/api/admin/telegram/test", { method: "POST" })
+      const params = new URLSearchParams()
+      if (connectionOnly) params.set("mode", "connection")
+      if (workerId) params.set("workerId", workerId)
+      const response = await fetch("/api/admin/telegram/test?" + params, { method: "POST" })
       const result = await response.json() as { ok?: boolean; botName?: string; error?: string }
       // Любой неуспешный ответ превращаем в ошибку с понятным текстом
       if (!response.ok || !result.ok) throw new Error(result.error || "Проверка не прошла")

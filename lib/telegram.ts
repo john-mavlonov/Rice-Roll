@@ -5,6 +5,8 @@ import { formatPrice } from "@/lib/format"
 // Получение настроек интеграций (токен бота, чат, шаблон)
 import { getIntegrationConfig, type IntegrationConfig } from "@/lib/integrations"
 import { getStoreContext } from "@/lib/storefront"
+import { callWorker, orderedWorkers, WorkerNetworkError, workerRejected, isTelegramError, type TelegramWorker, type WorkerStrategy } from "@/lib/telegram-worker-pool"
+import { logAppEvent } from "@/lib/app-logger"
 // Шаблон сообщения и функция подстановки значений
 import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, ORDER_NOTIFICATION_MAX_LENGTH, previewValues, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
@@ -23,8 +25,8 @@ type TelegramConfig = {
   orderTemplate: string
   orderNotificationsEnabled: boolean
   transport: IntegrationConfig["telegramTransport"]
-  workerUrl: string | null
-  workerSecret: string | null
+  workers: TelegramWorker[]
+  strategy: WorkerStrategy
 }
 
 // Тип ответа Telegram API
@@ -55,69 +57,101 @@ async function telegramConfig(): Promise<TelegramConfig | null> {
   const integrations = await getIntegrationConfig()
   const token = integrations.telegramBotToken?.trim()
   const chatId = integrations.telegramChatId?.trim()
-  const workerUrl = integrations.telegramWorkerUrl
-  const workerSecret = integrations.telegramWorkerSecret
+  const workers = integrations.telegramWorkers
   if (!token || !chatId) return null
-  if (integrations.telegramTransport === "CLOUDFLARE_WORKER" && (!workerUrl || !workerSecret)) return null
+  if (integrations.telegramTransport === "CLOUDFLARE_WORKER" && !workers.some(w => w.enabled && w.secret)) return null
   return {
     token,
     chatId,
     orderTemplate: integrations.telegramOrderTemplate,
     orderNotificationsEnabled: integrations.telegramOrderNotificationsEnabled,
     transport: integrations.telegramTransport,
-    workerUrl,
-    workerSecret,
+    workers,
+    strategy: integrations.telegramWorkerStrategy,
   }
 }
 
-// Универсальный запрос к Telegram Bot API через выбранный транспорт
-async function telegramRequest<T extends TelegramApiResponse>(config: TelegramConfig, method: string, body?: Record<string, unknown>) {
-  const viaWorker = config.transport === "CLOUDFLARE_WORKER"
-  const requestUrl = viaWorker
-    ? new URL("/telegram", config.workerUrl!).toString()
-    : `https://api.telegram.org/bot${config.token}/${method}`
-  const requestBody = viaWorker
-    ? JSON.stringify({ botToken: config.token, method, body })
-    : body ? JSON.stringify(body) : undefined
-  const requestHeaders = new Headers()
-  if (viaWorker) {
-    requestHeaders.set("content-type", "application/json")
-    requestHeaders.set("authorization", `Bearer ${config.workerSecret}`)
-  } else if (body) {
-    requestHeaders.set("content-type", "application/json")
+// A failed preflight never sends an order. A lost send response may be ambiguous.
+const cooldown = new Map<string, number>()
+function routeKey(w: TelegramWorker) { return w.id + ":" + w.url }
+function apiError(data: TelegramApiResponse | null, status: number, token: string) {
+  const code = typeof data?.error_code === "number" ? data.error_code : status
+  const description = typeof data?.description === "string" ? data.description.replaceAll(token, "[токен скрыт]").slice(0, 300) : ""
+  return new TelegramApiError(code, description || `HTTP ${status}`, data?.parameters?.retry_after)
+}
+async function reportWorker(w: TelegramWorker, event: string) {
+  // Do not log request bodies, URL credentials, secrets or customer data.
+  await logAppEvent({ level: event === "success" ? "INFO" : "WARN", category: "notifications", event: "telegram.worker." + event, message: "Telegram worker: " + event, route: "telegram.worker", metadata: { workerId: w.id, provider: w.provider } }).catch(() => undefined)
+}
+async function workerRequest<T extends TelegramApiResponse>(config: TelegramConfig, method: string, body?: Record<string, unknown>, onlyWorker?: string): Promise<T> {
+  const deadline = Date.now() + 55000
+  const candidates = onlyWorker ? config.workers.filter(w => w.id === onlyWorker) : orderedWorkers(config.workers, config.strategy)
+  const ready = candidates.filter(w => w.secret && (onlyWorker || (cooldown.get(routeKey(w)) || 0) <= Date.now()))
+  if (onlyWorker && !ready.length) throw new TelegramApiError(400, "Worker не найден или не настроен")
+  const fail = async (w: TelegramWorker) => {
+    cooldown.set(routeKey(w), Date.now() + 30000)
+    await reportWorker(w, "unavailable")
   }
-  let response: Response
+  for (const w of ready) {
+    // Bound a complete attempt below the notification queue lease (120 seconds).
+    if (deadline - Date.now() < (method === "sendMessage" ? 14000 : 1000)) break
+    let probe
+    try {
+      probe = await callWorker(w, { botToken: config.token, method: "getMe" }, Math.min(8000, deadline - Date.now()))
+    } catch { await fail(w); continue }
+    const pre = probe.data as T | null
+    if (!pre?.ok || !pre.result || probe.status !== 200) {
+      if (isTelegramError(pre, probe.upstream) && pre?.error_code && pre.error_code < 500) throw apiError(pre, probe.status, config.token)
+      await fail(w); continue
+    }
+    if (method === "getMe") { cooldown.delete(routeKey(w)); await reportWorker(w, "success"); return pre }
+    let response
+    try {
+      response = await callWorker(w, { botToken: config.token, method, body }, Math.min(12000, deadline - Date.now()))
+    } catch (error) {
+      if (error instanceof WorkerNetworkError && error.safeToRetry) { await fail(w); continue }
+      await fail(w)
+      throw new TelegramTransportError(config.transport, "DELIVERY_UNKNOWN")
+    }
+    const data = response.data as T | null
+    if (response.status === 200 && data?.ok === true) {
+      cooldown.delete(routeKey(w)); await reportWorker(w, "success"); return data
+    }
+    if (workerRejected(data)) { await fail(w); continue }
+    if (isTelegramError(data, response.upstream) && data?.error_code && data.error_code < 500) throw apiError(data, response.status, config.token)
+    await fail(w)
+    throw new TelegramTransportError(config.transport, "DELIVERY_UNKNOWN")
+  }
+  throw new TelegramTransportError(config.transport, "WORKERS_UNAVAILABLE")
+}
 
+// Direct mode is explicit; never silently bypass a configured proxy pool.
+async function telegramRequest<T extends TelegramApiResponse>(config: TelegramConfig, method: string, body?: Record<string, unknown>, onlyWorker?: string): Promise<T> {
+  if (config.transport === "CLOUDFLARE_WORKER" || onlyWorker) return workerRequest<T>(config, method, body, onlyWorker)
+  let response: Response
   try {
-    response = await fetch(requestUrl, {
-      method: viaWorker || body ? "POST" : "GET",
-      headers: requestHeaders,
-      body: requestBody,
-      cache: "no-store",
-      signal: AbortSignal.timeout(viaWorker ? 12000 : 8000),
+    response = await fetch(`https://api.telegram.org/bot${config.token}/${method}`, {
+      method: body ? "POST" : "GET",
+      headers: body ? { "content-type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
     })
   } catch (error) {
     throw new TelegramTransportError(config.transport, error instanceof TypeError && error.cause && typeof error.cause === "object" && "code" in error.cause ? String(error.cause.code) : error instanceof Error ? error.name : "UnknownError")
   }
-
   const data = await response.json().catch(() => null) as T | null
-  if (!response.ok || !data?.ok) {
-    const statusCode = typeof data?.error_code === "number" ? data.error_code : response.status
-    const description = data?.description?.replaceAll(config.token, "[токен скрыт]").trim()
-    throw new TelegramApiError(statusCode, description || `HTTP ${response.status}`, data?.parameters?.retry_after)
-  }
+  if (!response.ok || !data?.ok) throw apiError(data, response.status, config.token)
   return data
 }
 
-
 // Проверяет подключение бота (кнопка «Проверить» в админке)
-export async function testTelegramConnection() {
+export async function testTelegramConnection(workerId?: string) {
   // Берём настройки
   const config = await telegramConfig()
   // Если не настроено — сообщаем об этом
   if (!config) return { configured: false, botName: null as string | null, orderNotificationsEnabled: false }
   // Запрашиваем у Telegram информацию о боте
-  const result = await telegramRequest<TelegramApiResponse>(config, "getMe")
+  const result = await telegramRequest<TelegramApiResponse>(config, "getMe", undefined, workerId)
   // Имя бота
   const firstName = result.result?.first_name ?? ""
   // Username бота с @
@@ -181,10 +215,10 @@ export function renderOrderMessage(order: OrderForNotification, template: string
   return Array.from(message).slice(0, ORDER_NOTIFICATION_MAX_LENGTH - summaryLength).join("").replace(/[\uD800-\uDBFF]$/, "") + summary
 }
 
-export async function sendTelegramText(text: string, target: string) {
+export async function sendTelegramText(text: string, target: string, workerId?: string) {
   const config = await telegramConfig()
   if (!config || !config.orderNotificationsEnabled || config.chatId !== target) throw new Error("Telegram отключён или адресат изменён")
-  const data = await telegramRequest(config, "sendMessage", { chat_id: target, text, disable_web_page_preview: true })
+  const data = await telegramRequest(config, "sendMessage", { chat_id: target, text, disable_web_page_preview: true }, workerId)
   const messageId = data.result?.message_id
   if (!Number.isSafeInteger(messageId)) throw new TelegramApiError(502, "Telegram вернул успешный ответ без message_id")
   return String(messageId)
@@ -199,10 +233,10 @@ export async function sendTelegramOrder(order: OrderForNotification) {
 }
 
 // Отправляет тестовое сообщение
-export async function sendTelegramTestMessage() {
+export async function sendTelegramTestMessage(workerId?: string) {
   // Загружаем настройки
   const config = await telegramConfig()
   // Без настроек или при выключенном плагине отправлять нельзя
   if (!config || !config.orderNotificationsEnabled) throw new Error("Telegram notification plugin is disabled or not configured")
-  await sendTelegramText(renderTelegramOrderTemplate(config.orderTemplate, previewValues), config.chatId)
+  await sendTelegramText(renderTelegramOrderTemplate(config.orderTemplate, previewValues), config.chatId, workerId)
 }

@@ -38,7 +38,7 @@ async function deliver(id: string) {
     let messageId: string | null
     if (job.channel === "Telegram") {
       if (!config.telegramOrderNotificationsEnabled || !config.telegramBotToken || config.telegramChatId !== job.target ||
-          (config.telegramTransport === "CLOUDFLARE_WORKER" && (!config.telegramWorkerUrl || !config.telegramWorkerSecret))) {
+          (config.telegramTransport === "CLOUDFLARE_WORKER" && !config.telegramWorkers.some(w => w.enabled && w.secret))) {
         throw new Error("Telegram отключён или не настроены токен, получатель либо транспорт")
       }
       sending = true
@@ -55,7 +55,7 @@ async function deliver(id: string) {
   } catch (error) {
     const status = error instanceof MaxApiError ? error.status : error instanceof TelegramApiError ? error.telegramStatusCode : 0
     const networkCode = error instanceof TelegramTransportError ? error.errorType : (error as { cause?: { code?: string } })?.cause?.code
-    const retryable = status === 429 || ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"].includes(networkCode ?? "")
+    const retryable = status === 429 || ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT", "WORKERS_UNAVAILABLE"].includes(networkCode ?? "")
     const delay = Math.max(Math.min(3600, 5 * 2 ** Math.min(job.attempts, 10)), error instanceof MaxApiError || error instanceof TelegramApiError ? error.retryAfter ?? 0 : 0)
     const result = retryable ? "pending" : sending && (!status || status >= 500) ? "unknown" : "failed"
     const errorMessage = error instanceof Error ? error.message : "Неизвестная ошибка отправки"

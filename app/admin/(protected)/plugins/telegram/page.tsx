@@ -29,7 +29,7 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
   const max = await prisma.integrationSettings.findUnique({ where: { id: "default" }, select: { maxBotId: true, maxEnabled: true } })
   const groups = max?.maxBotId ? await prisma.maxRecipient.findMany({ where: { botId: max.maxBotId }, select: { id: true, chatId: true, title: true, available: true, selected: true }, orderBy: { title: "asc" } }) : []
   const enabled = integrations.telegramOrderNotificationsEnabled
-  const workerConfigured = Boolean(integrations.telegramWorkerUrl && integrations.telegramWorkerSecret)
+  const workerConfigured = integrations.telegramWorkers.some(w => w.enabled && w.secret)
   const transportConfigured = integrations.telegramTransport === "DIRECT" || workerConfigured
   const configured = Boolean(integrations.telegramBotToken && integrations.telegramChatId && transportConfigured)
 
@@ -94,7 +94,7 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
               <Input id="telegram-chat-id" name="telegramChatId" defaultValue={integrations.telegramChatId ?? ""} maxLength={128} placeholder="Например, -1001234567890 или @restaurant_orders" />
               <FieldDescription>Бот должен иметь право отправлять сообщения в этот чат. Оставьте поле пустым и сохраните, чтобы удалить ID.</FieldDescription>
             </Field>
-            <TelegramTransportFields transport={integrations.telegramTransport} workerUrl={integrations.telegramWorkerUrl} hasSecret={Boolean(integrations.telegramWorkerSecret)} />
+            <TelegramTransportFields transport={integrations.telegramTransport} workers={integrations.telegramWorkers.map(({ secret, ...worker }) => ({ ...worker, hasSecret: Boolean(secret) }))} strategy={integrations.telegramWorkerStrategy} configured={Boolean(integrations.telegramBotToken && integrations.telegramChatId)} notificationsEnabled={enabled} />
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary/40 p-4">
               <p className="text-xs leading-5 text-muted-foreground">{configured ? "Бот настроен." : "Бот пока не подключён."} {enabled ? "Тестовое сообщение доступно при включённом плагине." : "Включите плагин, чтобы отправить тестовое сообщение."}</p>
               <TelegramTestButton connectionOnly configured={configured} />

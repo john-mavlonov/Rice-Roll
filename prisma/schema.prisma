@@ -517,6 +517,7 @@ model IntegrationSettings {
   telegramWorkerUrl                 String?
   // Зашифрованный общий секрет Cloudflare Worker
   telegramWorkerSecretEncrypted     String?
+  telegramWorkersJson               String?
   // Шаблон сообщения о заказе
   telegramOrderTemplate             String   @default("")
   // Включена ли отправка подробных уведомлений о новых заказах
