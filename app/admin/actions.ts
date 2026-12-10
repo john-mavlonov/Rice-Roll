@@ -255,12 +255,12 @@ export async function saveProductAction(formData: FormData) {
   if (!parsed.success) return { field: String(parsed.error.issues[0]?.path[0] ?? ""), error: parsed.error.issues[0]?.message ?? "Проверьте поля" }
 
   // Список фотографий
-  let images: z.infer<typeof imageListSchema>
+  let images: z.infer<typeof productImageListSchema>
   // Разбираем JSON и проверяем схемой
   try {
     images = productImageListSchema.parse(JSON.parse(parsed.data.images))
   } catch {
-    // Нужна хотя бы одна корректная фотография
+    // Проверяем корректность списка фотографий
     return { field: "images", error: "Список фотографий некорректен. Проверьте изображения и повторите попытку." }
   }
   // Цена как Decimal
