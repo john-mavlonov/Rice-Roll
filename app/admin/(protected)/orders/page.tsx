@@ -1,4 +1,4 @@
-import { OrderAlerts, AcceptOrderButton } from "@/components/admin/order-alerts"
+import { AcceptOrderButton } from "@/components/admin/order-alerts"
 import { retryDelivery } from "@/app/admin/notification-actions"
 // Ссылки между страницами
 import Link from "next/link"
@@ -103,9 +103,9 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   return (
     <div>
       {/* Заголовок страницы */}
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ОПЕРАЦИИ</p><h1 className="font-display mt-2 text-4xl tracking-tight">Заказы</h1><p className="mt-2 text-sm text-muted-foreground">Новые заказы, контактные данные и статус Telegram-уведомлений.</p></header>
-      <OrderAlerts visibleIds={orders.map(order => order.id)}>
-      {/* Сообщение «Сохранено» или ошибка */}
+      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ОПЕРАЦИИ</p><h1 className="font-display mt-2 text-4xl tracking-tight">Заказы</h1><p className="mt-2 text-sm text-muted-foreground">Новые заказы, контактные данные и статус уведомлений.</p></header>
+      {/* Уведомления подключены в общей оболочке админки. */}
+      {/* Сообщение «Сохранено» или ошибка */
       <AdminFeedback searchParams={params} />
       {/* Форма поиска и фильтров */}
       <form action={`${adminPath}/orders`} role="search" className="mb-6 grid gap-2 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_180px_180px_auto]">
@@ -144,7 +144,6 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       </div>
       {/* Листание страниц показывается, если страниц больше одной */}
       {pageCount > 1 && <nav aria-label="Страницы заказов" className="mt-8 flex justify-center gap-3 text-xs"><Link aria-disabled={page === 1} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`${adminPath}/orders?${queryString.toString()}&page=${page - 1}`}>Назад</Link><span className="py-2 text-muted-foreground">{page} / {pageCount}</span><Link aria-disabled={page === pageCount} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`${adminPath}/orders?${queryString.toString()}&page=${page + 1}`}>Дальше</Link></nav>}
-      </OrderAlerts>
     </div>
   )
 }
