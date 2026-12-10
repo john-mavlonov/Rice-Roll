@@ -833,13 +833,13 @@ export async function saveOrderTemplateAction(formData: FormData) {
   const adminPath = await getAdminPath()
   const template = rawField(formData, "telegramOrderTemplate")
   if (!template.trim() || template.length > TELEGRAM_TEMPLATE_MAX_LENGTH) {
-    return redirectAdminAction(`${adminPath}/plugins/telegram?error=telegram-template`)
+    return redirectAdminAction(`${adminPath}/plugins/telegram?tab=template&error=telegram-template`)
   }
   await prisma.integrationSettings.upsert({
     where: { id: "default" }, create: { id: "default", telegramOrderTemplate: template }, update: { telegramOrderTemplate: template },
   })
   revalidatePath(`${adminPath}/plugins/telegram`)
-  return redirectAdminAction(`${adminPath}/plugins/telegram?saved=1`)
+  return redirectAdminAction(`${adminPath}/plugins/telegram?tab=template&saved=1`)
 }
 
 export async function updateIntegrationSettingsAction(formData: FormData) {
@@ -882,19 +882,18 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Ключ Яндекса: допустимые символы и длина
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   // Неверные значения интеграций
-  if (!validTelegramToken || !validChatId || !validYandexKey) return redirectAdminAction(`${adminPath}/plugins/telegram?error=integration`)
+  if (!validTelegramToken || !validChatId || !validYandexKey) return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=integration`)
   if (!validTelegramTransport || !validWorkerUrl || !validWorkerSecret || (telegramTransport === "CLOUDFLARE_WORKER" && (!telegramWorkerUrl || !hasWorkerSecret))) {
-    return redirectAdminAction(`${adminPath}/plugins/telegram?error=telegram-worker`)
+    return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=telegram-worker`)
   }
   // Неверный шаблон
-  if (!validTelegramTemplate) return redirectAdminAction(`${adminPath}/plugins/telegram?error=telegram-template`)
+  if (!validTelegramTemplate) return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=telegram-template`)
   // Для шифрования секретов нужен AUTH_SECRET длиной от 32 символов
   if ((telegramBotToken || telegramWorkerSecret || yandexGeocoderApiKey) && (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.trim().length < 32)) {
-    return redirectAdminAction(`${adminPath}/plugins/telegram?error=auth-secret`)
+    return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=auth-secret`)
   }
 
   // Текущие сохранённые настройки уже загружены выше
-  const telegramOrderNotificationsEnabled = current?.telegramOrderNotificationsEnabled ?? true
   const hasStoredTelegramToken = current?.telegramBotTokenEncrypted !== null && current?.telegramBotTokenEncrypted !== undefined
   const hasEnvTelegramToken = Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim())
   const hasStoredTelegramChatId = current?.telegramChatId !== null && current?.telegramChatId !== undefined
@@ -913,7 +912,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
     else if (yandexGeocoderApiKey) yandexGeocoderKeyEncrypted = encryptIntegrationSecret(yandexGeocoderApiKey)
   } catch {
   // Не удалось зашифровать — проблема с секретом
-  return redirectAdminAction(`${adminPath}/plugins/telegram?error=auth-secret`)
+  return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=auth-secret`)
   }
 
   // Сохраняем настройки (секреты только в зашифрованном виде)
@@ -929,7 +928,6 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       telegramWorkerUrl: telegramWorkerUrl || null,
       telegramWorkerSecretEncrypted,
       telegramOrderTemplate,
-      telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
     },
     update: {
@@ -940,7 +938,6 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       telegramWorkerUrl: telegramWorkerUrl || null,
       telegramWorkerSecretEncrypted,
       telegramOrderTemplate,
-      telegramOrderNotificationsEnabled,
       yandexGeocoderKeyEncrypted,
     },
   })
@@ -949,7 +946,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/plugins/telegram`)
-  return redirectAdminAction(`${adminPath}/plugins/telegram?saved=1`)
+  return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&saved=1`)
 }
 
 // Создание и редактирование баннера главной страницы

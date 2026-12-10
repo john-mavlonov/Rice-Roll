@@ -1,13 +1,14 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { connectMax, discoverMaxGroup, saveMaxRecipients, subscribeMaxEvents, testMaxGroup } from "@/app/admin/notification-actions"
+import { connectMax, discoverMaxGroup, linkMaxChat, saveMaxRecipients, subscribeMaxEvents, testMaxGroup } from "@/app/admin/notification-actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-type Group = { id: string; title: string; selected: boolean; available: boolean }
-export function MaxSettings({ botId, enabled, groups, webhookAvailable }: { webhookAvailable: boolean; botId: string | null; enabled: boolean; groups: Group[] }) {
+type Group = { id: string; chatId: string; title: string; selected: boolean; available: boolean }
+export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvailable: boolean; botId: string | null; groups: Group[] }) {
   const [token, setToken] = useState("")
+  const [chatId, setChatId] = useState("")
   const [message, setMessage] = useState("")
   const [pending, start] = useTransition()
   function run(action: () => Promise<string>, progress: string) {
@@ -27,23 +28,42 @@ export function MaxSettings({ botId, enabled, groups, webhookAvailable }: { webh
       setToken("")
       return result
     }, "Проверяем подключение…")}>Проверить подключение</Button>
-    {botId && <>
-      <Button variant="outline" disabled={pending} onClick={() => run(discoverMaxGroup, "Добавьте бота в группу сейчас. Ожидаем до 45 секунд…")}>Привязать группу</Button>
-      {webhookAvailable && <Button variant="outline" disabled={pending} onClick={() => run(subscribeMaxEvents, "Подключаем webhook…")}>Получать события постоянно</Button>}
-      <p className="text-sm text-muted-foreground">Если бот уже в группе, удалите его и снова добавьте во время привязки.</p>
-      <form key={botId + groups.map(g => g.id + g.selected).join(",") + enabled} className="space-y-3" onSubmit={event => {
+    <div className="space-y-3 border-t border-border pt-5">
+      <h3 className="text-lg font-semibold">Подключённые группы ({groups.length})</h3>
+      <p className="text-sm text-muted-foreground">Отметьте все группы, куда должны приходить реальные заказы. Тест можно отправить в любую доступную группу.</p>
+      {groups.length === 0 ? <p className="rounded-xl border border-dashed border-border p-4 text-sm">
+        {botId ? "Пока нет групп. Привяжите первую группу ниже." : "Подключите бота, чтобы привязать группы."}
+      </p> : <form key={JSON.stringify([botId, groups])} className="space-y-3" onSubmit={event => {
         event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        run(() => saveMaxRecipients(botId, data.getAll("groups").map(String), data.has("enabled")), "Сохраняем…")
+        if (!botId) return
+        const ids = new FormData(event.currentTarget).getAll("groups").map(String)
+        run(() => saveMaxRecipients(botId, ids), "Сохраняем…")
       }}>
-        <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary" name="enabled" defaultChecked={enabled} />Отправлять заказы в MAX</label>
-        {groups.map(group => <div key={group.id} className="flex flex-wrap items-center justify-between gap-2">
-          <label><input type="checkbox" className="mr-2 accent-primary" name="groups" value={group.id} defaultChecked={group.selected} disabled={!group.available} />{group.title}{!group.available && " (недоступна)"}</label>
-          <Button type="button" size="sm" variant="outline" disabled={pending || !group.available} onClick={() => run(() => testMaxGroup(group.id), "Отправляем тест…")}>Тестовый заказ</Button>
-        </div>)}
+        <ul className="divide-y divide-border rounded-xl border border-border">
+          {groups.map(group => <li key={group.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+            <label className="flex min-w-0 items-center gap-3">
+              <input type="checkbox" className="size-5 accent-primary" name="groups" value={group.id} defaultChecked={group.selected && group.available} disabled={pending || !group.available} />
+              <span><strong className="block break-words">{group.title}</strong><small className="text-muted-foreground">ID {group.chatId}{!group.available && " · Бот удалён"}</small></span>
+            </label>
+            <Button type="button" size="sm" variant="outline" disabled={pending || !group.available} onClick={() => run(() => testMaxGroup(group.id), "Отправляем тест…")}>Тестовый заказ</Button>
+          </li>)}
+        </ul>
         <Button type="submit" disabled={pending}>Сохранить получателей</Button>
+      </form>}
+    </div>
+    {botId && <div className="space-y-3 border-t border-border pt-5">
+      <h3 className="text-lg font-semibold">Привязать группу</h3>
+      <p className="text-sm text-muted-foreground">Начните поиск и добавьте бота в группу. Если бот уже там, можно указать ID группы.</p>
+      <Button variant="outline" disabled={pending} onClick={() => run(discoverMaxGroup, "Ищем группы. Добавьте бота в группу…")}>Найти добавленные группы</Button>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+        event.preventDefault()
+        run(async () => { const result = await linkMaxChat(chatId); setChatId(""); return result }, "Проверяем группу…")
+      }}>
+        <label className="text-sm">ID группы<Input value={chatId} onChange={event => setChatId(event.target.value)} placeholder="-123456789" required pattern="-?[0-9]{1,20}" /></label>
+        <Button type="submit" variant="outline" disabled={pending || !chatId.trim()}>Добавить по ID</Button>
       </form>
-    </>}
-    {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      {webhookAvailable && <Button variant="outline" disabled={pending} onClick={() => run(subscribeMaxEvents, "Подключаем webhook…")}>Получать события постоянно</Button>}
+    </div>}
+    {message && <p role="status" className="rounded-xl bg-muted p-3 text-sm text-foreground">{message}</p>}
   </section>
 }

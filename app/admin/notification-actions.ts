@@ -6,6 +6,7 @@ import { decryptIntegrationSecret, encryptIntegrationSecret, getIntegrationConfi
 import { applyMaxEvent } from "@/lib/max-events"
 import { maxRequest, sendMaxText } from "@/lib/max-bot"
 import { previewValues, renderTelegramOrderTemplate } from "@/lib/telegram-template"
+import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { getAdminPath } from "@/lib/admin-path"
 import { dispatchNotifications } from "@/lib/order-notifications"
@@ -28,7 +29,7 @@ export async function connectMax(token: string) {
     const current = await tx.integrationSettings.findUnique({ where: { id: "default" } })
     if (current?.maxBotId !== bot.user_id) await tx.maxRecipient.updateMany({ where: { botId: bot.user_id }, data: { selected: false } })
     await tx.integrationSettings.upsert({ where: { id: "default" }, create: { id: "default", ...credentials },
-      update: { ...credentials, ...(current?.maxBotId !== bot.user_id ? { maxEnabled: false } : {}) } })
+      update: { ...credentials, ...(current?.maxBotId && current.maxBotId !== bot.user_id ? { maxEnabled: false } : {}) } })
   })
   revalidatePath(`${await getAdminPath()}/plugins/telegram`)
   return `Подключён бот: ${bot.name || bot.first_name || bot.user_id}`
@@ -46,7 +47,7 @@ export async function discoverMaxGroup() {
     if (marker) params.set("marker", marker)
     const result: { updates: Update[]; marker?: string } = await maxRequest(token, "/updates?" + params)
     for (const event of result.updates) {
-      if (event.timestamp < started - 10000) continue
+      // Also import queued membership events that arrived before discovery started.
       if (await applyMaxEvent(token, botId, event)) added++
 
     }
@@ -57,11 +58,38 @@ export async function discoverMaxGroup() {
   return added ? "Группа привязана. Проверьте тестовое сообщение." : "Группа не обнаружена. Запустите привязку и добавьте бота в группу."
 }
 
-export async function saveMaxRecipients(botId: string, ids: string[], enabled: boolean) {
+export async function saveNotificationChannels(form: FormData) {
+  await requireAdmin()
+  const data = { telegramOrderNotificationsEnabled: form.has("telegram"), maxEnabled: form.has("max") }
+  await prisma.integrationSettings.upsert({ where: { id: "default" }, create: { id: "default", ...data }, update: data })
+  const plugins = `${await getAdminPath()}/plugins`
+  revalidatePath(plugins)
+  revalidatePath(`${plugins}/telegram`)
+  const tab = form.get("tab")
+  redirect(`${plugins}/telegram?saved=1&tab=${tab === "max" || tab === "template" ? tab : "telegram"}`)
+}
+
+export async function linkMaxChat(value: string) {
+  await requireAdmin()
+  const chatId = value.trim()
+  if (!/^-?\d{1,20}$/.test(chatId)) throw new Error("Некорректный ID чата")
+  const { token, botId } = await maxConnection()
+  const chat = await maxRequest<{ type: string; title?: string }>(token, `/chats/${chatId}`)
+  if (chat.type !== "chat") throw new Error("Нужна группа MAX")
+  await maxRequest(token, `/chats/${chatId}/members/me`)
+  const title = chat.title || chatId
+  await prisma.maxRecipient.upsert({ where: { botId_chatId: { botId, chatId } },
+    create: { botId, chatId, title, available: true, lastEvent: BigInt(Date.now()) },
+    update: { title, available: true, lastEvent: BigInt(Date.now()) } })
+  revalidatePath(`${await getAdminPath()}/plugins/telegram`)
+  return `Группа в списке: ${title}`
+}
+
+export async function saveMaxRecipients(botId: string, ids: string[]) {
   await requireAdmin()
   await prisma.$transaction(async tx => {
-    const changed = await tx.integrationSettings.updateMany({ where: { id: "default", maxBotId: botId }, data: { maxEnabled: enabled } })
-    if (!changed.count) throw new Error("Бот изменился. Обновите страницу.")
+    const current = await tx.integrationSettings.findUnique({ where: { id: "default" }, select: { maxBotId: true } })
+    if (current?.maxBotId !== botId) throw new Error("Бот изменился. Обновите страницу.")
     await tx.maxRecipient.updateMany({ where: { botId }, data: { selected: false } })
     await tx.maxRecipient.updateMany({ where: { botId, id: { in: ids }, available: true }, data: { selected: true } })
   })

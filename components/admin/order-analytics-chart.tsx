@@ -20,6 +20,13 @@ const revenueConfig = {
   revenue: { label: "Выручка", color: "var(--chart-2)" },
 } satisfies ChartConfig
 
+function MetricRow({ label, value }: { label: string; value: string }) {
+  return <div className="flex w-full items-baseline justify-between gap-4 whitespace-nowrap">
+    <span className="text-muted-foreground">{label}</span>
+    <strong className="tabular-nums text-foreground">{value}</strong>
+  </div>
+}
+
 export function OrderAnalyticsChart({ data }: { data: OrderChartPoint[] }) {
   const chartData = data.map((point) => ({ ...point, revenue: point.revenueCents / 100 }))
   const tickInterval = Math.max(0, Math.ceil(chartData.length / 10) - 1)
@@ -37,7 +44,7 @@ export function OrderAnalyticsChart({ data }: { data: OrderChartPoint[] }) {
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={tickInterval} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={36} />
-              <ChartTooltip content={<ChartTooltipContent formatter={(value) => [String(value), "Заказы"]} />} />
+              <ChartTooltip content={<ChartTooltipContent formatter={(value) => <MetricRow label="Заказы" value={String(value)} />} />} />
               <Bar dataKey="orderCount" fill="var(--color-orderCount)" radius={4} />
             </BarChart>
           </ChartContainer>
@@ -55,7 +62,7 @@ export function OrderAnalyticsChart({ data }: { data: OrderChartPoint[] }) {
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={tickInterval} />
               <YAxis tickLine={false} axisLine={false} width={58} tickFormatter={(value) => new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))} />
-              <ChartTooltip content={<ChartTooltipContent formatter={(value) => [formatPrice(Number(value)), "Выручка"]} />} />
+              <ChartTooltip content={<ChartTooltipContent formatter={(value) => <MetricRow label="Выручка" value={formatPrice(Number(value))} />} />} />
               <Bar dataKey="revenue" fill="var(--color-revenue)" radius={4} />
             </BarChart>
           </ChartContainer>

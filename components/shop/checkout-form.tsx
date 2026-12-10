@@ -431,7 +431,18 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
         <h2 className="font-display text-2xl">Ваш заказ</h2>
         {/* Список позиций корзины */}
         <ul className="mt-5 max-h-72 space-y-3 overflow-auto pr-1">
-          {items.map((item) => <li key={item.productId} className="flex justify-between gap-3 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{item.name}</span>{fulfillment === "PICKUP" && canPickup && percent > 0 && item.excludeFromPickupDiscount && <PickupExclusionNote />}<span className="text-xs text-muted-foreground">{item.quantity} × {formatPrice(item.price)}</span></span><span className="shrink-0 tabular-nums">{formatPrice(Number(item.price) * item.quantity)}</span></li>)}
+          {items.map(item => (
+            <li key={item.productId} className="flex justify-between gap-3 text-sm">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1">
+                  <span className="min-w-0 truncate font-medium">{item.name}</span>
+                  {fulfillment === "PICKUP" && canPickup && percent > 0 && item.excludeFromPickupDiscount && <PickupExclusionNote />}
+                </div>
+                <span className="text-xs text-muted-foreground">{item.quantity} × {formatPrice(item.price)}</span>
+              </div>
+              <span className="shrink-0 tabular-nums">{formatPrice(Number(item.price) * item.quantity)}</span>
+            </li>
+          ))}
         </ul>
         {/* Блюда и доставка */}
         <div className="mt-5 space-y-3 border-t border-border/70 pt-4 text-sm">
