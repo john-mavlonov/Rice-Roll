@@ -20,6 +20,8 @@ declare module "next-auth" {
   interface User {
     // Роль администратора
     role?: "ADMIN"
+    // Версия сессии для отзыва JWT при смене пароля/email
+    sessionVersion?: number
   }
 }
 
@@ -30,5 +32,6 @@ declare module "next-auth/jwt" {
     // Идентификатор администратора в токене
     loginExpiresAt?: number
     adminId?: string
+    sessionVersion?: number
   }
 }

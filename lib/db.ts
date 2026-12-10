@@ -12,6 +12,7 @@ if (process.env.NODE_ENV !== "production" && !process.env.DATABASE_URL?.trim()) 
 const globalForPrisma = globalThis as unknown as {
   // Сохранённый клиент (или undefined, если ещё не создан)
   prisma: PrismaClient | undefined
+  sqliteConfigured?: boolean
 }
 
 // Используем уже созданный клиент или создаём новый (защита от дублей при hot reload)
@@ -25,6 +26,23 @@ if (process.env.NODE_ENV !== "production") {
   // Запоминаем клиент
   globalForPrisma.prisma = prisma
 }
+
+// Настраиваем SQLite для конкурентного доступа: WAL, таймаут ожидания блокировки и внешние ключи
+async function configureSqlitePragmas() {
+  if (globalForPrisma.sqliteConfigured || !process.env.DATABASE_URL?.trim()) return
+  globalForPrisma.sqliteConfigured = true
+  try {
+    await prisma.$queryRawUnsafe("PRAGMA journal_mode = WAL;")
+    await prisma.$executeRawUnsafe("PRAGMA synchronous = NORMAL;")
+    await prisma.$executeRawUnsafe("PRAGMA busy_timeout = 5000;")
+    await prisma.$executeRawUnsafe("PRAGMA foreign_keys = ON;")
+  } catch {
+    // На этапе сборки или до инициализации файла БД прагмы применятся при следующем запуске
+    globalForPrisma.sqliteConfigured = false
+  }
+}
+
+void configureSqlitePragmas()
 
 // Проверяет, что адрес базы данных задан
 export function isDatabaseConfigured() {

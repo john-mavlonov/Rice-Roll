@@ -213,6 +213,23 @@ export async function POST(request: Request) {
           await logAppEvent({ level: "WARN", category: "orders", event: "order.address_manual_review", message: "Geocoder was unavailable; delivery order accepted for manual review.", route: "/api/orders", statusCode: error instanceof YandexApiError ? error.statusCode : 503, durationMs: Date.now() - startedAt, metadata: { provider: "yandex_geocoder", reason: error instanceof YandexApiError ? error.code : "unknown_error" } })
         }
       }
+
+      if (addressVerificationStatus === "MANUAL_REVIEW") {
+        const fallbackQuote = quoteDelivery({
+          distanceKm: 0,
+          radiusKm: delivery.radiusKm.toString(),
+          deliveryFee: delivery.deliveryFee.toString(),
+          subtotalCents,
+          minimumOrder: delivery.minimumOrder.toString(),
+          minimumDeliveryOrder: delivery.minimumDeliveryOrder.toString(),
+          freeDeliveryThresholdEnabled: delivery.freeDeliveryThresholdEnabled,
+        })
+        if (fallbackQuote.belowMinimumDeliveryOrder) {
+          await logAppEvent({ level: "WARN", category: "orders", event: "order.minimum_delivery_order_not_met", message: "Delivery order was blocked because the subtotal was below the configured minimum during manual review.", route: "/api/orders", statusCode: 409, metadata: { subtotalCents, minimumDeliveryOrderCents: toCents(delivery.minimumDeliveryOrder.toString()) } })
+          return errorResponse(`Для доставки минимальная сумма заказа — ${formatPrice(delivery.minimumDeliveryOrder.toString())}. Добавьте в заказ товаров ещё на ${formatPrice(fromCents(fallbackQuote.remainingToMinimumCents))} или выберите самовывоз.`, 409)
+        }
+        feeCents = fallbackQuote.feeCents
+      }
     }
 
     // Итого: товары минус скидка плюс доставка (в копейках)

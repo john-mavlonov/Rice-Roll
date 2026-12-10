@@ -29,8 +29,10 @@ export async function deleteUnusedUpload(url: string) {
     prisma.orderItem.count({ where: { imageUrl: url } }),
     // Картинки категорий
     prisma.category.count({ where: { imageUrl: url } }),
-    // Баннеры
-    prisma.banner.count({ where: { imageUrl: url } }),
+    // Баннеры (десктоп, планшет, мобильный)
+    prisma.banner.count({ where: { OR: [{ imageUrl: url }, { tabletImageUrl: url }, { mobileImageUrl: url }] } }),
+    // Информационные страницы (встроенные изображения в HTML)
+    prisma.infoPage.count({ where: { content: { contains: url } } }),
     // Логотип магазина
     prisma.storeSettings.count({ where: { logoUrl: url } }),
     // Иконка сайта

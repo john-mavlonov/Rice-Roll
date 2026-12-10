@@ -15,7 +15,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { deleteUnusedUpload } from "@/lib/media"
 // Нормализация и чтение пользовательского пути админки
-import { ADMIN_NOT_FOUND_SLUG, getAdminPath, normalizeAdminPath, resolveAdminRedirect } from "@/lib/admin-path"
+import { ADMIN_NOT_FOUND_SLUG, getAdminPath, invalidateAdminPathCache, normalizeAdminPath, resolveAdminRedirect } from "@/lib/admin-path"
 // Выход из аккаунта
 import { signOut } from "@/auth"
 // Проверка, что действие выполняет администратор
@@ -265,6 +265,7 @@ export async function saveProductAction(formData: FormData) {
   }
   // Цена как Decimal
   const price = decimal(parsed.data.price)
+  if (price.lessThanOrEqualTo(0)) return { field: "price", error: "Цена должна быть больше нуля." }
   // Старая цена как Decimal или пусто
   const oldPrice = parsed.data.oldPrice ? decimal(parsed.data.oldPrice) : null
   // Старая цена должна быть больше новой
@@ -393,6 +394,9 @@ export async function saveCategoryAction(formData: FormData) {
   if (!parsed.success || !localImage(parsed.data.imageUrl)) return redirectAdminAction("/admin/categories?error=check-fields")
   // Идентификатор (если редактируем)
   const id = parsed.data.id || undefined
+  const previousCategory = id
+    ? await prisma.category.findUnique({ where: { id }, select: { imageUrl: true } })
+    : null
   // Данные для сохранения
   const data = {
     name: parsed.data.name,
@@ -406,6 +410,9 @@ export async function saveCategoryAction(formData: FormData) {
   // Обновляем или создаём
   if (id) await prisma.category.update({ where: { id }, data })
   else await prisma.category.create({ data })
+  if (previousCategory?.imageUrl && previousCategory.imageUrl !== data.imageUrl) {
+    try { await deleteUnusedUpload(previousCategory.imageUrl) } catch { /* Очистка файла не критична */ }
+  }
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
@@ -420,7 +427,7 @@ export async function deleteCategoryAction(formData: FormData) {
   const id = field(formData, "id")
   // Должен быть UUID
   if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/categories?error=invalid-id")
-  const category = await prisma.category.findUnique({ where: { id }, select: { id: true } })
+  const category = await prisma.category.findUnique({ where: { id }, select: { id: true, imageUrl: true } })
   if (!category) return redirectAdminAction("/admin/categories?error=invalid-id")
 
   // Если в категории есть товары, переносим их до удаления, чтобы не терять записи и не оставлять товар без категории.
@@ -436,6 +443,9 @@ export async function deleteCategoryAction(formData: FormData) {
     ])
   } else {
     await prisma.category.delete({ where: { id } })
+  }
+  if (category.imageUrl) {
+    try { await deleteUnusedUpload(category.imageUrl) } catch { /* Очистка файла не критична */ }
   }
   // Обновляем витрину
   refreshStorefront()
@@ -467,6 +477,7 @@ export async function updateAdminPathAction(formData: FormData) {
     create: { id: "default", adminPath },
     update: { adminPath },
   })
+  invalidateAdminPathCache(adminPath)
   await logAppEvent({ level: "INFO", category: "admin", event: "admin.path_updated", message: "Administrator URL path was updated.", route: "admin.settings" })
   revalidatePath("/admin", "layout")
   nextRedirect(`${adminPath}/settings?saved=1&_notice=${Date.now().toString(36)}`)
@@ -526,7 +537,7 @@ export async function updateStoreSettingsAction(formData: FormData) {
   if (!validText || !validUrls || !validContacts || !validTimeZone || !localImage(logoUrl) || !localImage(faviconUrl)) return redirectAdminAction(`${adminPath}/settings?error=check-fields`)
 
   // Читаем прежний бренд, чтобы синхронно обновить подписи в теме и тексты витрины
-  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, faviconUrl: true } })
+  const currentSettings = await prisma.storeSettings.findUnique({ where: { id: "default" }, select: { name: true, logoUrl: true, faviconUrl: true } })
   const previousName = currentSettings?.name || "NAMI"
   const updateBrandCopy = (value: string) => replaceBrandName(value, previousName, name)
   // Контакты и данные магазина; пустые соцсети сохраняем как null
@@ -564,6 +575,13 @@ export async function updateStoreSettingsAction(formData: FormData) {
       await deleteUnusedUpload(currentSettings.faviconUrl)
     } catch (error) {
       await logAppEvent({ level: "WARN", category: "admin", event: "store.old_favicon_cleanup_failed", message: "The previous favicon file could not be removed after a settings update.", route: "admin.settings", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
+    }
+  }
+  if (currentSettings?.logoUrl && currentSettings.logoUrl !== (logoUrl || null)) {
+    try {
+      await deleteUnusedUpload(currentSettings.logoUrl)
+    } catch (error) {
+      await logAppEvent({ level: "WARN", category: "admin", event: "store.old_logo_cleanup_failed", message: "The previous logo file could not be removed after a settings update.", route: "admin.settings", metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
     }
   }
   // Записываем событие
@@ -775,13 +793,16 @@ export async function updatePaymentSettingsAction(formData: FormData) {
   const qrCodeImage = field(formData, "qrCodeImage")
   // Проверяем длины и безопасность картинки QR
   if (bankName.length > 100 || recipientName.length > 140 || transferDetails.length > 180 || instructions.length > 500 || !localImage(qrCodeImage)) return redirectAdminAction(`${adminPath}/settings?error=payment`)
+  const previousPayment = await prisma.paymentSettings.findUnique({ where: { id: "default" }, select: { qrCodeImage: true } })
   // Создаём или обновляем настройки оплаты
   await prisma.paymentSettings.upsert({
     where: { id: "default" },
-  create: { id: "default", bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
-  update: { bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
-
+    create: { id: "default", bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
+    update: { bankName, recipientName, transferDetails, instructions, showInstructions, qrCodeImage: qrCodeImage || null },
   })
+  if (previousPayment?.qrCodeImage && previousPayment.qrCodeImage !== (qrCodeImage || null)) {
+    try { await deleteUnusedUpload(previousPayment.qrCodeImage) } catch { /* Очистка файла не критична */ }
+  }
   // Обновляем витрину
   refreshStorefront()
   revalidatePath(`${adminPath}/settings`)
@@ -1036,7 +1057,14 @@ export async function saveBannerAction(formData: FormData) {
 
   if (id) {
     if (!z.string().uuid().safeParse(id).success) return redirectAdminAction(`${adminPath}/homepage?error=banner`)
+    const previousBanner = await prisma.banner.findUnique({ where: { id }, select: { imageUrl: true, tabletImageUrl: true, mobileImageUrl: true } })
     await prisma.banner.update({ where: { id }, data })
+    const nextUrls = new Set([data.imageUrl, data.tabletImageUrl, data.mobileImageUrl].filter(Boolean))
+    for (const oldUrl of [previousBanner?.imageUrl, previousBanner?.tabletImageUrl, previousBanner?.mobileImageUrl]) {
+      if (oldUrl && !nextUrls.has(oldUrl)) {
+        try { await deleteUnusedUpload(oldUrl) } catch { /* Очистка файла не критична */ }
+      }
+    }
   } else {
     await prisma.banner.create({ data })
   }
@@ -1054,8 +1082,14 @@ export async function deleteBannerAction(formData: FormData) {
   const id = field(formData, "id")
   // Должен быть UUID
   if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/homepage?error=invalid-id")
+  const banner = await prisma.banner.findUnique({ where: { id }, select: { imageUrl: true, tabletImageUrl: true, mobileImageUrl: true } })
   // Удаляем баннер
   await prisma.banner.delete({ where: { id } })
+  for (const oldUrl of [banner?.imageUrl, banner?.tabletImageUrl, banner?.mobileImageUrl]) {
+    if (oldUrl) {
+      try { await deleteUnusedUpload(oldUrl) } catch { /* Очистка файла не критична */ }
+    }
+  }
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем на страницу главной
@@ -1244,8 +1278,8 @@ export async function updateAdminAccountAction(formData: FormData) {
     return redirectAdminAction("/admin/account?error=current-password")
   }
 
-  // Что именно обновляем
-  const data: { email?: string; passwordHash?: string } = {}
+  // Что именно обновляем (всегда увеличиваем sessionVersion, чтобы отозвать все активные JWT)
+  const data: Prisma.AdminUpdateInput = { sessionVersion: { increment: 1 } }
   // Новый email
   if (emailChanged) data.email = newEmail
   // Новый хеш пароля (стоимость хеширования 12)

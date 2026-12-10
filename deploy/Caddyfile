@@ -1,13 +1,20 @@
 # Адрес берётся из переменной SITE_ADDRESS (домен для автоматического HTTPS или :80 для HTTP по IP)
 {$SITE_ADDRESS} {
-	# Сжимаем ответы, чтобы страницы грузились быстрее
-	encode zstd gzip
-
-	# Лимит тела запроса чуть выше максимума загрузки фото (8 МБ)
+	# Лимит тела запроса чуть выше максимума загрузки MP3 (10 МиБ + multipart)
 	request_body {
-		max_size 10MB
+		max_size 12MB
 	}
 
-	# Все запросы передаём приложению внутри docker-сети
-	reverse_proxy app:3000
+	# SSE-поток уведомлений о заказах не сжимаем и не буферизуем
+	handle /api/admin/order-alerts {
+		reverse_proxy app:3000 {
+			flush_interval -1
+		}
+	}
+
+	# Остальные ответы сжимаем, чтобы страницы грузились быстрее
+	handle {
+		encode zstd gzip
+		reverse_proxy app:3000
+	}
 }

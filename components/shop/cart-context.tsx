@@ -42,6 +42,8 @@ type CartContextValue = {
   closeCart: () => void
 }
 
+import { MAX_CART_ITEMS, MAX_ITEM_QUANTITY } from "@/lib/schemas"
+
 // Ключ, под которым корзина хранится в localStorage браузера
 const storageKey = "nami-cart-v1"
 // Общий контекст корзины
@@ -59,6 +61,7 @@ function isCartLine(value: unknown): value is CartLine {
     && typeof line.price === "string"
     && Number.isInteger(line.quantity)
     && (line.quantity ?? 0) > 0
+    && (line.quantity ?? 0) <= MAX_ITEM_QUANTITY
     && Number.isFinite(Number(line.price))
 }
 
@@ -66,8 +69,8 @@ function isCartLine(value: unknown): value is CartLine {
 function loadCart() {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]")
-    // Оставляем только корректные позиции, не больше 30
-    return Array.isArray(parsed) ? parsed.filter(isCartLine).slice(0, 30) : []
+    // Оставляем только корректные позиции в пределах лимита корзины
+    return Array.isArray(parsed) ? parsed.filter(isCartLine).slice(0, MAX_CART_ITEMS) : []
   } catch {
     return []
   }
@@ -106,13 +109,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast.error("Эта позиция сейчас недоступна")
       return
     }
+    let limitReached = false
     setItems((current) => {
       const existing = current.find((line) => line.productId === product.id)
-      // Товар уже в корзине — увеличиваем количество (максимум 99)
+      // Товар уже в корзине — увеличиваем количество (до MAX_ITEM_QUANTITY)
       if (existing) {
         return current.map((line) => line.productId === product.id
-          ? { ...line, quantity: Math.min(99, line.quantity + quantity) }
+          ? { ...line, quantity: Math.min(MAX_ITEM_QUANTITY, line.quantity + quantity) }
           : line)
+      }
+      if (current.length >= MAX_CART_ITEMS) {
+        limitReached = true
+        return current
       }
       // Иначе добавляем новую позицию
       return [...current, {
@@ -122,9 +130,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         imageUrl: product.imageUrl,
         imageAlt: product.imageAlt,
         price: product.price,
-        quantity: Math.min(99, Math.max(1, quantity)),
+        quantity: Math.min(MAX_ITEM_QUANTITY, Math.max(1, quantity)),
       }]
     })
+    if (limitReached) {
+      toast.error(`В корзине может быть не более ${MAX_CART_ITEMS} позиций`)
+      return
+    }
     toast.success("Добавлено в корзину", { description: product.name })
   }, [])
 
@@ -135,7 +147,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return
     }
     setItems((current) => current.map((line) => line.productId === productId
-      ? { ...line, quantity: Math.min(99, quantity) }
+      ? { ...line, quantity: Math.min(MAX_ITEM_QUANTITY, quantity) }
       : line))
   }, [])
 
@@ -146,7 +158,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Полная замена содержимого (используется при повторе заказа)
   const replaceItems = useCallback((nextItems: CartLine[]) => {
-    setItems(nextItems.filter(isCartLine).slice(0, 30))
+    setItems(nextItems.filter(isCartLine).slice(0, MAX_CART_ITEMS))
   }, [])
 
   // Очистка корзины после заказа

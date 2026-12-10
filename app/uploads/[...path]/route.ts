@@ -10,8 +10,8 @@ import { publicUploadDirectory } from "@/lib/media"
 // Файлы читаются с диска при каждом запросе, поэтому страница не кэшируется на этапе сборки
 export const dynamic = "force-dynamic"
 
-// Разрешаем отдавать только изображения, которые создаёт загрузчик
-const CONTENT_TYPES: Record<string, string> = {
+// Разрешаем отдавать только изображения и MP3-сигналы, которые создаёт загрузчик
+const IMAGE_CONTENT_TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -19,21 +19,36 @@ const CONTENT_TYPES: Record<string, string> = {
   ".avif": "image/avif",
 }
 
-// Отдаёт фото из /uploads: Next.js в режиме production не раздаёт файлы, добавленные в public после сборки
+const SOUND_CONTENT_TYPES: Record<string, string> = {
+  ".mp3": "audio/mpeg",
+}
+
+const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/
+
+// Отдаёт файлы из /uploads: Next.js в режиме production не раздаёт файлы, добавленные в public после сборки
 export async function GET(_request: Request, context: { params: Promise<{ path: string[] }> }) {
-  // Сегменты адреса, например ["abc.webp"]
+  // Сегменты адреса: ["abc.webp"] или ["order-sounds", "abc.mp3"]
   const { path: segments } = await context.params
-  // Допускаем только простое имя файла без вложенных папок и спецсимволов
-  if (segments.length !== 1 || !/^[A-Za-z0-9._-]+$/.test(segments[0]) || segments[0].includes("..")) {
+  const isRootImage = segments.length === 1 && SAFE_SEGMENT.test(segments[0]) && !segments[0].includes("..")
+  const isOrderSound =
+    segments.length === 2
+    && segments[0] === "order-sounds"
+    && SAFE_SEGMENT.test(segments[1])
+    && !segments[1].includes("..")
+
+  if (!isRootImage && !isOrderSound) {
     return new NextResponse("Not found", { status: 404 })
   }
-  // Тип файла по расширению; чужие форматы не отдаём
-  const contentType = CONTENT_TYPES[path.extname(segments[0]).toLowerCase()]
+
+  const fileName = isOrderSound ? segments[1] : segments[0]
+  const contentType = (isOrderSound ? SOUND_CONTENT_TYPES : IMAGE_CONTENT_TYPES)[path.extname(fileName).toLowerCase()]
   if (!contentType) return new NextResponse("Not found", { status: 404 })
 
   // Полный путь к файлу внутри каталога загрузок
   const { uploadDirectory } = publicUploadDirectory()
-  const filePath = path.join(uploadDirectory, segments[0])
+  const filePath = isOrderSound
+    ? path.join(uploadDirectory, "order-sounds", fileName)
+    : path.join(uploadDirectory, fileName)
   // Дополнительная защита: итоговый путь обязан остаться внутри каталога загрузок
   if (!filePath.startsWith(uploadDirectory + path.sep)) return new NextResponse("Not found", { status: 404 })
 

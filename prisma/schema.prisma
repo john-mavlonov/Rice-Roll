@@ -47,7 +47,9 @@ model Admin {
   // Имя администратора
   name         String   @default("Владелец")
   // Хеш пароля (сам пароль не хранится)
-  passwordHash String
+  passwordHash   String
+  // Версия сессии: увеличивается при смене пароля/email для отзыва старых JWT
+  sessionVersion Int      @default(1)
   // Дата создания
   createdAt    DateTime @default(now())
   // Дата последнего изменения
@@ -601,6 +603,7 @@ model Order {
 
   // Индексы ускоряют списки заказов в админке
   @@index([createdAt])
+  @@index([acceptedAt, createdAt])
   @@index([phone, createdAt])
   @@index([fulfillment, createdAt])
 }

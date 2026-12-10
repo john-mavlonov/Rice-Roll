@@ -4,6 +4,10 @@ import { z } from "zod"
 // Правило: строка должна быть UUID (идентификатор)
 const uuid = z.string().uuid()
 
+// Общие лимиты корзины и оформления заказа
+export const MAX_CART_ITEMS = 100
+export const MAX_ITEM_QUANTITY = 99
+
 // Схема заказа, приходящего с витрины
 export const orderSchema = z.object({
   // Ключ идемпотентности: защищает от двойной отправки заказа
@@ -39,10 +43,10 @@ export const orderSchema = z.object({
   items: z.array(z.object({
     // Идентификатор блюда
     productId: uuid,
-    // Количество: от 1 до 50
-    quantity: z.number().int().min(1).max(50),
+    // Количество: от 1 до MAX_ITEM_QUANTITY
+    quantity: z.number().int().min(1).max(MAX_ITEM_QUANTITY),
     // strict запрещает лишние поля в позиции
-  }).strict()).min(1, "Корзина пуста").max(30),
+  }).strict()).min(1, "Корзина пуста").max(MAX_CART_ITEMS, `В заказе может быть не более ${MAX_CART_ITEMS} позиций`),
   // Дополнительные проверки, зависящие от нескольких полей
 }).superRefine((order, context) => {
   // Дата и время предзаказа должны передаваться вместе
@@ -73,10 +77,16 @@ export const productFormSchema = z.object({
   description: z.string().trim().min(5).max(5000),
   // Состав
   ingredients: z.string().trim().max(2000).optional().default(""),
-  // Вес в граммах (строка из формы)
-  weightGrams: z.string().optional().default(""),
-  // Количество штук
-  pieces: z.string().optional().default(""),
+  // Вес в граммах (целое число от 1 до 100000 или пусто)
+  weightGrams: z.string().trim().refine(
+    value => !value || (/^\d{1,6}$/.test(value) && Number(value) >= 1 && Number(value) <= 100000),
+    "Укажите вес от 1 до 100000 г",
+  ).optional().default(""),
+  // Количество штук (целое число от 1 до 1000 или пусто)
+  pieces: z.string().trim().refine(
+    value => !value || (/^\d{1,4}$/.test(value) && Number(value) >= 1 && Number(value) <= 1000),
+    "Укажите количество штук от 1 до 1000",
+  ).optional().default(""),
   // Цена: до 8 цифр и 2 знаков копеек
   price: z.string().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/, "Введите цену до копеек"),
   // Старая цена для скидки

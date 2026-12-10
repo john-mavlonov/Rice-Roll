@@ -81,6 +81,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async request => {
             // Вход не выполнен
             return null
           }
+          // Дополнительный лимит по email (защита от распределённого перебора)
+          const normalizedEmail = parsed.data.email.toLowerCase()
+          const emailLimit = consumeRateLimit(`admin-login-email:${normalizedEmail}`, 8, 15 * 60_000)
+          if (!emailLimit.allowed) {
+            await logAppEvent({ level: "WARN", category: "auth", event: "admin.login.rate_limited", message: "Administrator sign-in attempts for this account were rate limited.", route: "/api/auth/callback/credentials", statusCode: 429 })
+            return null
+          }
           // Без базы войти нельзя
           if (!isDatabaseConfigured()) {
             // Записываем ошибку в журнал
@@ -93,7 +100,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async request => {
           try {
             // Ищем администратора по email (в нижнем регистре)
             const admin = await prisma.admin.findUnique({
-              where: { email: parsed.data.email.toLowerCase() },
+              where: { email: normalizedEmail },
             })
             // Если администратора нет или пароль не совпал с хешем — отказ
             if (!admin || !(await compare(parsed.data.password, admin.passwordHash))) {
@@ -115,6 +122,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async request => {
               email: admin.email,
               // Роль
               role: "ADMIN" as const,
+              // Версия сессии для отзыва токенов при смене учётных данных
+              sessionVersion: admin.sessionVersion,
             }
           } catch (error) {
             // Записываем ошибку базы в журнал
@@ -128,15 +137,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async request => {
     // Обработчики, которые дополняют токен и сессию
     callbacks: {
       // Вызывается при создании и обновлении токена
-      jwt({ token, user }) {
-        // При входе сохраняем идентификатор администратора в токен
+      async jwt({ token, user }) {
+        // При входе сохраняем идентификатор администратора и версию сессии в токен
         const now = Math.floor(Date.now() / 1000)
         if (user) {
           token.adminId = user.id
+          token.sessionVersion = user.sessionVersion ?? 1
           token.loginExpiresAt = now + lifetime
         } else {
           token.loginExpiresAt ??= token.exp
-          if (!token.loginExpiresAt || token.loginExpiresAt <= now) return null
+          if (!token.adminId || !token.loginExpiresAt || token.loginExpiresAt <= now) return null
+          if (isDatabaseConfigured()) {
+            try {
+              const admin = await prisma.admin.findUnique({
+                where: { id: String(token.adminId) },
+                select: { sessionVersion: true, email: true, name: true },
+              })
+              if (!admin || admin.sessionVersion !== (token.sessionVersion ?? 1)) return null
+              token.email = admin.email
+              token.name = admin.name
+            } catch {
+              return null
+            }
+          }
         }
         // Возвращаем токен
         return token

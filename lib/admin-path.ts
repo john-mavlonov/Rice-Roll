@@ -49,15 +49,33 @@ export function shouldBlockLegacyAdminPath(pathname: string, adminPath: string):
   )
 }
 
+const ADMIN_PATH_CACHE_TTL_MS = 30_000
+let adminPathCache: { value: string; expiresAt: number } | null = null
+
+export function invalidateAdminPathCache(nextPath?: string) {
+  if (nextPath) {
+    adminPathCache = { value: nextPath, expiresAt: Date.now() + ADMIN_PATH_CACHE_TTL_MS }
+  } else {
+    adminPathCache = null
+  }
+}
+
 export async function getAdminPath(): Promise<string> {
   if (!isDatabaseConfigured()) return DEFAULT_ADMIN_PATH
+
+  const now = Date.now()
+  if (adminPathCache && adminPathCache.expiresAt > now) {
+    return adminPathCache.value
+  }
 
   try {
     const settings = await prisma.storeSettings.findUnique({
       where: { id: "default" },
       select: { adminPath: true },
     })
-    return normalizeAdminPath(settings?.adminPath) ?? DEFAULT_ADMIN_PATH
+    const resolved = normalizeAdminPath(settings?.adminPath) ?? DEFAULT_ADMIN_PATH
+    adminPathCache = { value: resolved, expiresAt: now + ADMIN_PATH_CACHE_TTL_MS }
+    return resolved
   } catch {
     return DEFAULT_ADMIN_PATH
   }
