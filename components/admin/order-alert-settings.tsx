@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react"
 import { Check, LoaderCircle, Play, Square, Trash2, Upload, Volume2, VolumeX } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  DEFAULT_ORDER_SOUND_DURATION_SECONDS,
-  DEFAULT_ORDER_SOUND_VOLUME,
   ORDER_SOUND_MAX_FILE_BYTES,
   ORDER_SOUND_MAX_DURATION_SECONDS,
   ORDER_SOUND_MIN_DURATION_SECONDS,
