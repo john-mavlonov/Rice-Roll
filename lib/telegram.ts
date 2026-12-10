@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/format"
 import { getIntegrationConfig, type IntegrationConfig } from "@/lib/integrations"
 import { getStoreContext } from "@/lib/storefront"
 // Шаблон сообщения и функция подстановки значений
-import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, previewValues, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, ORDER_NOTIFICATION_MAX_LENGTH, previewValues, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
 // Какие связанные данные подгружать вместе с заказом: позиции, отсортированные по названию
 const orderWithItems = {
@@ -175,16 +175,19 @@ export function renderOrderMessage(order: OrderForNotification, template: string
     : ""
   // Обрезаем текст до лимита Telegram (4096 символов)
   const message = rendered + manualReviewNote
-  if (message.length <= 4096) return message
+  if (Array.from(message).length <= ORDER_NOTIFICATION_MAX_LENGTH) return message
   const summary = `\n…\nТовары: ${values.subtotal} · Скидка: ${values.pickup_discount} · Итого: ${values.total_price}${manualReviewNote}`
-  return message.slice(0, 4096 - summary.length).replace(/[\uD800-\uDBFF]$/, "") + summary
+  const summaryLength = Array.from(summary).length
+  return Array.from(message).slice(0, ORDER_NOTIFICATION_MAX_LENGTH - summaryLength).join("").replace(/[\uD800-\uDBFF]$/, "") + summary
 }
 
 export async function sendTelegramText(text: string, target: string) {
   const config = await telegramConfig()
   if (!config || !config.orderNotificationsEnabled || config.chatId !== target) throw new Error("Telegram отключён или адресат изменён")
   const data = await telegramRequest(config, "sendMessage", { chat_id: target, text, disable_web_page_preview: true })
-  return data.result?.message_id?.toString() ?? null
+  const messageId = data.result?.message_id
+  if (!Number.isSafeInteger(messageId)) throw new TelegramApiError(502, "Telegram вернул успешный ответ без message_id")
+  return String(messageId)
 }
 
 export async function sendTelegramOrder(order: OrderForNotification) {
