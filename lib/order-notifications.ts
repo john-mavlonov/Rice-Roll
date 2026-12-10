@@ -7,9 +7,13 @@ import type { Prisma } from "@prisma/client"
 export async function orderRecipients(tx: Prisma.TransactionClient) {
   const config = await tx.integrationSettings.findUnique({ where: { id: "default" } })
   const jobs: { channel: string; target: string; label: string; botId?: string }[] = []
-  const chat = config?.telegramChatId ?? process.env.TELEGRAM_CHAT_ID
-  if ((config?.telegramOrderNotificationsEnabled ?? true) && chat &&
-      (config?.telegramBotTokenEncrypted || process.env.TELEGRAM_BOT_TOKEN)) {
+  const hasStoredToken = config?.telegramBotTokenEncrypted !== null && config?.telegramBotTokenEncrypted !== undefined
+  const token = hasStoredToken
+    ? decryptIntegrationSecret(config?.telegramBotTokenEncrypted)?.trim() || null
+    : process.env.TELEGRAM_BOT_TOKEN?.trim() || null
+  const hasStoredChat = config?.telegramChatId !== null && config?.telegramChatId !== undefined
+  const chat = hasStoredChat ? config?.telegramChatId?.trim() || null : process.env.TELEGRAM_CHAT_ID?.trim() || null
+  if ((config?.telegramOrderNotificationsEnabled ?? true) && token && chat) {
     jobs.push({ channel: "Telegram", target: chat, label: chat })
   }
   if (config?.maxEnabled && config.maxBotId) {
@@ -33,7 +37,10 @@ async function deliver(id: string) {
     const text = renderOrderMessage(job.order, config.telegramOrderTemplate, store?.timeZone ?? "Asia/Novosibirsk")
     let messageId: string | null
     if (job.channel === "Telegram") {
-      if (!config.telegramOrderNotificationsEnabled || config.telegramChatId !== job.target) throw new Error("Получатель Telegram отключён")
+      if (!config.telegramOrderNotificationsEnabled || !config.telegramBotToken || config.telegramChatId !== job.target ||
+          (config.telegramTransport === "CLOUDFLARE_WORKER" && (!config.telegramWorkerUrl || !config.telegramWorkerSecret))) {
+        throw new Error("Telegram отключён или не настроены токен, получатель либо транспорт")
+      }
       sending = true
       messageId = await sendTelegramText(text, job.target)
     } else {
@@ -51,7 +58,9 @@ async function deliver(id: string) {
     const retryable = status === 429 || ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"].includes(networkCode ?? "")
     const delay = Math.max(Math.min(3600, 5 * 2 ** Math.min(job.attempts, 10)), error instanceof MaxApiError || error instanceof TelegramApiError ? error.retryAfter ?? 0 : 0)
     const result = retryable ? "pending" : sending && (!status || status >= 500) ? "unknown" : "failed"
-    await prisma.notificationDelivery.updateMany({ where, data: { status: result, error: status ? `HTTP ${status}` : networkCode ?? (sending ? "Ответ не подтверждён" : "Проверьте настройки получателя"), nextAttempt: new Date(Date.now() + delay * 1000) } })
+    const errorMessage = error instanceof Error ? error.message : "Неизвестная ошибка отправки"
+    const errorText = (status ? errorMessage : networkCode || errorMessage).slice(0, 500)
+    await prisma.notificationDelivery.updateMany({ where, data: { status: result, error: errorText, nextAttempt: new Date(Date.now() + delay * 1000) } })
     if (job.channel === "MAX" && [403, 404].includes(status) && job.botId) {
       await prisma.maxRecipient.updateMany({ where: { botId: job.botId, chatId: job.target }, data: { selected: false, available: false } })
     }
