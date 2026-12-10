@@ -84,7 +84,7 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
           {/* Сама форма входа */}
           <LoginForm enabled={enabled} adminPath={adminPath} />
           {/* Пояснение про срок сессии */}
-          <p className="mt-6 text-center text-[10px] leading-5 text-muted-foreground">Сессия администратора действует до 12 часов. Если сайт не запрашивает пароль повторно, в браузере ещё активна сессия; нажмите «Выйти» в панели, чтобы завершить её.</p>
+          <p className="mt-6 text-center text-[10px] leading-5 text-muted-foreground">Обычный вход действует 12 часов. На рабочем компьютере можно выбрать 30 дней. Завершить сеанс раньше можно кнопкой «Выйти».</p>
         </div>
       </section>
       </main>

@@ -28,6 +28,7 @@ declare module "next-auth/jwt" {
   // Содержимое токена
   interface JWT {
     // Идентификатор администратора в токене
+    loginExpiresAt?: number
     adminId?: string
   }
 }

@@ -1,3 +1,4 @@
+import { SessionNotice } from "@/components/admin/session-notice"
 // Перенаправление на другую страницу
 import { redirect } from "next/navigation"
 // Оболочка админки: меню и шапка
@@ -42,7 +43,7 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   return (
     <div id="admin-brand-root" data-admin-path={adminPath}>
       <style dangerouslySetInnerHTML={{ __html: adminThemeCss }} />
-      <AdminShell adminPath={adminPath} storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}>{children}</AdminShell>
+      <AdminShell adminPath={adminPath} storeName={context.settings.name} logoUrl={context.settings.logoUrl} adminName={session.user.name ?? session.user.email ?? "Администратор"}><SessionNotice expires={session.expires} adminPath={adminPath}>{children}</SessionNotice></AdminShell>
       <Toaster position="top-right" richColors />
     </div>
   )

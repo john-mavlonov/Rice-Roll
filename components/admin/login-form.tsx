@@ -40,7 +40,7 @@ export function LoginForm({ enabled, adminPath }: { enabled: boolean; adminPath:
         password: String(form.get("password") ?? ""),
         redirect: false,
         redirectTo: adminPath,
-      })
+      }, { remember: form.has("remember") ? "1" : "0" })
       // Ошибка входа: неверные данные или сбой сервера
       if (result?.error) {
         setError(result.error === "CredentialsSignin" ? "Не удалось войти. Проверьте почту и пароль." : "Сервер авторизации ответил ошибкой. Попробуйте ещё раз позже.")
@@ -63,6 +63,7 @@ export function LoginForm({ enabled, adminPath }: { enabled: boolean; adminPath:
       <div><Label htmlFor="email">Email администратора</Label><Input id="email" name="email" type="email" autoComplete="username" required maxLength={254} disabled={!enabled || pending} className="mt-2 h-12 rounded-xl" placeholder="owner@example.com" /></div>
       {/* Пароль */}
       <div><Label htmlFor="password">Пароль</Label><Input id="password" name="password" type="password" autoComplete="current-password" required maxLength={200} disabled={!enabled || pending} className="mt-2 h-12 rounded-xl" placeholder="Введите пароль" /></div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" disabled={!enabled || pending} className="size-4 accent-primary" />Запомнить этот компьютер на 30 дней</label>
       {/* Сообщение об ошибке; role="alert" зачитывается скринридерами */}
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs leading-5 text-destructive">{error}</p>}
       {/* Кнопка входа: во время проверки показывает индикатор */}
