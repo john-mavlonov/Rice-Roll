@@ -49,8 +49,8 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   // Собираем условия фильтрации
   const filters: Prisma.OrderWhereInput[] = []
   if (fulfillment) filters.push({ fulfillment })
-  // «Не отправлены»: нет времени отправки или есть ошибка
-  if (notification === "failed") filters.push({ OR: [{ deliveries: { some: { status: { in: ["failed", "unknown"] } } } }, { deliveries: { none: {} }, telegramError: { not: null } }] })
+  // «Не отправлены»: ошибка, неизвестный статус или повтор после неудачной попытки
+  if (notification === "failed") filters.push({ OR: [{ deliveries: { some: { OR: [{ status: { in: ["failed", "unknown"] } }, { status: "pending", attempts: { gt: 0 } }] } } }, { deliveries: { none: {} }, telegramError: { not: null } }] })
   // «Отправлены»: есть время отправки и нет ошибки
   if (notification === "sent") filters.push({ OR: [{ deliveries: { some: {}, every: { status: "sent" } } }, { deliveries: { none: {} }, telegramSentAt: { not: null }, telegramError: null }] })
   // Итоговое условие запроса
@@ -141,7 +141,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
               {order.deliveries.map(job => <div className="flex flex-wrap items-center gap-2" key={job.id}>
                 <span>{job.channel} · {job.label} · {({ pending: "Ожидает", sending: "Отправляется", sent: "Доставлено", unknown: "Результат неизвестен — проверьте чат", failed: "Ошибка" } as Record<string, string>)[job.status]}</span>
                 {job.error && <span className="text-muted-foreground">{job.error}</span>}
-                {["unknown", "failed"].includes(job.status) && <form action={retryDelivery}><input type="hidden" name="id" value={job.id} /><Button variant="outline" size="sm">Повторить отправку</Button></form>}
+                {(["unknown", "failed"].includes(job.status) || (job.status === "pending" && job.attempts > 0)) && <form action={retryDelivery}><input type="hidden" name="id" value={job.id} /><Button variant="outline" size="sm">Повторить отправку</Button></form>}
               </div>)}
               <div className="flex flex-wrap gap-2">{(!order.deliveries.length && order.telegramError) && <form action={retryTelegramAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="outline" className="rounded-full text-[10px]">Повторить Telegram</Button></form>}<form action={deleteOrderAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="ghost" className="rounded-full text-[10px] text-destructive hover:text-destructive">Удалить</Button></form></div>
             </div>

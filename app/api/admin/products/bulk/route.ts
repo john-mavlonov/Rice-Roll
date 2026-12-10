@@ -76,9 +76,10 @@ export async function POST(request: Request) {
     const result = await applyProductBulkChanges(parsed.data.selection, parsed.data.changes)
     await logAppEvent({ level: "INFO", category: "admin", event: "products.bulk_updated", message: "Products updated in a single bulk transaction.", route: "admin.products.bulk", metadata: { updatedCount: result.updatedCount } }).catch(() => undefined)
     try {
-      revalidateTag("nami-storefront", "max")
+      revalidateTag("nami-storefront", { expire: 0 })
       revalidatePath("/", "layout")
       revalidatePath("/catalog")
+      revalidatePath("/admin", "layout")
     } catch {
       // Changes have already committed; cache invalidation must not report a failed update.
     }

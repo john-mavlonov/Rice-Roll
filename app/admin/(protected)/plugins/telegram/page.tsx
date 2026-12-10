@@ -53,7 +53,7 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
       </header>
       <AdminFeedback searchParams={params} />
 
-      <form action={saveNotificationChannels} className="space-y-4 rounded-3xl border border-border bg-card p-5 text-card-foreground sm:p-7">
+      <form key={JSON.stringify([enabled, Boolean(max?.maxEnabled), params._notice ?? ""])} action={saveNotificationChannels} className="space-y-4 rounded-3xl border border-border bg-card p-5 text-card-foreground sm:p-7">
         <h2 className="font-display text-2xl">Куда отправлять заказы</h2>
         <p className="text-sm text-muted-foreground">Выберите один или оба мессенджера. Снимите обе галочки, чтобы приостановить отправку.</p>
         <input type="hidden" name="tab" value={tab} />
@@ -114,7 +114,7 @@ export default async function TelegramPluginPage({ searchParams }: { searchParam
         </section>
         <Button type="submit" className="w-fit">Сохранить общий шаблон</Button>
       </form>}
-      {tab === "max" && <MaxSettings webhookAvailable={Boolean(process.env.MAX_WEBHOOK_SECRET && process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://"))} botId={max?.maxBotId ?? null} groups={groups} />}
+      {tab === "max" && <MaxSettings webhookAvailable={Boolean(process.env.MAX_WEBHOOK_SECRET && /^[a-zA-Z0-9_-]{16,256}$/.test(process.env.MAX_WEBHOOK_SECRET) && process.env.NEXT_PUBLIC_SITE_URL?.startsWith("https://"))} botId={max?.maxBotId ?? null} groups={groups} />}
     </div>
   )
 }

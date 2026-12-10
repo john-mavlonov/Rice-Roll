@@ -20,6 +20,7 @@ export type ProductYmlExportItem = {
   isNew: boolean
   isPopular: boolean
   isPromotion: boolean
+  excludeFromPickupDiscount?: boolean
   categoryId: string
   categoryName: string
   images: ProductYmlPicture[]
@@ -42,6 +43,7 @@ export const productYmlImportFieldsSchema = z.object({
   isNew: z.boolean(),
   isPopular: z.boolean(),
   isPromotion: z.boolean(),
+  excludeFromPickupDiscount: z.boolean().optional().default(false),
 }).strict()
 
 export const productYmlImportSchema = productYmlImportFieldsSchema.extend({
@@ -107,6 +109,7 @@ export function buildProductYml({
       formatParam("v0_isNew", String(product.isNew)),
       formatParam("v0_isPopular", String(product.isPopular)),
       formatParam("v0_isPromotion", String(product.isPromotion)),
+      formatParam("v0_excludeFromPickupDiscount", String(Boolean(product.excludeFromPickupDiscount))),
       ...product.images.map((image, index) => formatParam(`v0_image_alt_${index + 1}`, image.alt)),
     ].join("")
 
@@ -224,10 +227,14 @@ export function parseProductYml(xml: string): ProductYmlImportResult {
     }
 
     const pictures: ProductYmlPicture[] = []
+    const seenPicturePaths = new Set<string>()
     for (const [pictureIndex, picture] of Array.from(offer.getElementsByTagName("picture")).entries()) {
       try {
+        const picturePath = safePicturePath(picture.textContent ?? "")
+        if (seenPicturePaths.has(picturePath)) continue
+        seenPicturePaths.add(picturePath)
         pictures.push({
-          path: safePicturePath(picture.textContent ?? ""),
+          path: picturePath,
           alt: (params.get(`v0_image_alt_${pictureIndex + 1}`) || `${name || `Товар №${offerNumber}`} — фото ${pictureIndex + 1}`).slice(0, 180),
         })
       } catch (error) {
@@ -269,6 +276,7 @@ export function parseProductYml(xml: string): ProductYmlImportResult {
       isNew: readBoolean(params.get("v0_isNew") || childText(offer, "isNew")),
       isPopular: readBoolean(params.get("v0_isPopular") || childText(offer, "isPopular")),
       isPromotion: readBoolean(params.get("v0_isPromotion") || childText(offer, "isPromotion")),
+      excludeFromPickupDiscount: readBoolean(params.get("v0_excludeFromPickupDiscount") ?? ""),
       pictures,
     })
 

@@ -1,6 +1,7 @@
 "use client"
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useRef, useState, useTransition, type FormEvent, type ReactNode } from "react"
+import { useSearchParams } from "next/navigation"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,33 +24,53 @@ type ConfirmActionFormProps = {
   }
 }
 
+function preserveListQuery(params: URLSearchParams) {
+  const kept = new URLSearchParams()
+  for (const key of ["q", "sort", "page", "perPage"]) {
+    const value = params.get(key)
+    if (value) kept.set(key, value)
+  }
+  return kept.toString()
+}
+
 export function ConfirmActionForm({ action, children, className, confirmation }: ConfirmActionFormProps) {
+  const searchParams = useSearchParams()
   const formRef = useRef<HTMLFormElement>(null)
-  const skipConfirmation = useRef(false)
   const [isOpen, setIsOpen] = useState(false)
+  const [pending, startSubmit] = useTransition()
+  const returnQuery = preserveListQuery(searchParams)
+
+  function runAction(form: HTMLFormElement) {
+    if (pending) return
+    const data = new FormData(form)
+    startSubmit(async () => {
+      await action(data)
+    })
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    if (!confirmation || skipConfirmation.current) {
-      skipConfirmation.current = false
+    event.preventDefault()
+    if (pending) return
+    if (!confirmation) {
+      runAction(event.currentTarget)
       return
     }
-
-    event.preventDefault()
     setIsOpen(true)
   }
 
   function confirmSubmission() {
-    if (!formRef.current) return
-
-    skipConfirmation.current = true
+    if (pending || !formRef.current) return
     setIsOpen(false)
-    formRef.current.requestSubmit()
+    runAction(formRef.current)
   }
 
   return (
     <>
-      <form ref={formRef} action={action} className={className} onSubmit={handleSubmit}>
-        {children}
+      <form ref={formRef} className={className} onSubmit={handleSubmit}>
+        <input type="hidden" name="returnQuery" value={returnQuery} />
+        <fieldset disabled={pending} className="contents">
+          {children}
+        </fieldset>
       </form>
       {confirmation ? (
         <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
@@ -60,7 +81,7 @@ export function ConfirmActionForm({ action, children, className, confirmation }:
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel onClick={() => setIsOpen(false)}>Отмена</AlertDialogCancel>
-              <AlertDialogAction type="button" variant="destructive" onClick={confirmSubmission}>
+              <AlertDialogAction type="button" variant="destructive" disabled={pending} onClick={confirmSubmission}>
                 {confirmation.confirmLabel}
               </AlertDialogAction>
             </AlertDialogFooter>

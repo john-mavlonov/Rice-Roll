@@ -70,13 +70,13 @@ export const productFormSchema = z.object({
   // Идентификатор (пусто при создании)
   id: z.string().uuid().optional().or(z.literal("")),
   // Название блюда
-  name: z.string().trim().min(2).max(120),
+  name: z.string().trim().min(2, "Название должно содержать не менее 2 символов").max(120, "Название не должно превышать 120 символов"),
   // Короткое описание для карточки
-  shortDescription: z.string().trim().max(240).optional().default(""),
+  shortDescription: z.string().trim().max(240, "Короткое описание не должно превышать 240 символов").optional().default(""),
   // Полное описание
-  description: z.string().trim().min(5).max(5000),
+  description: z.string().trim().min(5, "Описание должно содержать не менее 5 символов").max(5000, "Описание не должно превышать 5000 символов"),
   // Состав
-  ingredients: z.string().trim().max(2000).optional().default(""),
+  ingredients: z.string().trim().max(2000, "Состав не должен превышать 2000 символов").optional().default(""),
   // Вес в граммах (целое число от 1 до 100000 или пусто)
   weightGrams: z.string().trim().refine(
     value => !value || (/^\d{1,6}$/.test(value) && Number(value) >= 1 && Number(value) <= 100000),
@@ -92,7 +92,7 @@ export const productFormSchema = z.object({
   // Старая цена для скидки
   oldPrice: z.string().regex(/^(?:\d{1,8}(?:[.,]\d{1,2})?)?$/, "Введите старую цену до копеек").optional().default(""),
   // Категория блюда
-  categoryId: uuid,
+  categoryId: z.string().uuid("Выберите существующую категорию"),
   // Статус: в продаже, нет в наличии или скрыт
   status: z.enum(["ACTIVE", "OUT_OF_STOCK", "HIDDEN"]),
   // Флажок «Новинка»

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { connectMax, discoverMaxGroup, linkMaxChat, saveMaxRecipients, subscribeMaxEvents, testMaxGroup } from "@/app/admin/notification-actions"
+import { connectMax, discoverMaxGroup, linkMaxChat, saveMaxRecipients, subscribeMaxEvents, testMaxGroup, type MaxActionResult } from "@/app/admin/notification-actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
@@ -13,12 +13,20 @@ export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvaila
   const available = groups.filter(group => group.available)
   const target = available.find(group => group.id === testId) ?? (available.length === 1 ? available[0] : undefined)
   const [message, setMessage] = useState("")
+  const [isError, setIsError] = useState(false)
   const [pending, start] = useTransition()
-  function run(action: () => Promise<string>, progress: string) {
+  function run(action: () => Promise<MaxActionResult>, progress: string) {
     setMessage(progress)
+    setIsError(false)
     start(async () => {
-      try { setMessage(await action()) }
-      catch { setMessage("Операция не выполнена. Проверьте токен, доступ к MAX и права бота в группе.") }
+      try {
+        const result = await action()
+        setMessage(result.message)
+        setIsError(!result.ok)
+      } catch {
+        setMessage("Операция не выполнена. Проверьте токен, доступ к MAX и права бота в группе.")
+        setIsError(true)
+      }
     })
   }
   return <section className="space-y-4 rounded-3xl border border-border bg-card p-5 text-card-foreground sm:p-7">
@@ -38,7 +46,7 @@ export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvaila
       <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={pending || (!token.trim() && !botId)} variant="outline" onClick={() => run(async () => {
           const result = await connectMax(token)
-          setToken("")
+          if (result.ok) setToken("")
           return result
         }, "Проверяем подключение…")}>Проверить подключение</Button>
         <Button type="button" disabled={pending || !botId || !target || Boolean(token.trim())} onClick={() => {
@@ -46,7 +54,7 @@ export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvaila
         }}>Тестовый заказ</Button>
       </div>
       <p className="text-sm text-muted-foreground">{!botId || token.trim() ? "Введите токен и нажмите «Проверить подключение»." : !available.length ? "Привяжите группу ниже, чтобы отправить в неё тестовый заказ." : "Тест отправляется только в указанную группу. Галочки для реальных заказов можно оставить снятыми."}</p>
-      {message && <p role="status" className="text-sm font-medium">{message}</p>}
+      {message && <p role={isError ? "alert" : "status"} className={`text-sm font-medium ${isError ? "text-destructive" : ""}`}>{message}</p>}
     </div>
     <div className="space-y-3 border-t border-border pt-5">
       <h3 className="text-lg font-semibold">Подключённые группы ({groups.length})</h3>
@@ -76,7 +84,7 @@ export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvaila
       <Button variant="outline" disabled={pending} onClick={() => run(discoverMaxGroup, "Ищем группы. Добавьте бота в группу…")}>Найти добавленные группы</Button>
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
         event.preventDefault()
-        run(async () => { const result = await linkMaxChat(chatId); setChatId(""); return result }, "Проверяем группу…")
+        run(async () => { const result = await linkMaxChat(chatId); if (result.ok) setChatId(""); return result }, "Проверяем группу…")
       }}>
         <label className="text-sm">ID группы<Input value={chatId} onChange={event => setChatId(event.target.value)} placeholder="-123456789" required pattern="-?[0-9]{1,20}" /></label>
         <Button type="submit" variant="outline" disabled={pending || !chatId.trim()}>Добавить по ID</Button>

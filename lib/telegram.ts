@@ -8,7 +8,7 @@ import { getStoreContext } from "@/lib/storefront"
 import { callWorker, orderedWorkers, WorkerNetworkError, workerRejected, isTelegramError, type TelegramWorker, type WorkerStrategy } from "@/lib/telegram-worker-pool"
 import { logAppEvent } from "@/lib/app-logger"
 // Шаблон сообщения и функция подстановки значений
-import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, ORDER_NOTIFICATION_MAX_LENGTH, getUnknownTelegramTemplateVariables, previewValues, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, ORDER_NOTIFICATION_MAX_LENGTH, getUnknownTelegramTemplateVariables, previewValues, renderTelegramOrderTemplate, truncateOrderNotification, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
 // Какие связанные данные подгружать вместе с заказом: позиции, отсортированные по названию
 const orderWithItems = {
@@ -101,7 +101,11 @@ async function workerRequest<T extends TelegramApiResponse>(config: TelegramConf
     } catch { await fail(w); continue }
     const pre = probe.data as T | null
     if (!pre?.ok || !pre.result || probe.status !== 200) {
-      if (isTelegramError(pre, probe.upstream) && pre?.error_code && pre.error_code < 500) throw apiError(pre, probe.status, config.token)
+      if (workerRejected(pre)) {
+        if (probe.status === 400 || probe.status === 413) throw apiError(pre, probe.status, config.token)
+        await fail(w); continue
+      }
+      if (probe.upstream && isTelegramError(pre, true) && pre?.error_code && pre.error_code < 500) throw apiError(pre, probe.status, config.token)
       await fail(w); continue
     }
     if (method === "getMe") { cooldown.delete(routeKey(w)); await reportWorker(w, "success"); return pre }
@@ -117,8 +121,11 @@ async function workerRequest<T extends TelegramApiResponse>(config: TelegramConf
     if (response.status === 200 && data?.ok === true) {
       cooldown.delete(routeKey(w)); await reportWorker(w, "success"); return data
     }
-    if (workerRejected(data)) { await fail(w); continue }
-    if (isTelegramError(data, response.upstream) && data?.error_code && data.error_code < 500) throw apiError(data, response.status, config.token)
+    if (workerRejected(data)) {
+      if (response.status === 400 || response.status === 413) throw apiError(data, response.status, config.token)
+      await fail(w); continue
+    }
+    if (response.upstream && isTelegramError(data, true) && data?.error_code && data.error_code < 500) throw apiError(data, response.status, config.token)
     await fail(w)
     throw new TelegramTransportError(config.transport, "DELIVERY_UNKNOWN")
   }
@@ -245,5 +252,5 @@ export async function sendTelegramTestMessage(workerId?: string) {
   if (!config || !config.orderNotificationsEnabled) throw new Error("Telegram notification plugin is disabled or not configured")
   const unknownVariables = getUnknownTelegramTemplateVariables(config.orderTemplate)
   if (unknownVariables.length) throw new Error(`Неизвестные теги шаблона: ${unknownVariables.map(name => `{${name}}`).join(", ")}`)
-  await sendTelegramText(renderTelegramOrderTemplate(config.orderTemplate, previewValues), config.chatId, workerId)
+  await sendTelegramText(truncateOrderNotification(renderTelegramOrderTemplate(config.orderTemplate, previewValues)), config.chatId, workerId)
 }

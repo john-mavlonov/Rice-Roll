@@ -32,10 +32,20 @@ export function readWorkerPool(raw: string | null | undefined, legacyUrl?: strin
     } catch { /* malformed settings must not silently activate legacy routes */ }
     return { strategy: "PROVIDER", workers: [] }
   }
-  return { strategy: "PROVIDER", workers: legacyUrl && legacySecret ? [{
-    id: "legacy-cloudflare", name: "Cloudflare #1", provider: "Cloudflare",
-    url: new URL("/telegram", legacyUrl).href, enabled: true, secretEncrypted: legacySecret,
-  }] : [] }
+  if (legacyUrl && legacySecret) {
+    try {
+      return {
+        strategy: "PROVIDER",
+        workers: [{
+          id: "legacy-cloudflare", name: "Cloudflare #1", provider: "Cloudflare",
+          url: new URL("/telegram", legacyUrl).href, enabled: true, secretEncrypted: legacySecret,
+        }],
+      }
+    } catch {
+      return { strategy: "PROVIDER", workers: [] }
+    }
+  }
+  return { strategy: "PROVIDER", workers: [] }
 }
 
 export function saveWorkerPool(raw: string, previous: StoredPool, encrypt: (value: string) => string): StoredPool {

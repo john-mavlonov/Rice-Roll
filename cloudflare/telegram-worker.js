@@ -28,7 +28,7 @@ async function checkTelegramReachability() {
 
 async function relayTelegramRequest(request) {
   const contentLength = Number(request.headers.get("content-length") || 0)
-  if (contentLength > 12000) {
+  if (contentLength > 24000) {
     return jsonResponse({ ok: false, error_code: 413, description: "Request is too large.", relay_status: "rejected" }, 413)
   }
 

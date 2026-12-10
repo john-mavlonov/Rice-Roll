@@ -1,6 +1,7 @@
 "use client"
 
-import { useRef, useState, type FormEvent } from "react"
+import { useRef, useState, useTransition, type FormEvent } from "react"
+import { useSearchParams } from "next/navigation"
 import { Trash2 } from "lucide-react"
 import { deleteCategoryAction } from "@/app/admin/actions"
 import {
@@ -26,39 +27,48 @@ type DeleteCategoryFormProps = {
   categories: CategoryOption[]
 }
 
+function preserveListQuery(params: URLSearchParams) {
+  const kept = new URLSearchParams()
+  for (const key of ["q", "sort", "page", "perPage"]) {
+    const value = params.get(key)
+    if (value) kept.set(key, value)
+  }
+  return kept.toString()
+}
+
 export function DeleteCategoryForm({ categoryId, categoryName, productCount, categories }: DeleteCategoryFormProps) {
+  const searchParams = useSearchParams()
   const formRef = useRef<HTMLFormElement>(null)
-  const skipConfirmation = useRef(false)
   const [isOpen, setIsOpen] = useState(false)
   const [targetCategoryId, setTargetCategoryId] = useState("")
+  const [pending, startDelete] = useTransition()
   const targetCategorySelectId = `category-transfer-${categoryId}`
   const canDelete = productCount === 0 || categories.length > 0
+  const returnQuery = preserveListQuery(searchParams)
+  const selectItems = categories.map((category) => ({ value: category.id, label: category.name }))
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    if (skipConfirmation.current) {
-      skipConfirmation.current = false
-      return
-    }
-
     event.preventDefault()
+    if (pending) return
     setIsOpen(true)
   }
 
   function confirmSubmission() {
-    if (!canDelete || (productCount > 0 && !targetCategoryId)) return
-    if (!formRef.current) return
-
-    skipConfirmation.current = true
+    if (pending || !canDelete || (productCount > 0 && !targetCategoryId) || !formRef.current) return
+    const data = new FormData(formRef.current)
     setIsOpen(false)
-    formRef.current.requestSubmit()
+    startDelete(async () => {
+      await deleteCategoryAction(data)
+    })
   }
 
   return (
     <>
-      <form ref={formRef} action={deleteCategoryAction} onSubmit={handleSubmit}>
+      <form ref={formRef} onSubmit={handleSubmit}>
         <input type="hidden" name="id" value={categoryId} />
         <input type="hidden" name="targetCategoryId" value={targetCategoryId} />
-        <Button type="submit" variant="ghost" size="icon-sm" aria-label={`Удалить категорию ${categoryName}`} title={`Удалить категорию ${categoryName}`} className="text-destructive hover:text-destructive">
+        <input type="hidden" name="returnQuery" value={returnQuery} />
+        <Button type="submit" disabled={pending} variant="ghost" size="icon-sm" aria-label={`Удалить категорию ${categoryName}`} title={`Удалить категорию ${categoryName}`} className="text-destructive hover:text-destructive">
           <Trash2 aria-hidden="true" />
         </Button>
       </form>
@@ -77,7 +87,7 @@ export function DeleteCategoryForm({ categoryId, categoryName, productCount, cat
           {productCount > 0 && categories.length > 0 ? (
             <div className="grid gap-2">
               <Label htmlFor={targetCategorySelectId}>Перенести товары в категорию</Label>
-              <Select value={targetCategoryId} onValueChange={(value) => setTargetCategoryId(value ?? "")}>
+              <Select items={selectItems} value={targetCategoryId} onValueChange={(value) => setTargetCategoryId(value ?? "")}>
                 <SelectTrigger id={targetCategorySelectId} className="w-full" aria-label="Категория для переноса товаров">
                   <SelectValue placeholder="Выберите категорию" />
                 </SelectTrigger>
@@ -96,7 +106,7 @@ export function DeleteCategoryForm({ categoryId, categoryName, productCount, cat
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setIsOpen(false)}>Отмена</AlertDialogCancel>
-            <AlertDialogAction type="button" variant="destructive" disabled={!canDelete || (productCount > 0 && !targetCategoryId)} onClick={confirmSubmission}>
+            <AlertDialogAction type="button" variant="destructive" disabled={pending || !canDelete || (productCount > 0 && !targetCategoryId)} onClick={confirmSubmission}>
               Удалить категорию
             </AlertDialogAction>
           </AlertDialogFooter>

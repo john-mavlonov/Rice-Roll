@@ -77,13 +77,17 @@ function priceDecimal(value: string) {
 }
 
 function categorySlug(value: string, suffix = 1) {
-  const base = slugify(value) || "category"
-  return suffix === 1 ? base : `${base}-${suffix}`
+  const base = (slugify(value) || "category").slice(0, 120)
+  if (suffix === 1) return base
+  const suffixText = `-${suffix}`
+  return `${base.slice(0, Math.max(1, 120 - suffixText.length))}${suffixText}`
 }
 
 function productSlug(value: string, suffix = 1) {
-  const base = slugify(value) || "product"
-  return suffix === 1 ? base : `${base}-${suffix}`
+  const base = (slugify(value) || "product").slice(0, 120)
+  if (suffix === 1) return base
+  const suffixText = `-${suffix}`
+  return `${base.slice(0, Math.max(1, 120 - suffixText.length))}${suffixText}`
 }
 
 export async function POST(request: Request) {
@@ -226,6 +230,7 @@ export async function POST(request: Request) {
           isNew: item.isNew,
           isPopular: item.isPopular,
           isPromotion: item.isPromotion,
+          excludeFromPickupDiscount: item.excludeFromPickupDiscount ?? false,
           categoryId: category.id,
         }
 
@@ -242,9 +247,10 @@ export async function POST(request: Request) {
         }
 
         if (item.images.length) {
+          const uniqueImages = Array.from(new Map(item.images.map((image) => [image.url, image])).values())
           await tx.productImage.deleteMany({ where: { productId } })
           await tx.productImage.createMany({
-            data: item.images.map((image, sortOrder) => ({ ...image, productId, sortOrder })),
+            data: uniqueImages.map((image, sortOrder) => ({ ...image, productId, sortOrder })),
           })
         }
       }
@@ -253,10 +259,10 @@ export async function POST(request: Request) {
     }, { maxWait: 10_000, timeout: 120_000 })
 
     await Promise.allSettled(replacedImageUrls.map(deleteUnusedUpload))
-    revalidateTag("nami-storefront", "max")
+    revalidateTag("nami-storefront", { expire: 0 })
     revalidatePath("/", "layout")
     revalidatePath("/catalog")
-    revalidatePath("/admin/products")
+    revalidatePath("/admin", "layout")
     return NextResponse.json({ ...result, total: products.length }, { headers: { "Cache-Control": "no-store" } })
   } catch (error) {
     console.error("[v0] Product import failed", error)

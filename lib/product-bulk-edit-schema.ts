@@ -62,10 +62,10 @@ export type ProductBulkSelection = z.infer<typeof productBulkSelectionSchema>
 const moneyValueSchema = z.string().trim().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/, "Укажите сумму до 8 цифр и 2 знаков после запятой.").refine((value) => Number(value.replace(",", ".")) <= 99_999_999.99, "Сумма превышает допустимый предел.")
 const positiveMoneyValueSchema = moneyValueSchema.refine((value) => Number(value.replace(",", ".")) > 0, "Сумма должна быть больше нуля.")
 const percentageValueSchema = z.string().trim().regex(/^\d{1,4}(?:[.,]\d{1,2})?$/, "Укажите процент до 4 цифр и 2 знаков после запятой.").refine((value) => Number(value.replace(",", ".")) > 0 && Number(value.replace(",", ".")) <= 10_000, "Процент должен быть больше нуля и не превышать 10 000.")
-const decreasePercentageSchema = percentageValueSchema.refine((value) => Number(value.replace(",", ".")) <= 100, "Снижение цены не может превышать 100%.")
+const decreasePercentageSchema = percentageValueSchema.refine((value) => Number(value.replace(",", ".")) < 100, "Снижение цены должно быть меньше 100%.")
 
 const priceOperationOptions = [
-  z.object({ mode: z.literal("set"), value: moneyValueSchema }).strict(),
+  z.object({ mode: z.literal("set"), value: positiveMoneyValueSchema }).strict(),
   z.object({ mode: z.literal("increase"), value: positiveMoneyValueSchema }).strict(),
   z.object({ mode: z.literal("decrease"), value: positiveMoneyValueSchema }).strict(),
   z.object({ mode: z.literal("increasePercent"), value: percentageValueSchema }).strict(),
@@ -96,7 +96,7 @@ export const productBulkChangesSchema = z.object({
   tags: productBulkTagsChangeSchema.optional(),
   price: productBulkPriceOperationSchema.optional(),
   oldPrice: productBulkOldPriceOperationSchema.optional(),
-  weightGrams: z.number().int().min(0, "Вес не может быть отрицательным.").max(500_000, "Вес превышает допустимый предел.").nullable().optional(),
+  weightGrams: z.number().int().min(1, "Вес должен быть больше нуля.").max(100_000, "Вес не должен превышать 100 000 г.").nullable().optional(),
   ingredients: z.string().trim().max(2000, "Состав не должен превышать 2000 символов.").optional(),
 }).strict().superRefine((value, context) => {
   if (Object.keys(value).length === 0) {

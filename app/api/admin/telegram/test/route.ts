@@ -51,8 +51,13 @@ export async function POST(request: Request) {
     const telegramError = error instanceof TelegramApiError ? error : null
     const telegramStatusCode = telegramError?.telegramStatusCode ?? null
     const transportError = error instanceof TelegramTransportError ? error : null
+    const isTemplateOrConfigError = !telegramError && !transportError && error instanceof Error && Boolean(error.message)
     const errorType = transportError?.errorType ?? (error instanceof Error ? error.name : "UnknownError")
-    const statusCode = telegramStatusCode !== null && telegramStatusCode >= 400 && telegramStatusCode < 500 ? 400 : 502
+    const statusCode = isTemplateOrConfigError
+      ? 400
+      : telegramStatusCode !== null && telegramStatusCode >= 400 && telegramStatusCode < 500
+        ? 400
+        : 502
     const timedOut = errorType === "TimeoutError"
     const message = telegramError
       ? `Telegram API: ${telegramError.message}`
@@ -64,7 +69,9 @@ export async function POST(request: Request) {
           ? "Telegram не ответил за 8 секунд. Проверьте исходящее HTTPS-соединение сервера с api.telegram.org."
           : transportError
             ? "Сервер не смог подключиться к api.telegram.org. Проверьте исходящее HTTPS-соединение."
-            : "Не удалось отправить тестовое сообщение. Подробности записаны в журнал."
+            : isTemplateOrConfigError
+              ? error.message
+              : "Не удалось отправить тестовое сообщение. Подробности записаны в журнал."
 
     await logAppEvent({ level: "ERROR", category: "notifications", event: "telegram.test.failed", message: "Telegram test message could not be sent.", route: "/api/admin/telegram/test", statusCode, metadata: { errorType, telegramStatusCode } })
     return NextResponse.json({ error: message }, { status: statusCode, headers: { "Cache-Control": "no-store" } })

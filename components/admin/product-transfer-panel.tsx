@@ -587,7 +587,12 @@ export function ProductTransferPanel({ productCount, categories }: { productCoun
               {scope === "category" ? (
                 <div className="flex flex-col gap-2 sm:max-w-md">
                   <label htmlFor="product-export-category" className="text-sm font-medium">Категория для экспорта</label>
-                  <Select value={categoryId} onValueChange={(value) => setCategoryId(value ?? "")} disabled={!categories.length || pending}>
+                  <Select
+                    items={categories.map((category) => ({ value: category.id, label: category.name }))}
+                    value={categoryId}
+                    onValueChange={(value) => setCategoryId(value ?? "")}
+                    disabled={!categories.length || pending}
+                  >
                     <SelectTrigger id="product-export-category" className="h-11 w-full rounded-xl" aria-label="Категория для экспорта">
                       <SelectValue placeholder="Выберите категорию" />
                     </SelectTrigger>

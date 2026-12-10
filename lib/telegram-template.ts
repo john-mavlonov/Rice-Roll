@@ -53,11 +53,17 @@ export function getUnknownTelegramTemplateVariables(template: string) {
 }
 
 export function renderTelegramOrderTemplate(template: string, values: TelegramOrderTemplateValues) {
-  return template.replace(/\{([a-z][a-z0-9_]*)\}/gi, (_placeholder, name: string) => {
+  return template.replace(/\{\s*([a-z][a-z0-9_]*)\s*\}/gi, (_placeholder, name: string) => {
     const key = name.toLowerCase() as TelegramOrderTemplateVariable
     if (!knownTemplateVariables.has(key)) return "—"
     return values[key] ?? "—"
   })
+}
+
+export function truncateOrderNotification(message: string) {
+  const chars = Array.from(message)
+  if (chars.length <= ORDER_NOTIFICATION_MAX_LENGTH) return message
+  return chars.slice(0, ORDER_NOTIFICATION_MAX_LENGTH - 1).join("").replace(/[\uD800-\uDBFF]$/, "") + "…"
 }
 
 export const previewValues: TelegramOrderTemplateValues = {

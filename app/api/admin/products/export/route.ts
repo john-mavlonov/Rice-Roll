@@ -121,6 +121,7 @@ async function createProductExport(request: Request, selection: ExportSelection)
         isNew: product.isNew,
         isPopular: product.isPopular,
         isPromotion: product.isPromotion,
+        excludeFromPickupDiscount: product.excludeFromPickupDiscount,
         categoryId: product.categoryId,
         categoryName: product.category.name,
         images,

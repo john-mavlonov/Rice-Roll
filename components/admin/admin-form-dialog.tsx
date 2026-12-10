@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useSearchParams } from "next/navigation"
 import { Pencil, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,20 +25,51 @@ type AdminFormDialogProps = {
 }
 
 export function AdminFormDialog({ mode, title, description, triggerLabel, children, headerPosition = "sticky", overlayClassName }: AdminFormDialogProps) {
+  const searchParams = useSearchParams()
+  const [open, setOpen] = useState(false)
+  const [formKey, setFormKey] = useState(0)
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
   const content = useRef<HTMLDivElement>(null)
   const isCreate = mode === "create"
   const headerPositionClass = headerPosition === "relative" ? "relative" : "sticky top-0"
 
+  const notice = searchParams.get("_notice")
+  const saved = searchParams.get("saved")
+  const lastSavedNotice = useRef<string | null>(saved ? notice : null)
+
   useEffect(() => {
     setPortalContainer(document.getElementById("admin-brand-root"))
   }, [])
 
+  useEffect(() => {
+    if (saved && notice && notice !== lastSavedNotice.current) {
+      lastSavedNotice.current = notice
+      setOpen(false)
+      setFormKey(value => value + 1)
+    }
+  }, [saved, notice])
+
   return (
-    <Dialog onOpenChange={(open, details) => {
-      if (!open && content.current?.querySelector('[data-upload-blocked="true"]') &&
-        !window.confirm("Загрузка фото не завершена. Закрыть форму и потерять изменения?")) details.cancel()
-    }}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen, details) => {
+        if (!nextOpen) {
+          if (content.current?.querySelector('[data-saving="true"]')) {
+            details.cancel()
+            return
+          }
+          if (
+            content.current?.querySelector('[data-upload-blocked="true"]') &&
+            !window.confirm("Загрузка фото не завершена. Закрыть форму и потерять изменения?")
+          ) {
+            details.cancel()
+            return
+          }
+        }
+        setOpen(nextOpen)
+        if (!nextOpen && isCreate) setFormKey(value => value + 1)
+      }}
+    >
       <DialogTrigger
         render={
           <Button
@@ -61,7 +93,7 @@ export function AdminFormDialog({ mode, title, description, triggerLabel, childr
             <X aria-hidden="true" />
           </DialogClose>
         </DialogHeader>
-        <div ref={content} className="bg-card px-5 py-5 sm:px-7 sm:py-6">{children}</div>
+        <div key={formKey} ref={content} className="bg-card px-5 py-5 sm:px-7 sm:py-6">{children}</div>
       </DialogContent>
     </Dialog>
   )

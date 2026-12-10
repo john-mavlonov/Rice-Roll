@@ -173,10 +173,26 @@ function decimal(value: string) {
 }
 
 
-// Подбирает свободный slug: если занят, добавляет -2, -3 и так далее
+// Сохраняет безопасные параметры списка (поиск, сортировка, страница, perPage) при редиректе
+function withReturnQuery(pathname: string, statusQuery: string, formData: FormData) {
+  const params = new URLSearchParams()
+  const raw = field(formData, "returnQuery")
+  if (raw) {
+    const incoming = new URLSearchParams(raw)
+    for (const key of ["q", "sort", "page", "perPage"]) {
+      const value = incoming.get(key)
+      if (value && value.length <= 120) params.set(key, value)
+    }
+  }
+  const extra = new URLSearchParams(statusQuery)
+  for (const [key, value] of extra.entries()) params.set(key, value)
+  return `${pathname}?${params.toString()}`
+}
+
+// Подбирает свободный slug (не длиннее 120 символов): если занят, добавляет -2, -3 и так далее
 async function uniqueSlug(model: "product" | "category", label: string, currentId?: string) {
   // Базовый slug из названия
-  const base = slugify(label) || "item"
+  const base = (slugify(label) || "item").slice(0, 120)
   // Кандидат на slug
   let slug = base
   // Следующий суффикс
@@ -191,8 +207,9 @@ async function uniqueSlug(model: "product" | "category", label: string, currentI
       : await prisma.category.findFirst({ where, select: { id: true } })
     // Если не нашли — slug свободен
     if (!found) return slug
-    // Иначе пробуем следующий вариант
-    slug = `${base}-${suffix++}`
+    // Иначе пробуем следующий вариант, гарантируя длину <= 120
+    const suffixText = `-${suffix++}`
+    slug = `${base.slice(0, Math.max(1, 120 - suffixText.length))}${suffixText}`
   }
 }
 
@@ -277,10 +294,16 @@ export async function saveProductAction(formData: FormData) {
 
   // Идентификатор (если редактируем)
   const id = parsed.data.id || undefined
-  // Уникальный slug по названию
-  const slug = await uniqueSlug("product", parsed.data.name, id)
+  const existingProduct = id
+    ? await prisma.product.findUnique({ where: { id }, select: { name: true, slug: true } })
+    : null
+  if (id && !existingProduct) return { field: "form", error: "Товар не найден — возможно, он уже был удалён." }
   // Название товара
   const name = parsed.data.name
+  // Сохраняем прежний slug, если название не менялось
+  let slug = existingProduct && existingProduct.name === name
+    ? existingProduct.slug
+    : await uniqueSlug("product", name, id)
   // Данные для сохранения
   const productData = {
     name,
@@ -307,28 +330,46 @@ export async function saveProductAction(formData: FormData) {
     ? (await prisma.productImage.findMany({ where: { productId: id }, select: { url: true } })).map(image => image.url)
     : []
 
-  // Сохраняем товар и фото одной транзакцией (всё или ничего)
-  await prisma.$transaction(async (tx) => {
-    // Идентификатор товара
-    const pickup = await tx.deliverySettings.findUnique({ where: { id: "default" }, select: { pickupEnabled: true } })
-    const exclusion = (pickup?.pickupEnabled ?? true) && formData.has("pickupFieldPresent")
-      ? { excludeFromPickupDiscount: formData.get("excludeFromPickupDiscount") === "on" } : {}
-    let productId = id
-    // Если редактируем
-    if (productId) {
-      // Обновляем товар
-      await tx.product.update({ where: { id: productId }, data: { ...productData, ...exclusion } })
-      // Удаляем старые фото, чтобы записать новые
-      await tx.productImage.deleteMany({ where: { productId } })
+  // Сохраняем товар и фото одной транзакцией (с повтором при редкой коллизии slug)
+  const runTransaction = async () => {
+    await prisma.$transaction(async (tx) => {
+      const pickup = await tx.deliverySettings.findUnique({ where: { id: "default" }, select: { pickupEnabled: true } })
+      const exclusion = (pickup?.pickupEnabled ?? true) && formData.has("pickupFieldPresent")
+        ? { excludeFromPickupDiscount: formData.get("excludeFromPickupDiscount") === "on" } : {}
+      let productId = id
+      if (productId) {
+        await tx.product.update({ where: { id: productId }, data: { ...productData, slug, ...exclusion } })
+        await tx.productImage.deleteMany({ where: { productId } })
+      } else {
+        const product = await tx.product.create({ data: { ...productData, slug, ...exclusion }, select: { id: true } })
+        productId = product.id
+      }
+      await tx.productImage.createMany({ data: images.map((image, sortOrder) => ({ ...image, productId: productId!, sortOrder })) })
+    })
+  }
+
+  try {
+    await runTransaction()
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        slug = await uniqueSlug("product", name, id)
+        try {
+          await runTransaction()
+        } catch {
+          return { field: "name", error: "Не удалось подобрать уникальный адрес товара. Попробуйте ещё раз." }
+        }
+      } else if (error.code === "P2025") {
+        return { field: "form", error: "Товар не найден — возможно, он уже был удалён." }
+      } else if (error.code === "P2003") {
+        return { field: "categoryId", error: "Выберите существующую категорию." }
+      } else {
+        throw error
+      }
     } else {
-      // Создаём новый товар
-      const product = await tx.product.create({ data: { ...productData, ...exclusion }, select: { id: true } })
-      // Запоминаем его идентификатор
-      productId = product.id
+      throw error
     }
-    // Записываем фотографии с порядком показа
-    await tx.productImage.createMany({ data: images.map((image, sortOrder) => ({ ...image, productId: productId!, sortOrder })) })
-  })
+  }
 
   const retainedImageUrls = new Set(images.map(image => image.url))
   await cleanupRemovedUploads(previousImageUrls.filter(url => !retainedImageUrls.has(url)))
@@ -336,7 +377,7 @@ export async function saveProductAction(formData: FormData) {
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список с сообщением об успехе
-  return redirectAdminAction("/admin/products?saved=1")
+  return redirectAdminAction(withReturnQuery("/admin/products", "saved=1", formData))
 }
 
 // Удаление товара
@@ -346,16 +387,23 @@ export async function deleteProductAction(formData: FormData) {
   // Идентификатор из формы
   const id = field(formData, "id")
   // Идентификатор должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/products?error=invalid-id")
+  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction(withReturnQuery("/admin/products", "error=invalid-id", formData))
   // Запоминаем адреса фото до каскадного удаления связей.
   const imageUrls = (await prisma.productImage.findMany({ where: { productId: id }, select: { url: true } })).map(image => image.url)
   // Удаляем товар (фото удалятся каскадом; исторические OrderItem остаются)
-  await prisma.product.delete({ where: { id } })
+  try {
+    await prisma.product.delete({ where: { id } })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return redirectAdminAction(withReturnQuery("/admin/products", "error=invalid-id", formData))
+    }
+    throw error
+  }
   await cleanupRemovedUploads(imageUrls)
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  return redirectAdminAction("/admin/products?deleted=1")
+  return redirectAdminAction(withReturnQuery("/admin/products", "deleted=1", formData))
 }
 
 // Быстрая смена статуса товара (в продаже, нет в наличии, скрыт)
@@ -367,13 +415,20 @@ export async function updateProductStatusAction(formData: FormData) {
   // Новый статус
   const status = field(formData, "status")
   // Проверяем идентификатор и допустимый статус
-  if (!z.string().uuid().safeParse(id).success || !["ACTIVE", "OUT_OF_STOCK", "HIDDEN"].includes(status)) return redirectAdminAction("/admin/products?error=invalid-status")
+  if (!z.string().uuid().safeParse(id).success || !["ACTIVE", "OUT_OF_STOCK", "HIDDEN"].includes(status)) return redirectAdminAction(withReturnQuery("/admin/products", "error=invalid-status", formData))
   // Обновляем статус
-  await prisma.product.update({ where: { id }, data: { status: status as "ACTIVE" | "OUT_OF_STOCK" | "HIDDEN" } })
+  try {
+    await prisma.product.update({ where: { id }, data: { status: status as "ACTIVE" | "OUT_OF_STOCK" | "HIDDEN" } })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return redirectAdminAction(withReturnQuery("/admin/products", "error=invalid-id", formData))
+    }
+    throw error
+  }
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  return redirectAdminAction("/admin/products?saved=1")
+  return redirectAdminAction(withReturnQuery("/admin/products", "saved=1", formData))
 }
 
 // Создание и редактирование категории
@@ -391,32 +446,57 @@ export async function saveCategoryAction(formData: FormData) {
     isActive: formData.get("isActive") === "on" ? "on" : "",
   })
   // Неверные данные или небезопасная картинка — ошибка
-  if (!parsed.success || !localImage(parsed.data.imageUrl)) return redirectAdminAction("/admin/categories?error=check-fields")
+  if (!parsed.success || !localImage(parsed.data.imageUrl)) return redirectAdminAction(withReturnQuery("/admin/categories", "error=check-fields", formData))
   // Идентификатор (если редактируем)
   const id = parsed.data.id || undefined
   const previousCategory = id
-    ? await prisma.category.findUnique({ where: { id }, select: { imageUrl: true } })
+    ? await prisma.category.findUnique({ where: { id }, select: { name: true, slug: true, imageUrl: true } })
     : null
+  if (id && !previousCategory) return redirectAdminAction(withReturnQuery("/admin/categories", "error=invalid-id", formData))
+  // Сохраняем прежний slug, если название категории не изменилось
+  let slug = previousCategory && previousCategory.name === parsed.data.name
+    ? previousCategory.slug
+    : await uniqueSlug("category", parsed.data.name, id)
   // Данные для сохранения
   const data = {
     name: parsed.data.name,
-    // Уникальный адрес
-    slug: await uniqueSlug("category", parsed.data.name, id),
+    slug,
     description: parsed.data.description || null,
     imageUrl: parsed.data.imageUrl || null,
     sortOrder: parsed.data.sortOrder,
     isActive: parsed.data.isActive === "on",
   }
-  // Обновляем или создаём
-  if (id) await prisma.category.update({ where: { id }, data })
-  else await prisma.category.create({ data })
+  const persistCategory = async () => {
+    if (id) await prisma.category.update({ where: { id }, data: { ...data, slug } })
+    else await prisma.category.create({ data: { ...data, slug } })
+  }
+  try {
+    await persistCategory()
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        slug = await uniqueSlug("category", parsed.data.name, id)
+        try {
+          await persistCategory()
+        } catch {
+          return redirectAdminAction(withReturnQuery("/admin/categories", "error=check-fields", formData))
+        }
+      } else if (error.code === "P2025") {
+        return redirectAdminAction(withReturnQuery("/admin/categories", "error=invalid-id", formData))
+      } else {
+        throw error
+      }
+    } else {
+      throw error
+    }
+  }
   if (previousCategory?.imageUrl && previousCategory.imageUrl !== data.imageUrl) {
     try { await deleteUnusedUpload(previousCategory.imageUrl) } catch { /* Очистка файла не критична */ }
   }
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  return redirectAdminAction("/admin/categories?saved=1")
+  return redirectAdminAction(withReturnQuery("/admin/categories", "saved=1", formData))
 }
 
 // Удаление категории
@@ -426,31 +506,40 @@ export async function deleteCategoryAction(formData: FormData) {
   // Идентификатор категории
   const id = field(formData, "id")
   // Должен быть UUID
-  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/categories?error=invalid-id")
-  const category = await prisma.category.findUnique({ where: { id }, select: { id: true, imageUrl: true } })
-  if (!category) return redirectAdminAction("/admin/categories?error=invalid-id")
-
-  // Если в категории есть товары, переносим их до удаления, чтобы не терять записи и не оставлять товар без категории.
-  const productCount = await prisma.product.count({ where: { categoryId: id } })
+  if (!z.string().uuid().safeParse(id).success) return redirectAdminAction(withReturnQuery("/admin/categories", "error=invalid-id", formData))
   const targetCategoryId = field(formData, "targetCategoryId")
-  if (productCount > 0) {
-    if (!z.string().uuid().safeParse(targetCategoryId).success || targetCategoryId === id) return redirectAdminAction("/admin/categories?error=category-target")
-    const targetCategory = await prisma.category.findUnique({ where: { id: targetCategoryId }, select: { id: true } })
-    if (!targetCategory) return redirectAdminAction("/admin/categories?error=category-target")
-    await prisma.$transaction([
-      prisma.product.updateMany({ where: { categoryId: id }, data: { categoryId: targetCategory.id } }),
-      prisma.category.delete({ where: { id } }),
-    ])
-  } else {
-    await prisma.category.delete({ where: { id } })
+
+  let deletedImageUrl: string | null = null
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const category = await tx.category.findUnique({ where: { id }, select: { id: true, imageUrl: true } })
+      if (!category) return "invalid-id" as const
+      const productCount = await tx.product.count({ where: { categoryId: id } })
+      if (productCount > 0) {
+        if (!z.string().uuid().safeParse(targetCategoryId).success || targetCategoryId === id) return "category-target" as const
+        const targetCategory = await tx.category.findUnique({ where: { id: targetCategoryId }, select: { id: true } })
+        if (!targetCategory) return "category-target" as const
+        await tx.product.updateMany({ where: { categoryId: id }, data: { categoryId: targetCategory.id } })
+      }
+      await tx.category.delete({ where: { id } })
+      deletedImageUrl = category.imageUrl
+      return "deleted" as const
+    })
+    if (outcome !== "deleted") return redirectAdminAction(withReturnQuery("/admin/categories", `error=${outcome}`, formData))
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2025") return redirectAdminAction(withReturnQuery("/admin/categories", "error=invalid-id", formData))
+      if (error.code === "P2003") return redirectAdminAction(withReturnQuery("/admin/categories", "error=category-not-empty", formData))
+    }
+    throw error
   }
-  if (category.imageUrl) {
-    try { await deleteUnusedUpload(category.imageUrl) } catch { /* Очистка файла не критична */ }
+  if (deletedImageUrl) {
+    try { await deleteUnusedUpload(deletedImageUrl) } catch { /* Очистка файла не критична */ }
   }
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
-  return redirectAdminAction("/admin/categories?deleted=1")
+  return redirectAdminAction(withReturnQuery("/admin/categories", "deleted=1", formData))
 }
 
 // Сохранение URL-пути панели управления

@@ -221,8 +221,8 @@ export async function applyProductBulkChanges(selection: ProductBulkSelection, c
         invalidDiscount: bigint | number | null
       }>>(Prisma.sql`
         SELECT
-          SUM(CASE WHEN (${effectivePrice}) < 0 THEN 1 ELSE 0 END) AS "priceNegative",
-          SUM(CASE WHEN (${effectiveOldPrice}) IS NOT NULL AND (${effectiveOldPrice}) < 0 THEN 1 ELSE 0 END) AS "oldPriceNegative",
+          SUM(CASE WHEN (${effectivePrice}) <= 0 THEN 1 ELSE 0 END) AS "priceNegative",
+          SUM(CASE WHEN (${effectiveOldPrice}) IS NOT NULL AND (${effectiveOldPrice}) <= 0 THEN 1 ELSE 0 END) AS "oldPriceNegative",
           SUM(CASE WHEN (${effectivePrice}) > ${MAX_MONEY} THEN 1 ELSE 0 END) AS "priceTooHigh",
           SUM(CASE WHEN (${effectiveOldPrice}) IS NOT NULL AND (${effectiveOldPrice}) > ${MAX_MONEY} THEN 1 ELSE 0 END) AS "oldPriceTooHigh",
           SUM(CASE WHEN (${effectiveOldPrice}) IS NOT NULL AND (${effectiveOldPrice}) <= (${effectivePrice}) THEN 1 ELSE 0 END) AS "invalidDiscount"
@@ -231,7 +231,7 @@ export async function applyProductBulkChanges(selection: ProductBulkSelection, c
       `)
       const check = checks[0]
       if (sqlCount(check?.priceNegative ?? 0) > 0 || sqlCount(check?.oldPriceNegative ?? 0) > 0) {
-        throw new ProductBulkUpdateError("Уменьшение приведёт к отрицательной цене у одного или нескольких товаров. Изменения не применены.")
+        throw new ProductBulkUpdateError("Цена и старая цена всех товаров должны оставаться больше нуля. Изменения не применены.")
       }
       if (sqlCount(check?.priceTooHigh ?? 0) > 0 || sqlCount(check?.oldPriceTooHigh ?? 0) > 0) {
         throw new ProductBulkUpdateError("После операции цена одного или нескольких товаров превысит допустимый предел 99 999 999,99 ₽.")
@@ -259,7 +259,7 @@ export async function applyProductBulkChanges(selection: ProductBulkSelection, c
 
     if (changes.price) assignments.push(Prisma.sql`"price" = ${moneyExpression("price", changes.price)}`)
     if (changes.oldPrice) assignments.push(Prisma.sql`"oldPrice" = ${moneyExpression("oldPrice", changes.oldPrice)}`)
-    assignments.push(Prisma.sql`"updatedAt" = CURRENT_TIMESTAMP`)
+    assignments.push(Prisma.sql`"updatedAt" = ${Date.now()}`)
 
     const updatedCount = await transaction.$executeRaw(Prisma.sql`
       UPDATE "Product"

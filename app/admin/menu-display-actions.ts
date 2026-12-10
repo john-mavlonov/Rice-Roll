@@ -32,7 +32,7 @@ export async function saveMenuDisplayOrderAction(formData: FormData) {
     rawCategoryOrder = JSON.parse(String(formData.get("categoryOrder") ?? ""))
     rawCategorySorts = JSON.parse(String(formData.get("categorySorts") ?? ""))
   } catch {
-    redirect(`${adminPath}/products/order?error=check-fields`)
+    redirect(`${adminPath}/products/order?error=check-fields&_notice=${Date.now().toString(36)}`)
   }
 
   const parsed = menuDisplayFormSchema.safeParse({
@@ -40,7 +40,7 @@ export async function saveMenuDisplayOrderAction(formData: FormData) {
     categorySorts: rawCategorySorts,
     globalSort: String(formData.get("globalSort") ?? ""),
   })
-  if (!parsed.success) redirect(`${adminPath}/products/order?error=check-fields`)
+  if (!parsed.success) redirect(`${adminPath}/products/order?error=check-fields&_notice=${Date.now().toString(36)}`)
 
   const [categories, existingSettings] = await Promise.all([
     prisma.category.findMany({ select: { id: true, name: true, sortOrder: true } }),
@@ -55,7 +55,7 @@ export async function saveMenuDisplayOrderAction(formData: FormData) {
     [...submittedIds].some((id) => !categoryIds.has(id)) ||
     sortIds.some((id) => !categoryIds.has(id))
   ) {
-    redirect(`${adminPath}/products/order?error=check-fields`)
+    redirect(`${adminPath}/products/order?error=check-fields&_notice=${Date.now().toString(36)}`)
   }
 
   const categorySorts = Object.fromEntries(categories.map(({ id }) => [id, parsed.data.categorySorts[id] ?? "newest"])) as Record<string, MenuProductSort>
@@ -77,7 +77,7 @@ export async function saveMenuDisplayOrderAction(formData: FormData) {
     update: data,
   })
   refreshMenuPages()
-  redirect(`${adminPath}/products/order?saved=1`)
+  redirect(`${adminPath}/products/order?saved=1&_notice=${Date.now().toString(36)}`)
 }
 
 export async function resetMenuDisplayOrderAction() {
@@ -101,5 +101,5 @@ export async function resetMenuDisplayOrderAction() {
     update: data,
   })
   refreshMenuPages()
-  redirect(`${adminPath}/products/order?saved=1`)
+  redirect(`${adminPath}/products/order?saved=1&_notice=${Date.now().toString(36)}`)
 }

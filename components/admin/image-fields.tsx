@@ -224,7 +224,7 @@ export function ImageGalleryField({ initialImages, productName, onBlocked }: { o
 }
 
 // Поле одной картинки (логотип, баннер, QR-код): загрузка файлом и удаление
-export function ImageUrlField({ name, initialUrl, label, previewAspect = "desktop", onUrlChange }: { name: string; initialUrl: string; label: string; previewAspect?: "desktop" | "tablet" | "mobile"; onUrlChange?: (url: string) => void }) {
+export function ImageUrlField({ name, initialUrl, label, previewAspect = "desktop", onUrlChange, onPendingChange }: { name: string; initialUrl: string; label: string; previewAspect?: "desktop" | "tablet" | "mobile"; onUrlChange?: (url: string) => void; onPendingChange?: (pending: boolean) => void }) {
   const previewAspectClass = previewAspect === "mobile" ? "aspect-[4/5]" : previewAspect === "tablet" ? "aspect-video" : "aspect-[2.35/1]"
   // Адрес текущей картинки
   const [url, setUrl] = useState(initialUrl)
@@ -232,6 +232,10 @@ export function ImageUrlField({ name, initialUrl, label, previewAspect = "deskto
   const [pending, setPending] = useState(false)
   // Текст ошибки загрузки
   const [error, setError] = useState("")
+
+  useEffect(() => {
+    setUrl(initialUrl)
+  }, [initialUrl])
 
   // Обработка выбора файла
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -241,6 +245,7 @@ export function ImageUrlField({ name, initialUrl, label, previewAspect = "deskto
     input.value = ""
     if (!file) return
     setPending(true)
+    onPendingChange?.(true)
     setError("")
     try {
       // После загрузки сохраняем адрес новой картинки
@@ -251,6 +256,7 @@ export function ImageUrlField({ name, initialUrl, label, previewAspect = "deskto
       setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить изображение")
     } finally {
       setPending(false)
+      onPendingChange?.(false)
     }
   }
 
@@ -281,6 +287,10 @@ export function FaviconImageField({ name, initialUrl }: { name: string; initialU
   const [url, setUrl] = useState(initialUrl)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
+
+  useEffect(() => {
+    setUrl(initialUrl)
+  }, [initialUrl])
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget

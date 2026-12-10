@@ -24,10 +24,15 @@ export async function orderRecipients(tx: Prisma.TransactionClient) {
   return jobs
 }
 
+const DELIVERY_LEASE_MS = 120_000
+const MAX_DELIVERY_ATTEMPTS = 10
+const MAX_DELIVERY_AGE_MS = 24 * 60 * 60 * 1000
+
 async function deliver(id: string) {
+  const leaseExpiresAt = Date.now() + DELIVERY_LEASE_MS
   const claimed = await prisma.notificationDelivery.updateMany({
     where: { id, status: "pending", nextAttempt: { lte: new Date() } },
-    data: { status: "sending", attempts: { increment: 1 }, nextAttempt: new Date(Date.now() + 120000) },
+    data: { status: "sending", attempts: { increment: 1 }, nextAttempt: new Date(leaseExpiresAt) },
   })
   if (!claimed.count) return
   const job = await prisma.notificationDelivery.findUniqueOrThrow({ where: { id }, include: { order: { include: { items: { orderBy: { productName: "asc" } } } } } })
@@ -50,17 +55,20 @@ async function deliver(id: string) {
       const token = decryptIntegrationSecret(current?.maxTokenEncrypted)
       if (!current?.maxEnabled || !token || !recipient || current.maxBotId !== job.botId) throw new Error("Получатель MAX отключён")
       sending = true
-      messageId = await sendMaxText(token, job.target, text)
+      messageId = await sendMaxText(token, job.target, text, leaseExpiresAt)
     }
     await prisma.notificationDelivery.updateMany({ where, data: { status: "sent", messageId, error: null } })
   } catch (error) {
     const status = error instanceof MaxApiError ? error.status : error instanceof TelegramApiError ? error.telegramStatusCode : 0
     const networkCode = error instanceof TelegramTransportError ? error.errorType : (error as { cause?: { code?: string } })?.cause?.code
-    const retryable = status === 429 || ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT", "WORKERS_UNAVAILABLE"].includes(networkCode ?? "")
+    const retryableError = status === 429 || ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT", "WORKERS_UNAVAILABLE"].includes(networkCode ?? "")
+    const withinRetryBudget = job.attempts < MAX_DELIVERY_ATTEMPTS && Date.now() - job.order.createdAt.getTime() < MAX_DELIVERY_AGE_MS
+    const retryable = retryableError && withinRetryBudget
     const delay = Math.max(Math.min(3600, 5 * 2 ** Math.min(job.attempts, 10)), error instanceof MaxApiError || error instanceof TelegramApiError ? error.retryAfter ?? 0 : 0)
-    const result = retryable ? "pending" : sending && (!status || status >= 500) ? "unknown" : "failed"
+    const result = retryable ? "pending" : sending && !retryableError && (!status || status >= 500) ? "unknown" : "failed"
     const errorMessage = error instanceof Error ? error.message : "Неизвестная ошибка отправки"
-    const errorText = (status ? errorMessage : networkCode || errorMessage).slice(0, 500)
+    const baseErrorText = status ? errorMessage : networkCode || errorMessage
+    const errorText = (retryableError && !withinRetryBudget ? `Исчерпан лимит повторов (${job.attempts}): ${baseErrorText}` : baseErrorText).slice(0, 500)
     await prisma.notificationDelivery.updateMany({ where, data: { status: result, error: errorText, nextAttempt: new Date(Date.now() + delay * 1000) } })
     if (job.channel === "MAX" && [403, 404].includes(status) && job.botId) {
       await prisma.maxRecipient.updateMany({ where: { botId: job.botId, chatId: job.target }, data: { selected: false, available: false } })

@@ -58,19 +58,26 @@ export async function maxRequest<T>(token: string, path: string, body?: object):
 }
 
 const MAX_CHAT_SEND_INTERVAL_MS = 550
+const MAX_CHAT_LEASE_SAFETY_MS = 15_000
 const maxChatQueues = new Map<string, Promise<void>>()
 const lastMaxChatRequestAt = new Map<string, number>()
 
-async function withMaxChatRateLimit<T>(chatId: string, send: () => Promise<T>): Promise<T> {
+async function withMaxChatRateLimit<T>(chatId: string, send: () => Promise<T>, deadlineMs?: number): Promise<T> {
   const previous = maxChatQueues.get(chatId) ?? Promise.resolve()
   let release!: () => void
   const turn = new Promise<void>(resolve => { release = resolve })
   maxChatQueues.set(chatId, turn)
   await previous.catch(() => undefined)
   try {
+    if (deadlineMs && Date.now() >= deadlineMs - MAX_CHAT_LEASE_SAFETY_MS) {
+      throw new MaxApiError(429, 5, "Очередь отправки в MAX перегружена; отправка перенесена на следующую попытку")
+    }
     const elapsed = Date.now() - (lastMaxChatRequestAt.get(chatId) ?? 0)
     if (elapsed < MAX_CHAT_SEND_INTERVAL_MS) {
       await new Promise(resolve => setTimeout(resolve, MAX_CHAT_SEND_INTERVAL_MS - elapsed))
+    }
+    if (deadlineMs && Date.now() >= deadlineMs - MAX_CHAT_LEASE_SAFETY_MS) {
+      throw new MaxApiError(429, 5, "Очередь отправки в MAX перегружена; отправка перенесена на следующую попытку")
     }
     lastMaxChatRequestAt.set(chatId, Date.now())
     return await send()
@@ -80,7 +87,7 @@ async function withMaxChatRateLimit<T>(chatId: string, send: () => Promise<T>): 
   }
 }
 
-export async function sendMaxText(token: string, chatId: string, text: string) {
+export async function sendMaxText(token: string, chatId: string, text: string, deadlineMs?: number) {
   if (Array.from(text).length > ORDER_NOTIFICATION_MAX_LENGTH) {
     throw new MaxApiError(400, 0, `Текст превышает общий лимит ${ORDER_NOTIFICATION_MAX_LENGTH} символов`)
   }
@@ -92,5 +99,5 @@ export async function sendMaxText(token: string, chatId: string, text: string) {
       throw new MaxApiError(502, 0, "Успешный ответ не содержит ID отправленного сообщения")
     }
     return messageId
-  })
+  }, deadlineMs)
 }

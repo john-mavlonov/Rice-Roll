@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useSearchParams } from "next/navigation"
 
 // Кнопка
 import { Button } from "@/components/ui/button"
@@ -23,28 +24,45 @@ type AdminProductData = ProductCardData & { excludeFromPickupDiscount?: boolean 
 
 // Форма создания и редактирования товара; без пропса product — режим создания
 export function ProductForm({ product, categories, pickupEnabled }: { pickupEnabled: boolean; product?: AdminProductData; categories: CategoryOption[] }) {
+  const searchParams = useSearchParams()
   const [uploadBlocked, setUploadBlocked] = useState(false)
   const [saving, startSave] = useTransition()
   const [failure, setFailure] = useState<{ field: string; error: string } | null>(null)
+  const returnQuery = (() => {
+    const kept = new URLSearchParams()
+    for (const key of ["q", "sort", "page", "perPage"]) {
+      const value = searchParams.get(key)
+      if (value) kept.set(key, value)
+    }
+    return kept.toString()
+  })()
   return (
     // Форма вызывает серверное действие сохранения
-    <form data-upload-blocked={uploadBlocked || saving} onSubmit={event => {
+    <form data-upload-blocked={uploadBlocked} data-saving={saving} onSubmit={event => {
       event.preventDefault()
       if (uploadBlocked || saving) return
       const form = event.currentTarget
       const data = new FormData(form)
       setFailure(null)
       startSave(async () => {
-        const result = await saveProductAction(data)
-        if (result) {
-          setFailure(result)
-          const control = form.elements.namedItem(result.field)
-          if (control instanceof HTMLElement) control.focus()
+        try {
+          const result = await saveProductAction(data)
+          if (result) {
+            setFailure(result)
+            const control = form.elements.namedItem(result.field)
+            if (control instanceof HTMLElement) control.focus()
+          }
+        } catch (error) {
+          if (error && typeof error === "object" && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) {
+            throw error
+          }
+          setFailure({ field: "form", error: "Не удалось сохранить товар. Обновите страницу и попробуйте ещё раз." })
         }
       })
     }} className="space-y-5">
       {/* Скрытый id: пустой для нового товара */}
       <input type="hidden" name="id" value={product?.id ?? ""} />
+      <input type="hidden" name="returnQuery" value={returnQuery} />
       <div className="grid gap-4 md:grid-cols-2">
         {/* Название товара */}
         <div><Label htmlFor={`name-${product?.id ?? "new"}`}>Название</Label><Input id={`name-${product?.id ?? "new"}`} name="name" required minLength={2} maxLength={120} defaultValue={product?.name ?? ""} className="mt-2" placeholder="Например, Филадельфия классик" />{failure?.field === "name" && <p role="alert" className="text-sm text-destructive">{failure.error}</p>}</div>
@@ -72,7 +90,7 @@ export function ProductForm({ product, categories, pickupEnabled }: { pickupEnab
       </fieldset>
       {/* Фотографии товара */}
       <div><Label>Фотографии товара</Label><div className="mt-2"><ImageGalleryField onBlocked={setUploadBlocked} initialImages={product?.images.map(({ url, alt }) => ({ url, alt })) ?? []} productName={product?.name ?? ""} /></div></div>
-      {failure && ["categoryId", "images", "id", "status", ""].includes(failure.field) && <p role="alert" className="text-sm text-destructive">{failure.error}</p>}
+      {failure && ["categoryId", "images", "id", "status", "form", ""].includes(failure.field) && <p role="alert" className="text-sm text-destructive">{failure.error}</p>}
       {/* Кнопка отправки: подпись зависит от режима */}
       <div className="flex justify-end"><Button type="submit" disabled={uploadBlocked || saving} className="rounded-full">{product ? "Сохранить изменения" : "Добавить товар"}</Button></div>
     </form>
