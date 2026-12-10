@@ -63,6 +63,11 @@ export async function saveNotificationChannels(form: FormData) {
   const plugins = `${await getAdminPath()}/plugins`
   const telegramEnabled = form.has("telegram")
   const maxEnabled = form.has("max")
+  if (telegramEnabled || maxEnabled) {
+    const config = await getIntegrationConfig()
+    const unknownVariables = getUnknownTelegramTemplateVariables(config.telegramOrderTemplate)
+    if (unknownVariables.length) redirect(`${plugins}/telegram?tab=template&error=telegram-template`)
+  }
   if (telegramEnabled) {
     const config = await getIntegrationConfig()
     const workerReady = config.telegramTransport !== "CLOUDFLARE_WORKER" || config.telegramWorkers.some(w => w.enabled && w.secret)

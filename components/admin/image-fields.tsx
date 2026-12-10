@@ -4,7 +4,7 @@
 // Оптимизированные изображения
 import Image from "next/image"
 // Хук состояния
-import { useState } from "react"
+import { useEffect, useState } from "react"
 // Иконки: добавить фото, загрузка, закрыть
 import { ImagePlus, LoaderCircle, X } from "lucide-react"
 // Кнопка
@@ -141,6 +141,10 @@ async function uploadFavicon(file: File) {
 export function ImageGalleryField({ initialImages, productName, onBlocked }: { onBlocked?: (blocked: boolean) => void; initialImages: ImageEntry[]; productName: string }) {
   // Текущий список фото
   const [images, setImages] = useState(initialImages)
+  const initialImagesKey = JSON.stringify(initialImages)
+  useEffect(() => {
+    setImages(JSON.parse(initialImagesKey) as ImageEntry[])
+  }, [initialImagesKey])
   // Идёт ли загрузка
   const [pending, setPending] = useState(false)
   // Текст ошибки загрузки
@@ -148,10 +152,10 @@ export function ImageGalleryField({ initialImages, productName, onBlocked }: { o
 
   const [remainingFiles, setRemainingFiles] = useState<File[]>([])
 
-  async function uploadFiles(files: File[]) {
+  async function uploadFiles(files: File[], skippedCount = 0) {
     onBlocked?.(true)
     setPending(true)
-    setError("")
+    setError(skippedCount ? `Можно добавить не более 8 фото. Ещё ${skippedCount} файл(а) не были выбраны.` : "")
     let completed = 0
     try {
       for (const file of files) {
@@ -170,15 +174,20 @@ export function ImageGalleryField({ initialImages, productName, onBlocked }: { o
   }
 
   const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.currentTarget.files ?? []).slice(0, 8 - images.length)
+    const selected = Array.from(event.currentTarget.files ?? [])
+    const availableSlots = Math.max(0, 8 - images.length)
+    const files = selected.slice(0, availableSlots)
+    const skippedCount = selected.length - files.length
     event.currentTarget.value = ""
-    if (files.length) void uploadFiles(files)
+    if (files.length) void uploadFiles(files, skippedCount)
+    else if (skippedCount) setError("В галерее уже максимально допустимые 8 фотографий.")
   }
 
   return (
     <div className="space-y-3">
       {/* Список фото уходит на сервер скрытым полем в формате JSON */}
       <input type="hidden" name="images" value={JSON.stringify(images)} />
+      {images.length === 0 && <p className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">Фотографии не добавлены. На витрине будет показана стандартная обложка.</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {images.map((image, index) => (
           <div key={`${image.url}-${index}`} className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-secondary/50">
@@ -198,7 +207,7 @@ export function ImageGalleryField({ initialImages, productName, onBlocked }: { o
         </label>}
       </div>
       {/* Подсказка по форматам и размеру */}
-      <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP, AVIF или HEIC, исходный файл до 16 МБ. Фото с телефона автоматически уменьшаются и конвертируются в WebP.</p>
+      <p className="text-[10px] text-muted-foreground">До 8 фотографий: JPEG, PNG, WebP, AVIF или HEIC, исходный файл до 16 МБ. Фото автоматически уменьшаются и конвертируются в WebP. Можно сохранить товар без фото — будет показана стандартная обложка.</p>
       {remainingFiles.length > 0 && !pending && <div className="flex items-center gap-2 text-sm">
         <span>{remainingFiles[0].name}</span>
         <Button type="button" variant="outline" onClick={() => uploadFiles(remainingFiles)}>Повторить</Button>

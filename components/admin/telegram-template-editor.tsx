@@ -18,6 +18,7 @@ import {
   DEFAULT_TELEGRAM_ORDER_TEMPLATE,
   TELEGRAM_TEMPLATE_MAX_LENGTH,
   TELEGRAM_TEMPLATE_VARIABLES,
+  getUnknownTelegramTemplateVariables,
   renderTelegramOrderTemplate,
   previewValues,
 } from "@/lib/telegram-template"
@@ -36,6 +37,7 @@ export function TelegramTemplateEditor({ initialTemplate, storeName }: { initial
   const [copiedVariable, setCopiedVariable] = useState("")
   // Предпросмотр пересчитывается только при изменении шаблона
   const preview = useMemo(() => renderTelegramOrderTemplate(template, { ...previewValues, order_number: `${getOrderNumberPrefix(storeName)}-261102-AB12CD34EF` }), [template, storeName])
+  const unknownVariables = useMemo(() => getUnknownTelegramTemplateVariables(template), [template])
 
   // Копирует переменную вида {order_number} в буфер обмена
   async function copyVariable(variable: string) {
@@ -69,9 +71,10 @@ export function TelegramTemplateEditor({ initialTemplate, storeName }: { initial
         />
         {/* Подсказка и счётчик символов */}
         <div className="mt-2 flex flex-wrap items-start justify-between gap-2 text-xs leading-5 text-muted-foreground">
-          <p id="telegram-template-help">Текст, эмодзи и переносы строк сохраняются. Неиспользуемые поля будут заменены на «—».</p>
+          <p id="telegram-template-help">Текст, эмодзи и переносы строк сохраняются. Если данных нет, подставляется «—». Неизвестные теги блокируют сохранение и отправку.</p>
           <span aria-live="polite">{template.length}/{TELEGRAM_TEMPLATE_MAX_LENGTH}</span>
         </div>
+        {unknownVariables.length > 0 && <p role="alert" className="mt-2 text-xs text-destructive">Неизвестные теги: {unknownVariables.map(name => `{${name}}`).join(", ")}. Используйте переменные из списка ниже.</p>}
       </div>
 
       <div>

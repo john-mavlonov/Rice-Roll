@@ -46,8 +46,10 @@ export type TelegramOrderTemplateValues = Partial<Record<TelegramOrderTemplateVa
 const knownTemplateVariables = new Set<string>(TELEGRAM_TEMPLATE_VARIABLES.map(variable => variable.key))
 
 export function getUnknownTelegramTemplateVariables(template: string) {
-  const variables = [...template.matchAll(/\{([a-z][a-z0-9_]*)\}/gi)].map(match => match[1].toLowerCase())
-  return [...new Set(variables.filter(variable => !knownTemplateVariables.has(variable)))]
+  const variables = [...template.matchAll(/\{([^{}]*)\}/g)].map(match => match[1].trim())
+  return [...new Set(variables.filter(variable =>
+    !/^[a-z][a-z0-9_]*$/i.test(variable) || !knownTemplateVariables.has(variable.toLowerCase())
+  ))]
 }
 
 export function renderTelegramOrderTemplate(template: string, values: TelegramOrderTemplateValues) {

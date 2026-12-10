@@ -21,7 +21,7 @@ import { signOut } from "@/auth"
 // Проверка, что действие выполняет администратор
 import { requireAdmin } from "@/lib/admin-auth"
 // Схемы проверки форм
-import { categoryFormSchema, hexColorSchema, productFormSchema } from "@/lib/schemas"
+import { categoryFormSchema, hexColorSchema, productFormSchema, productImageListSchema } from "@/lib/schemas"
 // Превращение названия в адрес (slug)
 import { slugify } from "@/lib/slug"
 // Отправка заказа в Telegram
@@ -33,7 +33,7 @@ import { logAppEvent } from "@/lib/app-logger"
 // Ограничение частоты операций
 import { consumeRateLimit } from "@/lib/rate-limit"
 // Максимальная длина шаблона Telegram
-import { TELEGRAM_TEMPLATE_MAX_LENGTH } from "@/lib/telegram-template"
+import { getUnknownTelegramTemplateVariables, TELEGRAM_TEMPLATE_MAX_LENGTH } from "@/lib/telegram-template"
 // Список страниц футера
 import { STORE_FOOTER_PAGES } from "@/lib/storefront-pages"
 // Замена прежнего бренда в уже сохранённых текстах
@@ -126,14 +126,6 @@ async function replaceStoredBrandCopy(tx: Prisma.TransactionClient, previousName
   await Promise.all(updates)
 }
 
-// Схема списка фотографий товара: от 1 до 8 штук
-const imageListSchema = z.array(z.object({
-  // Адрес только внутри /uploads или /images, без посторонних символов
-  url: z.string().regex(/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/).max(500),
-  // Описание фото обязательно (для доступности)
-  alt: z.string().trim().min(1).max(180),
-})).min(1).max(8)
-
 // Читает текстовое поле формы и обрезает пробелы по краям
 function field(formData: FormData, key: string) {
   // Значение поля
@@ -154,6 +146,24 @@ function rawField(formData: FormData, key: string) {
 function localImage(value: string) {
   // Пусто или путь вида /uploads/... без ".."
   return !value || (/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/.test(value) && !value.includes(".."))
+}
+
+async function cleanupRemovedUploads(urls: string[]) {
+  const unique = [...new Set(urls.filter(url => url.startsWith("/uploads/") && !url.includes("..")))]
+  const results = await Promise.allSettled(unique.map(url => deleteUnusedUpload(url)))
+  const failedCount = results.filter(result => result.status === "rejected").length
+  if (failedCount) {
+    try {
+      await logAppEvent({
+        level: "WARN",
+        category: "media",
+        event: "media.cleanup_failed",
+        message: "Some unused product image files could not be removed after a catalog change.",
+        route: "admin.products",
+        metadata: { failedCount },
+      })
+    } catch { /* Ошибка очистки не должна отменять уже сохранённое изменение товара. */ }
+  }
 }
 
 // Превращает строку в Decimal (запятая заменяется на точку)
@@ -248,10 +258,10 @@ export async function saveProductAction(formData: FormData) {
   let images: z.infer<typeof imageListSchema>
   // Разбираем JSON и проверяем схемой
   try {
-    images = imageListSchema.parse(JSON.parse(parsed.data.images))
+    images = productImageListSchema.parse(JSON.parse(parsed.data.images))
   } catch {
     // Нужна хотя бы одна корректная фотография
-    return { field: "images", error: "Добавьте хотя бы одну загруженную фотографию." }
+    return { field: "images", error: "Список фотографий некорректен. Проверьте изображения и повторите попытку." }
   }
   // Цена как Decimal
   const price = decimal(parsed.data.price)
@@ -291,6 +301,11 @@ export async function saveProductAction(formData: FormData) {
     categoryId: category.id,
   }
 
+  // Сохраняем прежние адреса до транзакции, чтобы после успешного обновления удалить только неиспользуемые файлы.
+  const previousImageUrls = id
+    ? (await prisma.productImage.findMany({ where: { productId: id }, select: { url: true } })).map(image => image.url)
+    : []
+
   // Сохраняем товар и фото одной транзакцией (всё или ничего)
   await prisma.$transaction(async (tx) => {
     // Идентификатор товара
@@ -314,6 +329,9 @@ export async function saveProductAction(formData: FormData) {
     await tx.productImage.createMany({ data: images.map((image, sortOrder) => ({ ...image, productId: productId!, sortOrder })) })
   })
 
+  const retainedImageUrls = new Set(images.map(image => image.url))
+  await cleanupRemovedUploads(previousImageUrls.filter(url => !retainedImageUrls.has(url)))
+
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список с сообщением об успехе
@@ -328,8 +346,11 @@ export async function deleteProductAction(formData: FormData) {
   const id = field(formData, "id")
   // Идентификатор должен быть UUID
   if (!z.string().uuid().safeParse(id).success) return redirectAdminAction("/admin/products?error=invalid-id")
-  // Удаляем товар (фото удалятся каскадом)
+  // Запоминаем адреса фото до каскадного удаления связей.
+  const imageUrls = (await prisma.productImage.findMany({ where: { productId: id }, select: { url: true } })).map(image => image.url)
+  // Удаляем товар (фото удалятся каскадом; исторические OrderItem остаются)
   await prisma.product.delete({ where: { id } })
+  await cleanupRemovedUploads(imageUrls)
   // Обновляем витрину
   refreshStorefront()
   // Возвращаем в список
@@ -832,7 +853,8 @@ export async function saveOrderTemplateAction(formData: FormData) {
   await requireAdmin()
   const adminPath = await getAdminPath()
   const template = rawField(formData, "telegramOrderTemplate")
-  if (!template.trim() || template.length > TELEGRAM_TEMPLATE_MAX_LENGTH) {
+  const unknownVariables = getUnknownTelegramTemplateVariables(template)
+  if (!template.trim() || template.length > TELEGRAM_TEMPLATE_MAX_LENGTH || unknownVariables.length) {
     return redirectAdminAction(`${adminPath}/plugins/telegram?tab=template&error=telegram-template`)
   }
   await prisma.integrationSettings.upsert({
@@ -878,7 +900,9 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const validChatId = !telegramChatId || /^-?\d{3,30}$/.test(telegramChatId) || /^@[A-Za-z0-9_]{5,32}$/.test(telegramChatId)
   const validTelegramTransport = telegramTransport === "DIRECT" || telegramTransport === "CLOUDFLARE_WORKER"
   // Шаблон не пустой и не длиннее лимита
-  const validTelegramTemplate = telegramOrderTemplate === undefined || (Boolean(telegramOrderTemplate.trim()) && telegramOrderTemplate.length <= TELEGRAM_TEMPLATE_MAX_LENGTH)
+  const unknownTemplateVariables = telegramOrderTemplate === undefined ? [] : getUnknownTelegramTemplateVariables(telegramOrderTemplate)
+  const validTelegramTemplate = telegramOrderTemplate === undefined ||
+    (Boolean(telegramOrderTemplate.trim()) && telegramOrderTemplate.length <= TELEGRAM_TEMPLATE_MAX_LENGTH && unknownTemplateVariables.length === 0)
   // Ключ Яндекса: допустимые символы и длина
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   // Неверные значения интеграций

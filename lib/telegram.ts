@@ -8,7 +8,7 @@ import { getStoreContext } from "@/lib/storefront"
 import { callWorker, orderedWorkers, WorkerNetworkError, workerRejected, isTelegramError, type TelegramWorker, type WorkerStrategy } from "@/lib/telegram-worker-pool"
 import { logAppEvent } from "@/lib/app-logger"
 // Шаблон сообщения и функция подстановки значений
-import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, ORDER_NOTIFICATION_MAX_LENGTH, previewValues, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, ORDER_NOTIFICATION_MAX_LENGTH, getUnknownTelegramTemplateVariables, previewValues, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
 // Какие связанные данные подгружать вместе с заказом: позиции, отсортированные по названию
 const orderWithItems = {
@@ -162,6 +162,11 @@ export async function testTelegramConnection(workerId?: string) {
 
 // Отправляет уведомление о новом заказе в Telegram
 export function renderOrderMessage(order: OrderForNotification, template: string, timeZone: string) {
+  const activeTemplate = template.trim() ? template : DEFAULT_TELEGRAM_ORDER_TEMPLATE
+  const unknownVariables = getUnknownTelegramTemplateVariables(activeTemplate)
+  if (unknownVariables.length) {
+    throw new Error(`Неизвестные теги шаблона заказа: ${unknownVariables.map(name => `{${name}}`).join(", ")}`)
+  }
   // Готовим значения для переменных шаблона
   const values: TelegramOrderTemplateValues = {
     // Номер заказа
@@ -200,7 +205,7 @@ export function renderOrderMessage(order: OrderForNotification, template: string
     out_of_zone: order.outOfZone ? "Да — адрес за пределами обычной зоны доставки" : "Нет",
   }
   // Подставляем значения в шаблон
-  const rendered = renderTelegramOrderTemplate(template || DEFAULT_TELEGRAM_ORDER_TEMPLATE, values).trim()
+  const rendered = renderTelegramOrderTemplate(activeTemplate, values).trim()
   // Пустое сообщение отправлять нельзя
   if (!rendered) throw new Error("Telegram order template produced an empty message")
   // Если адрес не удалось проверить автоматически — добавляем предупреждение
@@ -238,5 +243,7 @@ export async function sendTelegramTestMessage(workerId?: string) {
   const config = await telegramConfig()
   // Без настроек или при выключенном плагине отправлять нельзя
   if (!config || !config.orderNotificationsEnabled) throw new Error("Telegram notification plugin is disabled or not configured")
+  const unknownVariables = getUnknownTelegramTemplateVariables(config.orderTemplate)
+  if (unknownVariables.length) throw new Error(`Неизвестные теги шаблона: ${unknownVariables.map(name => `{${name}}`).join(", ")}`)
   await sendTelegramText(renderTelegramOrderTemplate(config.orderTemplate, previewValues), config.chatId, workerId)
 }

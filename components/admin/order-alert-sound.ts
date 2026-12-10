@@ -1,6 +1,6 @@
 // Загружает предоставленный MP3 и декодирует его средствами браузера.
 export async function loadOrderChime(context: AudioContext) {
-  const response = await fetch("/sounds/order-notification.mp3", { cache: "force-cache" })
+  const response = await fetch("/sounds/order-notification.mp3", { cache: "no-store" })
   if (!response.ok) throw new Error(`Не удалось загрузить звук заказа (HTTP ${response.status}).`)
   const bytes = await response.arrayBuffer()
   try {

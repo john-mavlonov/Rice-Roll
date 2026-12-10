@@ -34,17 +34,27 @@ export async function maxRequest<T>(token: string, path: string, body?: object):
     redirect: "error", cache: "no-store",
   })
   const raw = await response.text()
-  if (!response.ok) {
-    let detail = raw
-    try {
-      const payload = parseMaxJson(raw) as { message?: unknown; description?: unknown; error?: unknown }
-      const candidate = payload.message ?? payload.description ?? payload.error
-      if (typeof candidate === "string") detail = candidate
-    } catch { /* Оставляем исходный ответ. */ }
-    detail = detail.replaceAll(token, "[токен скрыт]").slice(0, 300)
-    throw new MaxApiError(response.status, getRetryAfterSeconds(response.headers.get("retry-after")), detail)
+  let payload: unknown = null
+  try {
+    payload = raw ? parseMaxJson(raw) : null
+  } catch {
+    if (response.ok) throw new MaxApiError(502, 0, "MAX вернул некорректный JSON")
   }
-  return parseMaxJson(raw) as T
+  const object = payload && typeof payload === "object" ? payload as Record<string, unknown> : null
+  const rejected = object?.success === false
+  if (!response.ok || rejected) {
+    let detail = raw
+    if (object) {
+      const code = typeof object.code === "string" ? object.code : ""
+      const candidate = object.message ?? object.description ?? object.error
+      const message = typeof candidate === "string" ? candidate : ""
+      if (code || message) detail = [code, message].filter(Boolean).join(": ")
+    }
+    detail = detail.replaceAll(token, "[токен скрыт]").slice(0, 300)
+    throw new MaxApiError(response.ok ? 400 : response.status, getRetryAfterSeconds(response.headers.get("retry-after")), detail)
+  }
+  if (payload === null) throw new MaxApiError(502, 0, "MAX вернул пустой ответ")
+  return payload as T
 }
 
 const MAX_CHAT_SEND_INTERVAL_MS = 550

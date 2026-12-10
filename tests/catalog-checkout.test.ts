@@ -3,6 +3,8 @@ import test from "node:test"
 import { priceCart } from "../lib/delivery"
 import { parseMenuDisplaySettings } from "../lib/menu-display-order"
 import { parseMaxJson } from "../lib/max-bot"
+import { productImageListSchema } from "../lib/schemas"
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, getUnknownTelegramTemplateVariables, renderTelegramOrderTemplate } from "../lib/telegram-template"
 
 test("pickup discount rounds once over eligible lines and preserves the subtotal", () => {
   const lines = [
@@ -22,4 +24,22 @@ test("legacy rating falls back without changing category order or other sorts", 
 test("MAX group IDs and event cursors retain their signed int64 precision", () => {
   assert.deepEqual(parseMaxJson('{"chat_id":-900719925474099312,"marker":9223372036854775807}'),
     { chat_id: "-900719925474099312", marker: "9223372036854775807" })
+})
+
+
+test("default order template only contains supported variables", () => {
+  assert.deepEqual(getUnknownTelegramTemplateVariables(DEFAULT_TELEGRAM_ORDER_TEMPLATE), [])
+})
+
+test("order template validates case-insensitive tags and catches malformed or unknown tags", () => {
+  assert.deepEqual(getUnknownTelegramTemplateVariables("{order_number} {Order_Number} {unknown} {bad-tag}"), ["unknown", "bad-tag"])
+  assert.equal(renderTelegramOrderTemplate("Заказ {ORDER_NUMBER}: {missing}", { order_number: "RR-001" }), "Заказ RR-001: —")
+})
+
+test("product image gallery supports deleting all photos and validates safe unique images", () => {
+  assert.equal(productImageListSchema.safeParse([]).success, true)
+  assert.equal(productImageListSchema.safeParse([{ url: "/uploads/a.webp", alt: "Фото" }]).success, true)
+  assert.equal(productImageListSchema.safeParse([{ url: "/uploads/../secret.webp", alt: "Фото" }]).success, false)
+  assert.equal(productImageListSchema.safeParse([{ url: "/uploads/a.webp", alt: "Фото" }, { url: "/uploads/a.webp", alt: "Дубликат" }]).success, false)
+  assert.equal(productImageListSchema.safeParse(Array.from({ length: 9 }, (_, i) => ({ url: `/uploads/${i}.webp`, alt: `Фото ${i}` }))).success, false)
 })

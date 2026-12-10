@@ -3,6 +3,7 @@ import { decryptIntegrationSecret, getIntegrationConfig } from "@/lib/integratio
 import { MaxApiError, sendMaxText } from "@/lib/max-bot"
 import { renderOrderMessage, sendTelegramText, TelegramApiError, TelegramTransportError } from "@/lib/telegram"
 import type { Prisma } from "@prisma/client"
+import { logAppEvent } from "@/lib/app-logger"
 
 export async function orderRecipients(tx: Prisma.TransactionClient) {
   const config = await tx.integrationSettings.findUnique({ where: { id: "default" } })
@@ -68,7 +69,44 @@ async function deliver(id: string) {
 }
 
 export async function dispatchNotifications(orderId?: string) {
-  if (!orderId) await prisma.notificationDelivery.updateMany({ where: { status: "sending", nextAttempt: { lt: new Date() } }, data: { status: "unknown", error: "Отправка прервана, проверьте чат перед повтором" } })
-  const jobs = await prisma.notificationDelivery.findMany({ where: { orderId, status: "pending", nextAttempt: { lte: new Date() } }, orderBy: { nextAttempt: "asc" }, take: 8, select: { id: true } })
-  await Promise.all(jobs.map(job => deliver(job.id)))
+  const stale = await prisma.notificationDelivery.updateMany({
+    where: { ...(orderId ? { orderId } : {}), status: "sending", nextAttempt: { lt: new Date() } },
+    data: { status: "unknown", error: "Отправка прервана или не подтвердилась. Проверьте чат перед повтором." },
+  })
+  if (stale.count) {
+    await logAppEvent({
+      level: "WARN",
+      category: "notifications",
+      event: "notification.stale_delivery",
+      message: "A notification delivery remained in sending state past its safety timeout.",
+      metadata: { count: stale.count },
+    })
+  }
+
+  // Process in small concurrent batches. The persistent worker drains further batches.
+  const maxJobsPerRun = 64
+  let processed = 0
+  while (processed < maxJobsPerRun) {
+    const jobs = await prisma.notificationDelivery.findMany({
+      where: { ...(orderId ? { orderId } : {}), status: "pending", nextAttempt: { lte: new Date() } },
+      orderBy: [{ nextAttempt: "asc" }, { id: "asc" }],
+      take: Math.min(8, maxJobsPerRun - processed),
+      select: { id: true },
+    })
+    if (!jobs.length) break
+
+    const results = await Promise.allSettled(jobs.map(job => deliver(job.id)))
+    processed += jobs.length
+    const rejected = results.filter(result => result.status === "rejected").length
+    if (rejected) {
+      await logAppEvent({
+        level: "ERROR",
+        category: "notifications",
+        event: "notification.dispatch_batch_failed",
+        message: "Some notification delivery jobs could not be processed because of an internal error.",
+        metadata: { batchSize: jobs.length, rejectedCount: rejected },
+      })
+      break
+    }
+  }
 }

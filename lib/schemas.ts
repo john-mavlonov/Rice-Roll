@@ -95,6 +95,23 @@ export const productFormSchema = z.object({
   images: z.string().optional().default("[]"),
 })
 
+// Список фотографий товара: до 8 локальных изображений. Пустой список допустим — витрина использует запасную обложку.
+export const productImageListSchema = z.array(z.object({
+  url: z.string()
+    .regex(/^\/(?:uploads|images)\/[A-Za-z0-9._/-]+$/)
+    .max(500)
+    .refine(value => !value.includes(".."), "Недопустимый путь изображения"),
+  alt: z.string().trim().min(1).max(180),
+})).max(8).superRefine((images, context) => {
+  const seen = new Set<string>()
+  images.forEach((image, index) => {
+    if (seen.has(image.url)) {
+      context.addIssue({ code: "custom", path: [index, "url"], message: "Одно изображение нельзя добавить дважды." })
+    }
+    seen.add(image.url)
+  })
+})
+
 // Схема формы категории
 export const categoryFormSchema = z.object({
   // Идентификатор (пусто при создании)
