@@ -414,8 +414,24 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
         {/* Шаг 3: оплата */}
         <section className="rounded-[1.5rem] border border-border/70 bg-card p-5 sm:p-7">
           <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Без онлайн-эквайринга</p></div></div>
-          {/* Для доставки выбора нет: только перевод; для самовывоза — перевод или наличные */}
-          {fulfillment === "DELIVERY" ? <div className="rounded-2xl bg-secondary/20 p-4"><p className="text-sm font-semibold">Перевод на карту или по QR</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Реквизиты появятся на следующем шаге. Сначала проверим ваш заказ.</p></div> : (
+          {/* Для доставки перевод показан как явно выбранный способ оплаты; для самовывоза доступны оба варианта. */}
+          {fulfillment === "DELIVERY" ? (
+            <div className="rounded-2xl border border-primary/30 bg-secondary/60 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <CheckCircle2 aria-hidden="true" className="size-5" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold">Перевод на карту или по QR</p>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">Единственный доступный способ оплаты для доставки.</p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">Выбрано</span>
+              </div>
+              <p className="mt-3 border-t border-border/60 pt-3 text-xs leading-5 text-muted-foreground">Реквизиты появятся на следующем шаге. Сначала проверим ваш заказ.</p>
+            </div>
+          ) : (
             <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="sr-only">Способ оплаты</legend>
               <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "TRANSFER" ? "border-primary bg-primary/5" : "border-border"}`}><input type="radio" name="paymentMethod" value="TRANSFER" checked={paymentMethod === "TRANSFER"} onChange={() => setPaymentMethod("TRANSFER")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Перевод</span><span className="mt-1 block text-xs text-muted-foreground">Реквизиты после заказа</span></span></label>
               <label className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${paymentMethod === "CASH" ? "border-primary bg-primary/5" : "border-border"}`}><input type="radio" name="paymentMethod" value="CASH" checked={paymentMethod === "CASH"} onChange={() => setPaymentMethod("CASH")} className="mt-1 accent-[var(--store-primary)]" /><span><span className="block text-sm font-semibold">Наличные</span><span className="mt-1 block text-xs text-muted-foreground">При получении в ресторане</span></span></label>
