@@ -82,7 +82,7 @@ async function createProductExport(request: Request, selection: ExportSelection)
         }
 
         try {
-          const resolvedTarget = await realpath(target)
+          const resolvedTarget = await realpath(/*turbopackIgnore: true*/ target)
           const relative = path.relative(resolvedPublicRoot, resolvedTarget)
           if (relative.startsWith("..") || path.isAbsolute(relative)) {
             missingImages.add(product.id)

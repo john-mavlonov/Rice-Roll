@@ -10,6 +10,7 @@ services:
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost}
         # Можно переопределить в .env для сервера с другой памятью
         NEXT_BUILD_CPUS: ${NEXT_BUILD_CPUS:-1}
+        NODE_OPTIONS: ${BUILD_NODE_OPTIONS:---max-old-space-size=1024}
     env_file: .env
     environment:
       # База хранится в томе /data и переживает пересборку контейнера

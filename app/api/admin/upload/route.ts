@@ -105,7 +105,7 @@ export async function POST(request: Request) {
     // Случайное имя файла, чтобы нельзя было угадать адрес или перезаписать чужой файл
     const fileName = `${randomUUID()}.${extension}`
     // Записываем файл (флаг wx — не перезаписывать существующие)
-    await writeFile(path.join(uploadDirectory, fileName), output, { flag: "wx", mode: 0o644 })
+    await writeFile(path.join(/*turbopackIgnore: true*/ uploadDirectory, fileName), output, { flag: "wx", mode: 0o644 })
     // Возвращаем публичный адрес файла
     return NextResponse.json({ url: `${publicPrefix}/${fileName}` }, { status: 201, headers: { "Cache-Control": "no-store" } })
   } catch (error) {

@@ -29,10 +29,13 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 # Временная база только на время сборки, чтобы код не ругался на отсутствие DATABASE_URL
 ENV DATABASE_URL=file:/tmp/build.db
 ENV NEXT_TELEMETRY_DISABLED=1
-# Ограничиваем параллельность Next.js-сборки на серверах с небольшим объёмом памяти
+# Ограничиваем параллельность и память сборки для серверов с 2 ГБ RAM
 ARG NEXT_BUILD_CPUS=1
 ENV NEXT_BUILD_CPUS=$NEXT_BUILD_CPUS
-RUN pnpm build
+ARG NODE_OPTIONS="--max-old-space-size=1024"
+ENV NODE_OPTIONS=$NODE_OPTIONS
+ENV UV_THREADPOOL_SIZE=2
+RUN pnpm build:lowmem
 
 # ---------- Итоговый образ ----------
 FROM base AS runner

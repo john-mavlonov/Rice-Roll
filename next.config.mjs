@@ -1,12 +1,16 @@
 /** @type {import('next').NextConfig} */
 // Главный конфиг Next.js
 const nextBuildCpus = Number.parseInt(process.env.NEXT_BUILD_CPUS ?? "", 10)
-const buildWorkerConfig = Number.isSafeInteger(nextBuildCpus) && nextBuildCpus > 0
-  ? { experimental: { cpus: nextBuildCpus } }
-  : {}
+const hasCpuLimit = Number.isSafeInteger(nextBuildCpus) && nextBuildCpus > 0
 
 const nextConfig = {
-  ...buildWorkerConfig,
+  // Снижаем потребление памяти при сборке и запуске на серверах с 2 ГБ RAM
+  productionBrowserSourceMaps: false,
+  experimental: {
+    webpackMemoryOptimizations: true,
+    preloadEntriesOnStart: false,
+    ...(hasCpuLimit ? { cpus: nextBuildCpus, workerThreads: false } : {}),
+  },
   // Скрываем заголовок X-Powered-By, чтобы не раскрывать технологию сервера
   poweredByHeader: false,
   // Настройки оптимизации изображений
