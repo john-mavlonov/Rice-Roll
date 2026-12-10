@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client"
 
-export const MENU_PRODUCT_SORT_KEYS = ["newest", "oldest", "price-asc", "price-desc", "popular", "orders", "rating"] as const
+export const MENU_PRODUCT_SORT_KEYS = ["newest", "oldest", "price-asc", "price-desc", "popular", "orders"] as const
 export const MENU_GLOBAL_SORT_KEYS = ["categories", ...MENU_PRODUCT_SORT_KEYS] as const
 
 export type MenuProductSort = (typeof MENU_PRODUCT_SORT_KEYS)[number]
@@ -18,7 +18,6 @@ export const MENU_PRODUCT_SORT_OPTIONS: { value: MenuProductSort; label: string 
   { value: "price-desc", label: "По убыванию цены" },
   { value: "popular", label: "По популярности" },
   { value: "orders", label: "По количеству заказов" },
-  { value: "rating", label: "По рейтингу" },
 ]
 
 export const MENU_GLOBAL_SORT_OPTIONS: { value: MenuGlobalSort; label: string }[] = [
@@ -99,8 +98,6 @@ export function getMenuProductOrderBy(sort: MenuProductSort): Prisma.ProductOrde
       return [{ isPopular: "desc" }, { createdAt: "desc" }, { id: "asc" }]
     case "orders":
       return [{ orderItems: { _count: "desc" } }, { createdAt: "desc" }, { id: "asc" }]
-    case "rating":
-      return [{ rating: "desc" }, { createdAt: "desc" }, { id: "asc" }]
     case "newest":
     default:
       return [{ createdAt: "desc" }, { id: "asc" }]

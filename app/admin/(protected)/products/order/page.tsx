@@ -38,7 +38,7 @@ export default async function AdminMenuDisplayOrderPage({ searchParams }: { sear
         initialCategorySorts={Object.fromEntries(orderedCategories.map((category) => [category.id, settings.categorySorts[category.id] ?? "newest"]))}
         initialGlobalSort={settings.globalSort}
       />
-      <p className="mt-5 flex items-center gap-2 text-xs leading-relaxed text-muted-foreground"><ListOrdered aria-hidden="true" />Стандартный порядок после сброса — сначала недавно добавленные товары. Рейтинг для сортировки задаётся в форме товара.</p>
+      <p className="mt-5 flex items-center gap-2 text-xs leading-relaxed text-muted-foreground"><ListOrdered aria-hidden="true" />Стандартный порядок после сброса — сначала недавно добавленные товары.</p>
     </div>
   )
 }

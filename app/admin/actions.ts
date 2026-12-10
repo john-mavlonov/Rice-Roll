@@ -230,8 +230,6 @@ export async function saveProductAction(formData: FormData) {
     price: field(formData, "price"),
     // Старая цена
     oldPrice: field(formData, "oldPrice"),
-    // Администраторская оценка для сортировки
-    rating: field(formData, "rating") || "0",
     // Категория
     categoryId: field(formData, "categoryId"),
     // Статус
@@ -244,7 +242,7 @@ export async function saveProductAction(formData: FormData) {
     images: field(formData, "images"),
   })
   // Если данные неверные — возвращаем на список с ошибкой
-  if (!parsed.success) return redirectAdminAction("/admin/products?error=check-fields")
+  if (!parsed.success) return { field: String(parsed.error.issues[0]?.path[0] ?? ""), error: parsed.error.issues[0]?.message ?? "Проверьте поля" }
 
   // Список фотографий
   let images: z.infer<typeof imageListSchema>
@@ -253,18 +251,18 @@ export async function saveProductAction(formData: FormData) {
     images = imageListSchema.parse(JSON.parse(parsed.data.images))
   } catch {
     // Нужна хотя бы одна корректная фотография
-    return redirectAdminAction("/admin/products?error=add-image")
+    return { field: "images", error: "Добавьте хотя бы одну загруженную фотографию." }
   }
   // Цена как Decimal
   const price = decimal(parsed.data.price)
   // Старая цена как Decimal или пусто
   const oldPrice = parsed.data.oldPrice ? decimal(parsed.data.oldPrice) : null
   // Старая цена должна быть больше новой
-  if (oldPrice && oldPrice.lessThanOrEqualTo(price)) return redirectAdminAction("/admin/products?error=old-price")
+  if (oldPrice && oldPrice.lessThanOrEqualTo(price)) return { field: "oldPrice", error: "Старая цена должна быть выше текущей." }
   // Проверяем, что категория существует
   const category = await prisma.category.findUnique({ where: { id: parsed.data.categoryId }, select: { id: true } })
   // Если категории нет — ошибка
-  if (!category) return redirectAdminAction("/admin/products?error=category")
+  if (!category) return { field: "categoryId", error: "Выберите существующую категорию." }
 
   // Идентификатор (если редактируем)
   const id = parsed.data.id || undefined
@@ -285,7 +283,6 @@ export async function saveProductAction(formData: FormData) {
     pieces: parsed.data.pieces ? Number.parseInt(parsed.data.pieces, 10) : null,
     price,
     oldPrice,
-    rating: decimal(parsed.data.rating),
     status: parsed.data.status,
     // Флажки переводим в true/false
     isNew: parsed.data.isNew === "on",
@@ -297,16 +294,19 @@ export async function saveProductAction(formData: FormData) {
   // Сохраняем товар и фото одной транзакцией (всё или ничего)
   await prisma.$transaction(async (tx) => {
     // Идентификатор товара
+    const pickup = await tx.deliverySettings.findUnique({ where: { id: "default" }, select: { pickupEnabled: true } })
+    const exclusion = (pickup?.pickupEnabled ?? true) && formData.has("pickupFieldPresent")
+      ? { excludeFromPickupDiscount: formData.get("excludeFromPickupDiscount") === "on" } : {}
     let productId = id
     // Если редактируем
     if (productId) {
       // Обновляем товар
-      await tx.product.update({ where: { id: productId }, data: productData })
+      await tx.product.update({ where: { id: productId }, data: { ...productData, ...exclusion } })
       // Удаляем старые фото, чтобы записать новые
       await tx.productImage.deleteMany({ where: { productId } })
     } else {
       // Создаём новый товар
-      const product = await tx.product.create({ data: productData, select: { id: true } })
+      const product = await tx.product.create({ data: { ...productData, ...exclusion }, select: { id: true } })
       // Запоминаем его идентификатор
       productId = product.id
     }
@@ -828,6 +828,20 @@ export async function updateWorkingHoursAction(formData: FormData) {
 }
 
 // Настройки интеграций: Telegram и Яндекс
+export async function saveOrderTemplateAction(formData: FormData) {
+  await requireAdmin()
+  const adminPath = await getAdminPath()
+  const template = rawField(formData, "telegramOrderTemplate")
+  if (!template.trim() || template.length > TELEGRAM_TEMPLATE_MAX_LENGTH) {
+    return redirectAdminAction(`${adminPath}/plugins/telegram?error=telegram-template`)
+  }
+  await prisma.integrationSettings.upsert({
+    where: { id: "default" }, create: { id: "default", telegramOrderTemplate: template }, update: { telegramOrderTemplate: template },
+  })
+  revalidatePath(`${adminPath}/plugins/telegram`)
+  return redirectAdminAction(`${adminPath}/plugins/telegram?saved=1`)
+}
+
 export async function updateIntegrationSettingsAction(formData: FormData) {
   // Только для администратора
   await requireAdmin()
@@ -842,7 +856,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const telegramWorkerUrl = field(formData, "telegramWorkerUrl")
   const telegramWorkerSecret = field(formData, "telegramWorkerSecret")
   // Шаблон сообщения (пробелы и переносы сохраняем)
-  const telegramOrderTemplate = rawField(formData, "telegramOrderTemplate")
+  const telegramOrderTemplate = formData.has("telegramOrderTemplate") ? rawField(formData, "telegramOrderTemplate") : undefined
   // Ключ Яндекса
   const yandexGeocoderApiKey = field(formData, "yandexGeocoderApiKey")
   // Флажок очистки сохранённого ключа Яндекса
@@ -864,7 +878,7 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
     }
   })()
   // Шаблон не пустой и не длиннее лимита
-  const validTelegramTemplate = Boolean(telegramOrderTemplate.trim()) && telegramOrderTemplate.length <= TELEGRAM_TEMPLATE_MAX_LENGTH
+  const validTelegramTemplate = telegramOrderTemplate === undefined || (Boolean(telegramOrderTemplate.trim()) && telegramOrderTemplate.length <= TELEGRAM_TEMPLATE_MAX_LENGTH)
   // Ключ Яндекса: допустимые символы и длина
   const validYandexKey = !yandexGeocoderApiKey || /^[A-Za-z0-9_-]{8,256}$/.test(yandexGeocoderApiKey)
   // Неверные значения интеграций

@@ -83,6 +83,7 @@ model Category {
 
 // Товар (блюдо)
 model Product {
+  excludeFromPickupDiscount Boolean @default(false)
   // Уникальный идентификатор
   id               String         @id @default(uuid())
   // Название
@@ -103,8 +104,6 @@ model Product {
   price            Decimal
   // Старая цена (для скидки)
   oldPrice         Decimal?
-  // Администраторская оценка для сортировки каталога
-  rating           Decimal        @default(0.00)
   // Статус товара
   status           ProductStatus  @default(ACTIVE)
   // Метка «Новинка»
@@ -503,6 +502,9 @@ model PaymentSettings {
 
 // Настройки интеграций (одна запись с id = "default")
 model IntegrationSettings {
+  maxTokenEncrypted String?
+  maxBotId String?
+  maxEnabled Boolean @default(false)
   // Идентификатор единственной записи
   id                                String   @id @default("default")
   // Токен Telegram-бота в зашифрованном виде
@@ -529,6 +531,7 @@ model IntegrationSettings {
 
 // Заказ клиента
 model Order {
+  deliveries NotificationDelivery[]
   // Уникальный идентификатор
   id                        String            @id @default(uuid())
   // Читаемый номер заказа (уникальный)
@@ -664,4 +667,32 @@ model CustomerDataCookiePlugin {
   saveFulfillment  Boolean  @default(true)
   cookieMaxAgeDays Int?     @default(30)
   updatedAt        DateTime @updatedAt
+}
+
+model MaxRecipient {
+  id String @id @default(cuid())
+  botId String
+  chatId String
+  title String
+  selected Boolean @default(false)
+  available Boolean @default(true)
+  lastEvent BigInt @default(0)
+  @@unique([botId, chatId])
+}
+
+model NotificationDelivery {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  channel String
+  target String
+  label String
+  botId String?
+  status String @default("pending")
+  attempts Int @default(0)
+  nextAttempt DateTime @default(now())
+  messageId String?
+  error String?
+  @@unique([orderId, channel, target])
+  @@index([status, nextAttempt])
 }

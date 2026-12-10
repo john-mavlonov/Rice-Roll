@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Pencil, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +25,7 @@ type AdminFormDialogProps = {
 
 export function AdminFormDialog({ mode, title, description, triggerLabel, children, headerPosition = "sticky", overlayClassName }: AdminFormDialogProps) {
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
+  const content = useRef<HTMLDivElement>(null)
   const isCreate = mode === "create"
   const headerPositionClass = headerPosition === "relative" ? "relative" : "sticky top-0"
 
@@ -33,7 +34,10 @@ export function AdminFormDialog({ mode, title, description, triggerLabel, childr
   }, [])
 
   return (
-    <Dialog>
+    <Dialog onOpenChange={(open, details) => {
+      if (!open && content.current?.querySelector('[data-upload-blocked="true"]') &&
+        !window.confirm("Загрузка фото не завершена. Закрыть форму и потерять изменения?")) details.cancel()
+    }}>
       <DialogTrigger
         render={
           <Button
@@ -57,7 +61,7 @@ export function AdminFormDialog({ mode, title, description, triggerLabel, childr
             <X aria-hidden="true" />
           </DialogClose>
         </DialogHeader>
-        <div className="bg-card px-5 py-5 sm:px-7 sm:py-6">{children}</div>
+        <div ref={content} className="bg-card px-5 py-5 sm:px-7 sm:py-6">{children}</div>
       </DialogContent>
     </Dialog>
   )

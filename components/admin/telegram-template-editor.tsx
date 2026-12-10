@@ -19,27 +19,12 @@ import {
   TELEGRAM_TEMPLATE_MAX_LENGTH,
   TELEGRAM_TEMPLATE_VARIABLES,
   renderTelegramOrderTemplate,
-  type TelegramOrderTemplateValues,
+  previewValues,
 } from "@/lib/telegram-template"
 import { getOrderNumberPrefix } from "@/lib/brand"
 
 // Примерные данные заказа для предпросмотра сообщения
-const previewValues: TelegramOrderTemplateValues = {
-  order_number: "STORE-261102-AB12CD34EF",
-  customer_name: "Анастасия",
-  phone: "+7 900 123-45-67",
-  products: "• Филадельфия классическая × 2 — 1 280 ₽\n• Мисо-суп × 1 — 290 ₽",
-  subtotal: "1 570 ₽",
-  delivery_price: "250 ₽",
-  total_price: "1 820 ₽",
-  address: "ул. Ленина, 24, кв. 8",
-  payment_method: "Перевод",
-  fulfillment: "Доставка",
-  comment: "Позвонить за 10 минут",
-  distance: "3,4 км",
-  out_of_zone: "Нет",
-  preorder: "Да, 8 нояб. 2026 г., 18:00",
-}
+
 
 // Редактор шаблона уведомления о заказе с подсказками и предпросмотром
 export function TelegramTemplateEditor({ initialTemplate, storeName }: { initialTemplate: string; storeName: string }) {
@@ -141,7 +126,7 @@ export function TelegramTemplateEditor({ initialTemplate, storeName }: { initial
         </Button>
         {/* Предпросмотр: шаблон с подставленными примерными данными */}
         {previewVisible && (
-          <pre id="telegram-template-preview" aria-label="Пример уведомления в Telegram" className="max-h-96 w-full overflow-auto whitespace-pre-wrap break-words rounded-2xl border border-border bg-background p-4 text-sm leading-6">
+          <pre id="telegram-template-preview" aria-label="Пример уведомления о заказе" className="max-h-96 w-full overflow-auto whitespace-pre-wrap break-words rounded-2xl border border-border bg-background p-4 text-sm leading-6">
             {preview}
           </pre>
         )}

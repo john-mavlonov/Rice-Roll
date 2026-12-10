@@ -8,6 +8,8 @@ const uuid = z.string().uuid()
 export const orderSchema = z.object({
   // Ключ идемпотентности: защищает от двойной отправки заказа
   idempotencyKey: uuid,
+  expectedSubtotalCents: z.number().int().nonnegative().optional(),
+  expectedDiscountCents: z.number().int().nonnegative().optional(),
   // Имя клиента: от 2 до 100 символов
   customerName: z.string().trim().min(2, "Укажите имя").max(100),
   // Телефон: 10–32 символа и допустимые символы
@@ -78,9 +80,7 @@ export const productFormSchema = z.object({
   // Цена: до 8 цифр и 2 знаков копеек
   price: z.string().regex(/^\d{1,8}(?:[.,]\d{1,2})?$/, "Введите цену до копеек"),
   // Старая цена для скидки
-  oldPrice: z.string().optional().default(""),
-  // Администраторская оценка для сортировки меню
-  rating: z.string().regex(/^(?:[0-4](?:[.,]\\d)?|5(?:[.,]0)?)$/, "Рейтинг должен быть от 0 до 5").optional().default("0"),
+  oldPrice: z.string().regex(/^(?:\d{1,8}(?:[.,]\d{1,2})?)?$/, "Введите старую цену до копеек").optional().default(""),
   // Категория блюда
   categoryId: uuid,
   // Статус: в продаже, нет в наличии или скрыт

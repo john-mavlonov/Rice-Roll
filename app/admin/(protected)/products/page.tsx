@@ -48,9 +48,10 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   const requestedPageSize = Number.parseInt(params.perPage ?? "20", 10)
   const pageSize = ([10, 20, 50, 100] as const).find((size) => size === requestedPageSize) ?? 20
   const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
-  const [categories, totalCatalogCount] = await Promise.all([
+  const [categories, totalCatalogCount, pickup] = await Promise.all([
     prisma.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, _count: { select: { products: true } } } }),
     prisma.product.count(),
+    prisma.deliverySettings.findUnique({ where: { id: "default" }, select: { pickupEnabled: true } }),
   ])
 
   let count = query ? 0 : totalCatalogCount
@@ -82,7 +83,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   }
 
   // Приводим данные текущей страницы к формату карточки (цены — строкой)
-  const products: (ProductCardData & { rating: string })[] = rows.map((product) => ({
+  const products: (ProductCardData & { excludeFromPickupDiscount: boolean })[] = rows.map((product) => ({
     id: product.id,
     name: product.name,
     slug: product.slug,
@@ -93,7 +94,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
     pieces: product.pieces,
     price: product.price.toString(),
     oldPrice: product.oldPrice?.toString() ?? null,
-    rating: product.rating.toString(),
+    excludeFromPickupDiscount: product.excludeFromPickupDiscount,
     status: product.status,
     isNew: product.isNew,
     isPopular: product.isPopular,
@@ -121,7 +122,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <ProductTransferPanel productCount={totalCatalogCount} categories={categories.map(({ id, name, _count }) => ({ id, name, productCount: _count.products }))} />
           {categories.length ? (
             <AdminFormDialog mode="create" title="Новый товар" description="Добавьте блюдо в меню. Все поля можно изменить позже." triggerLabel="Добавить товар" headerPosition="relative">
-              <ProductForm categories={categories} />
+              <ProductForm pickupEnabled={pickup?.pickupEnabled ?? true} categories={categories} />
             </AdminFormDialog>
           ) : (
             <Button nativeButton={false} render={<Link href={`${adminPath}/categories`} />} className="rounded-full"><FolderPlus data-icon="inline-start" aria-hidden="true" />Создать категорию</Button>
@@ -156,7 +157,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
               <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
                 <Link href={`/product/${product.slug}`} target="_blank" className="rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-secondary-foreground">Открыть</Link>
                 <AdminFormDialog mode="edit" title={product.name} description="Обновите карточку блюда, состав, изображения или статус." triggerLabel="Редактировать">
-                  <ProductForm product={product} categories={categories} />
+                  <ProductForm pickupEnabled={pickup?.pickupEnabled ?? true} product={product} categories={categories} />
                 </AdminFormDialog>
                 <ConfirmActionForm
                   action={deleteProductAction}

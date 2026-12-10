@@ -36,6 +36,8 @@ RUN pnpm build
 
 # ---------- Итоговый образ ----------
 FROM base AS runner
+COPY deploy/certs/russian-trusted-root.pem /app/certs/max-root.pem
+ENV NODE_EXTRA_CA_CERTS=/app/certs/max-root.pem
 ENV NODE_ENV=production \
   NEXT_TELEMETRY_DISABLED=1 \
   HOSTNAME=0.0.0.0 \

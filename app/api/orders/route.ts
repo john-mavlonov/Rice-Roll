@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto"
 // Префикс нового заказа из текущего названия магазина
 import { getOrderNumberPrefix } from "@/lib/brand"
 // Хелпер для JSON-ответов
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 // Prisma (для Decimal и ошибок) и тип Prisma под псевдонимом
 import { Prisma, type Prisma as PrismaTypes } from "@prisma/client"
 // Клиент базы и проверка, что база настроена
@@ -17,7 +17,7 @@ import { getYandexGeocoderApiKey } from "@/lib/integrations"
 // Перевод между рублями и копейками
 import { formatPrice, fromCents, toCents } from "@/lib/format"
 // Расчёт стоимости доставки
-import { calculatePickupDiscountCents, quoteDelivery } from "@/lib/delivery"
+import { priceCart, quoteDelivery } from "@/lib/delivery"
 import { persistCustomerDataProfile } from "@/lib/customer-data-cookie"
 // Запись событий в журнал
 import { logAppEvent } from "@/lib/app-logger"
@@ -26,7 +26,7 @@ import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit"
 // Определение, открыт ли ресторан сейчас
 import { getRestaurantStatus, resolvePreorderDateTime } from "@/lib/schedule"
 // Отправка заказа в Telegram
-import { sendTelegramOrder } from "@/lib/telegram"
+import { dispatchNotifications, orderRecipients } from "@/lib/order-notifications"
 
 // Нужен Node.js (работа с базой и crypto)
 export const runtime = "nodejs"
@@ -157,11 +157,14 @@ export async function POST(request: Request) {
     if (products.length !== productIds.length) return errorResponse("Некоторые блюда больше недоступны. Обновите меню и корзину.", 409)
 
     // Сумма товаров в копейках (чтобы избежать ошибок округления)
-    let subtotalCents = 0
-    // Суммируем цена × количество
-    for (const product of products) subtotalCents += toCents(product.price) * (uniqueItems.get(product.id) ?? 0)
-    // Процент скидки берём из базы, клиент не может назначить его самостоятельно
-    const discountCents = input.fulfillment === "PICKUP" ? calculatePickupDiscountCents(subtotalCents, delivery.pickupDiscountPercent) : 0
+    const { subtotalCents, discountCents } = priceCart(
+      products.map(product => ({ ...product, quantity: uniqueItems.get(product.id)! })),
+      input.fulfillment === "PICKUP" ? delivery.pickupDiscountPercent : 0,
+    )
+    if ((input.expectedSubtotalCents !== undefined && input.expectedSubtotalCents !== subtotalCents) ||
+        (input.expectedDiscountCents !== undefined && input.expectedDiscountCents !== discountCents)) {
+      return errorResponse("Цены или скидка изменились. Проверьте обновлённый итог и подтвердите заказ.", 409)
+    }
     // Расстояние до клиента (если удалось определить)
     let distanceKm: number | null = null
     // Вне зоны доставки ли адрес
@@ -279,7 +282,10 @@ export async function POST(request: Request) {
     // Сохраняем в базу
     try {
       // Создаём заказ вместе с позициями
-      order = await prisma.order.create({ data: orderData, include: orderWithItems })
+      order = await prisma.$transaction(async tx => {
+        const recipients = await orderRecipients(tx)
+        return tx.order.create({ data: { ...orderData, deliveries: { create: recipients } }, include: orderWithItems })
+      })
     } catch (error) {
       // P2002 — нарушение уникальности: параллельный дубль того же заказа
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -295,22 +301,7 @@ export async function POST(request: Request) {
     // Записываем создание заказа (без персональных данных)
     await logAppEvent({ level: "INFO", category: "orders", event: "order.created", message: "Order was saved.", route: "/api/orders", statusCode: 201, durationMs: Date.now() - startedAt, metadata: { fulfillment: order.fulfillment, itemCount: order.items.length, verificationStatus: order.addressVerificationStatus } })
 
-    // Уведомляем владельца в Telegram
-    try {
-      // Отправляем сообщение, если Telegram настроен и уведомления включены
-      const notificationSent = await sendTelegramOrder(order)
-      if (notificationSent) {
-        // Отмечаем в заказе время отправки
-        await prisma.order.update({ where: { id: order.id }, data: { telegramSentAt: new Date(), telegramError: null } })
-        // Записываем успех
-        await logAppEvent({ level: "INFO", category: "notifications", event: "telegram.order_sent", message: "Order notification was sent to Telegram.", route: "/api/orders", statusCode: 200 })
-      }
-    } catch (error) {
-      // Заказ уже сохранён, поэтому сбой Telegram не ломает оформление
-      await logAppEvent({ level: "WARN", category: "notifications", event: "telegram.order_failed", message: "Order was saved, but its Telegram notification failed.", route: "/api/orders", statusCode: error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 502, metadata: { errorType: error instanceof Error ? error.name : "UnknownError" } })
-      // Сохраняем в заказе пометку об ошибке отправки
-      await prisma.order.update({ where: { id: order.id }, data: { telegramError: "Не удалось отправить уведомление в Telegram." } }).catch(() => undefined)
-    }
+    after(() => dispatchNotifications(order.id))
 
     // Возвращаем клиенту номер и сумму заказа
     return NextResponse.json({ orderNumber: order.orderNumber, total: order.total.toString(), outOfZone: order.outOfZone, addressVerificationStatus: order.addressVerificationStatus, scheduledFor: order.scheduledFor?.toISOString() ?? null }, { status: 201, headers: { "Cache-Control": "no-store" } })

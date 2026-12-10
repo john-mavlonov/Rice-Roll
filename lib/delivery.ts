@@ -41,3 +41,14 @@ export function quoteDelivery(input: {
 
   return { inZone, feeCents, freeDeliveryByThreshold, remainingToFreeCents, belowMinimumDeliveryOrder, remainingToMinimumCents }
 }
+
+export function priceCart(lines: { price: Parameters<typeof toCents>[0]; quantity: number; excludeFromPickupDiscount: boolean }[], percent: number) {
+  let subtotalCents = 0
+  let eligibleCents = 0
+  for (const line of lines) {
+    const amount = toCents(line.price) * line.quantity
+    subtotalCents += amount
+    if (!line.excludeFromPickupDiscount) eligibleCents += amount
+  }
+  return { subtotalCents, discountCents: calculatePickupDiscountCents(eligibleCents, percent) }
+}

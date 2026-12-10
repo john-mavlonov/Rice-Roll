@@ -138,7 +138,7 @@ async function uploadFavicon(file: File) {
 }
 
 // Галерея фотографий товара: до 8 штук, первая — обложка
-export function ImageGalleryField({ initialImages, productName }: { initialImages: ImageEntry[]; productName: string }) {
+export function ImageGalleryField({ initialImages, productName, onBlocked }: { onBlocked?: (blocked: boolean) => void; initialImages: ImageEntry[]; productName: string }) {
   // Текущий список фото
   const [images, setImages] = useState(initialImages)
   // Идёт ли загрузка
@@ -146,30 +146,33 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
   // Текст ошибки загрузки
   const [error, setError] = useState("")
 
-  // Обработка выбора файлов
-  const handleFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget
-    const files = Array.from(input.files ?? [])
-    // Сбрасываем поле, чтобы можно было выбрать тот же файл снова
-    input.value = ""
-    if (!files.length) return
+  const [remainingFiles, setRemainingFiles] = useState<File[]>([])
+
+  async function uploadFiles(files: File[]) {
+    onBlocked?.(true)
     setPending(true)
     setError("")
+    let completed = 0
     try {
-      // Сколько ещё фото можно добавить (максимум 8)
-      const remaining = Math.max(0, 8 - images.length)
-      if (!remaining) throw new Error("Можно добавить не более 8 изображений")
-      // Загружаем по одному, чтобы не перегружать обработку изображений на сервере
-      for (const file of files.slice(0, remaining)) {
+      for (const file of files) {
         const url = await uploadAdminImage(file)
-        setImages((current) => [...current, { url, alt: `${productName || "Блюдо"} — фото ${current.length + 1}` }].slice(0, 8))
+        setImages(current => [...current, { url, alt: `${productName || "Блюдо"} — фото ${current.length + 1}` }])
+        completed++
       }
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Не удалось загрузить изображение")
+      setRemainingFiles([])
+      onBlocked?.(false)
+    } catch (cause) {
+      setRemainingFiles(files.slice(completed))
+      setError(cause instanceof Error ? cause.message : "Не удалось загрузить фото")
     } finally {
-      // В любом случае снимаем индикатор загрузки
       setPending(false)
     }
+  }
+
+  const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []).slice(0, 8 - images.length)
+    event.currentTarget.value = ""
+    if (files.length) void uploadFiles(files)
   }
 
   return (
@@ -189,13 +192,22 @@ export function ImageGalleryField({ initialImages, productName }: { initialImage
         {/* Плитка «Добавить фото» пока не набрано 8 штук */}
         {images.length < 8 && <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-secondary/20 text-center text-[11px] text-muted-foreground transition hover:bg-muted">
           {/* Скрытое поле выбора файлов; можно выбрать несколько */}
-          <Input type="file" accept={IMAGE_INPUT_ACCEPT} multiple disabled={pending} onChange={handleFiles} className="sr-only" aria-label="Загрузить изображения товара" />
+          <Input type="file" accept={IMAGE_INPUT_ACCEPT} multiple disabled={pending || remainingFiles.length > 0} onChange={handleFiles} className="sr-only" aria-label="Загрузить изображения товара" />
           {pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImagePlus aria-hidden="true" />}
           <span>{pending ? "Загружаем…" : "Добавить фото"}</span>
         </label>}
       </div>
       {/* Подсказка по форматам и размеру */}
       <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP, AVIF или HEIC, исходный файл до 16 МБ. Фото с телефона автоматически уменьшаются и конвертируются в WebP.</p>
+      {remainingFiles.length > 0 && !pending && <div className="flex items-center gap-2 text-sm">
+        <span>{remainingFiles[0].name}</span>
+        <Button type="button" variant="outline" onClick={() => uploadFiles(remainingFiles)}>Повторить</Button>
+        <Button type="button" variant="ghost" onClick={() => {
+          const rest = remainingFiles.slice(1)
+          if (rest.length) void uploadFiles(rest)
+          else { setRemainingFiles([]); setError(""); onBlocked?.(false) }
+        }}>Убрать файл</Button>
+      </div>}
       {/* Ошибка загрузки */}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>

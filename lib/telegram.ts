@@ -6,7 +6,7 @@ import { formatPrice } from "@/lib/format"
 import { getIntegrationConfig, type IntegrationConfig } from "@/lib/integrations"
 import { getStoreContext } from "@/lib/storefront"
 // Шаблон сообщения и функция подстановки значений
-import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
+import { DEFAULT_TELEGRAM_ORDER_TEMPLATE, previewValues, renderTelegramOrderTemplate, type TelegramOrderTemplateValues } from "@/lib/telegram-template"
 
 // Какие связанные данные подгружать вместе с заказом: позиции, отсортированные по названию
 const orderWithItems = {
@@ -32,11 +32,12 @@ type TelegramApiResponse = {
   ok?: boolean
   description?: string
   error_code?: number
-  result?: { username?: string; first_name?: string }
+  parameters?: { retry_after?: number }
+  result?: { message_id?: number; username?: string; first_name?: string }
 }
 
 export class TelegramApiError extends Error {
-  constructor(readonly telegramStatusCode: number, message: string) {
+  constructor(readonly telegramStatusCode: number, message: string, readonly retryAfter?: number) {
     super(message)
     this.name = "TelegramApiError"
   }
@@ -96,14 +97,14 @@ async function telegramRequest<T extends TelegramApiResponse>(config: TelegramCo
       signal: AbortSignal.timeout(viaWorker ? 12000 : 8000),
     })
   } catch (error) {
-    throw new TelegramTransportError(config.transport, error instanceof Error ? error.name : "UnknownError")
+    throw new TelegramTransportError(config.transport, error instanceof TypeError && error.cause && typeof error.cause === "object" && "code" in error.cause ? String(error.cause.code) : error instanceof Error ? error.name : "UnknownError")
   }
 
   const data = await response.json().catch(() => null) as T | null
   if (!response.ok || !data?.ok) {
     const statusCode = typeof data?.error_code === "number" ? data.error_code : response.status
     const description = data?.description?.replaceAll(config.token, "[токен скрыт]").trim()
-    throw new TelegramApiError(statusCode, description || `HTTP ${response.status}`)
+    throw new TelegramApiError(statusCode, description || `HTTP ${response.status}`, data?.parameters?.retry_after)
   }
   return data
 }
@@ -126,11 +127,7 @@ export async function testTelegramConnection() {
 }
 
 // Отправляет уведомление о новом заказе в Telegram
-export async function sendTelegramOrder(order: OrderForNotification) {
-  const config = await telegramConfig()
-  if (!config || !config.orderNotificationsEnabled) return false
-  const { settings } = await getStoreContext()
-
+export function renderOrderMessage(order: OrderForNotification, template: string, timeZone: string) {
   // Готовим значения для переменных шаблона
   const values: TelegramOrderTemplateValues = {
     // Номер заказа
@@ -158,7 +155,7 @@ export async function sendTelegramOrder(order: OrderForNotification) {
     // Понятное название способа получения
     fulfillment: order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз",
     // Предзаказ с датой и временем в часовом поясе магазина
-    preorder: order.scheduledFor ? `Да, ${new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: settings.timeZone }).format(order.scheduledFor)}` : "Нет",
+    preorder: order.scheduledFor ? `Да, ${new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone }).format(order.scheduledFor)}` : "Нет",
     // Комментарий или прочерк
     comment: order.comment?.trim() || "—",
     // Расстояние в километрах, если оно рассчитано
@@ -169,7 +166,7 @@ export async function sendTelegramOrder(order: OrderForNotification) {
     out_of_zone: order.outOfZone ? "Да — адрес за пределами обычной зоны доставки" : "Нет",
   }
   // Подставляем значения в шаблон
-  const rendered = renderTelegramOrderTemplate(config.orderTemplate || DEFAULT_TELEGRAM_ORDER_TEMPLATE, values).trim()
+  const rendered = renderTelegramOrderTemplate(template || DEFAULT_TELEGRAM_ORDER_TEMPLATE, values).trim()
   // Пустое сообщение отправлять нельзя
   if (!rendered) throw new Error("Telegram order template produced an empty message")
   // Если адрес не удалось проверить автоматически — добавляем предупреждение
@@ -177,17 +174,24 @@ export async function sendTelegramOrder(order: OrderForNotification) {
     ? "\n\nАдрес не проверен автоматически — требуется ручная проверка."
     : ""
   // Обрезаем текст до лимита Telegram (4096 символов)
-  const text = Array.from(`${rendered}${manualReviewNote}`).slice(0, 4096).join("")
+  const message = rendered + manualReviewNote
+  if (message.length <= 4096) return message
+  const summary = `\n…\nТовары: ${values.subtotal} · Скидка: ${values.pickup_discount} · Итого: ${values.total_price}${manualReviewNote}`
+  return message.slice(0, 4096 - summary.length).replace(/[\uD800-\uDBFF]$/, "") + summary
+}
 
-  // Отправляем сообщение в чат
-  await telegramRequest<TelegramApiResponse>(config, "sendMessage", {
-    // Куда отправлять
-    chat_id: config.chatId,
-    // Что отправлять
-    text,
-    // Отключаем превью ссылок
-    disable_web_page_preview: true,
-  })
+export async function sendTelegramText(text: string, target: string) {
+  const config = await telegramConfig()
+  if (!config || !config.orderNotificationsEnabled || config.chatId !== target) throw new Error("Telegram отключён или адресат изменён")
+  const data = await telegramRequest(config, "sendMessage", { chat_id: target, text, disable_web_page_preview: true })
+  return data.result?.message_id?.toString() ?? null
+}
+
+export async function sendTelegramOrder(order: OrderForNotification) {
+  const config = await telegramConfig()
+  if (!config || !config.orderNotificationsEnabled) return false
+  const { settings } = await getStoreContext()
+  await sendTelegramText(renderOrderMessage(order, config.orderTemplate, settings.timeZone), config.chatId)
   return true
 }
 
@@ -197,15 +201,5 @@ export async function sendTelegramTestMessage() {
   const config = await telegramConfig()
   // Без настроек или при выключенном плагине отправлять нельзя
   if (!config || !config.orderNotificationsEnabled) throw new Error("Telegram notification plugin is disabled or not configured")
-  // Название магазина для тестового текста
-  const { settings } = await getStoreContext()
-  // Отправляем короткое тестовое сообщение
-  await telegramRequest<TelegramApiResponse>(config, "sendMessage", {
-    // Куда отправлять
-    chat_id: config.chatId,
-    // Текст проверки
-    text: `Проверка связи ${settings.name}: уведомления о заказах подключены.`,
-    // Отключаем превью ссылок
-    disable_web_page_preview: true,
-  })
+  await sendTelegramText(renderTelegramOrderTemplate(config.orderTemplate, previewValues), config.chatId)
 }

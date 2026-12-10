@@ -20,13 +20,13 @@ export default async function PluginsPage({ searchParams }: { searchParams: Sear
     getCustomerDataCookiePluginSettings(),
     getStoreContext(),
     getAdminPath(),
-    prisma.integrationSettings.findUnique({ where: { id: "default" }, select: { telegramOrderNotificationsEnabled: true } }),
+    prisma.integrationSettings.findUnique({ where: { id: "default" }, select: { telegramOrderNotificationsEnabled: true, maxEnabled: true } }),
   ])
   const plugins = [
     { id: "delivery", title: "Доставка", description: "Зона, фиксированная стоимость внутри радиуса и проверка адреса.", href: `${adminPath}/plugins/delivery`, enabled: context.delivery.deliveryEnabled, icon: MapPin, toggleAction: toggleDeliveryPluginAction },
     { id: "pickup", title: "Самовывоз", description: "Адрес ресторана для оформления, футера и ссылки на 2ГИС.", href: `${adminPath}/plugins/pickup`, enabled: context.delivery.pickupEnabled, icon: Store, toggleAction: togglePickupPluginAction },
     { id: "preorders", title: "Предзаказ", description: "Выбор покупателем даты и времени получения заказа.", href: `${adminPath}/plugins/preorders`, enabled: context.settings.preordersEnabled, icon: CalendarDays, toggleAction: togglePreordersPluginAction },
-    { id: "telegram", title: "Telegram", description: "Уведомления о новых заказах, шаблон сообщения и подключение бота.", href: `${adminPath}/plugins/telegram`, enabled: telegramSettings?.telegramOrderNotificationsEnabled ?? true, icon: Send, toggleAction: toggleTelegramPluginAction },
+    { id: "telegram", title: "Уведомления о заказах", description: "Уведомления о новых заказах, шаблон сообщения и подключение бота.", href: `${adminPath}/plugins/telegram`, enabled: (telegramSettings?.telegramOrderNotificationsEnabled ?? true) || Boolean(telegramSettings?.maxEnabled), icon: Send, toggleAction: toggleTelegramPluginAction },
     { id: "status-banner", title: "Плашка статуса", description: "Верхняя плашка со статусом ресторана, адресом и часами работы.", href: `${adminPath}/plugins/status-banner`, enabled: context.settings.statusBannerEnabled, icon: Clock3, toggleAction: toggleStatusBannerPluginAction },
     { id: "customer-data", title: "Данные покупателя", description: "Запоминает выбранные контактные поля и способ получения в зашифрованной cookie.", href: `${adminPath}/plugins/customer-data`, enabled: settings.enabled, icon: ShieldCheck, toggleAction: toggleCustomerDataCookiePluginAction },
   ]
@@ -67,7 +67,7 @@ export default async function PluginsPage({ searchParams }: { searchParams: Sear
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
                   <Link href={plugin.href} className={buttonVariants({ variant: "outline", size: "sm" })}>Настроить</Link>
-                  <ConfirmActionForm
+                  {plugin.id !== "telegram" && <ConfirmActionForm
                     action={plugin.toggleAction}
                     confirmation={plugin.enabled ? { title: `Отключить плагин «${plugin.title}»?`, description: "Покупатели перестанут пользоваться его функциями. Плагин можно будет включить снова.", confirmLabel: "Отключить" } : undefined}
                   >
@@ -75,7 +75,7 @@ export default async function PluginsPage({ searchParams }: { searchParams: Sear
                     <Button type="submit" size="sm" variant={plugin.enabled ? "secondary" : "default"} aria-label={`${plugin.enabled ? "Отключить" : "Включить"} плагин «${plugin.title}»`}>
                       <Power data-icon="inline-start" aria-hidden="true" />{plugin.enabled ? "Отключить" : "Включить"}
                     </Button>
-                  </ConfirmActionForm>
+                  </ConfirmActionForm>}
                 </div>
               </article>
             )

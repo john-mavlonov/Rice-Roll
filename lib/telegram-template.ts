@@ -71,3 +71,21 @@ export function renderTelegramOrderTemplate(template: string, values: TelegramOr
     return values[name as TelegramOrderTemplateVariable] ?? ""
   })
 }
+
+export const previewValues: TelegramOrderTemplateValues = {
+  order_number: "STORE-261102-AB12CD34EF",
+  customer_name: "Анастасия",
+  phone: "+7 900 123-45-67",
+  products: "• Филадельфия классическая × 2 — 1 280 ₽\n• Мисо-суп × 1 — 290 ₽",
+  pickup_discount: "—",
+  subtotal: "1 570 ₽",
+  delivery_price: "250 ₽",
+  total_price: "1 820 ₽",
+  address: "ул. Ленина, 24, кв. 8",
+  payment_method: "Перевод",
+  fulfillment: "Доставка",
+  comment: "Позвонить за 10 минут",
+  distance: "3,4 км",
+  out_of_zone: "Нет",
+  preorder: "Да, 8 нояб. 2026 г., 18:00",
+}

@@ -1,0 +1,100 @@
+"use server"
+
+import { requireAdmin } from "@/lib/admin-auth"
+import { prisma } from "@/lib/db"
+import { decryptIntegrationSecret, encryptIntegrationSecret, getIntegrationConfig } from "@/lib/integrations"
+import { applyMaxEvent } from "@/lib/max-events"
+import { maxRequest, sendMaxText } from "@/lib/max-bot"
+import { previewValues, renderTelegramOrderTemplate } from "@/lib/telegram-template"
+import { revalidatePath } from "next/cache"
+import { getAdminPath } from "@/lib/admin-path"
+import { dispatchNotifications } from "@/lib/order-notifications"
+
+async function maxConnection() {
+  const settings = await prisma.integrationSettings.findUnique({ where: { id: "default" } })
+  const token = decryptIntegrationSecret(settings?.maxTokenEncrypted)
+  if (!token || !settings?.maxBotId) throw new Error("Сначала подключите бота")
+  return { token, botId: settings.maxBotId }
+}
+
+export async function connectMax(token: string) {
+  await requireAdmin()
+  const key = token.trim() || (await maxConnection()).token
+  if (key.length > 1024) throw new Error("Некорректный токен")
+  const bot = await maxRequest<{ user_id: string; name?: string; first_name?: string }>(key, "/me")
+  if (!/^[0-9]+$/.test(bot.user_id)) throw new Error("MAX не вернул идентификатор бота")
+  const credentials = { maxTokenEncrypted: encryptIntegrationSecret(key), maxBotId: bot.user_id }
+  await prisma.$transaction(async tx => {
+    const current = await tx.integrationSettings.findUnique({ where: { id: "default" } })
+    if (current?.maxBotId !== bot.user_id) await tx.maxRecipient.updateMany({ where: { botId: bot.user_id }, data: { selected: false } })
+    await tx.integrationSettings.upsert({ where: { id: "default" }, create: { id: "default", ...credentials },
+      update: { ...credentials, ...(current?.maxBotId !== bot.user_id ? { maxEnabled: false } : {}) } })
+  })
+  revalidatePath(`${await getAdminPath()}/plugins/telegram`)
+  return `Подключён бот: ${bot.name || bot.first_name || bot.user_id}`
+}
+
+export async function discoverMaxGroup() {
+  await requireAdmin()
+  const { token, botId } = await maxConnection()
+  const started = Date.now()
+  type Update = { update_type: string; timestamp: number; chat_id: string; is_channel?: boolean }
+  let marker: string | null = null
+  let added = 0
+  do {
+    const params = new URLSearchParams({ timeout: "8", types: "bot_added,bot_removed" })
+    if (marker) params.set("marker", marker)
+    const result: { updates: Update[]; marker?: string } = await maxRequest(token, "/updates?" + params)
+    for (const event of result.updates) {
+      if (event.timestamp < started - 10000) continue
+      if (await applyMaxEvent(token, botId, event)) added++
+
+    }
+    marker = result.marker ?? null
+    if (added) break
+  } while (Date.now() - started < 40000)
+  revalidatePath(`${await getAdminPath()}/plugins/telegram`)
+  return added ? "Группа привязана. Проверьте тестовое сообщение." : "Группа не обнаружена. Запустите привязку и добавьте бота в группу."
+}
+
+export async function saveMaxRecipients(botId: string, ids: string[], enabled: boolean) {
+  await requireAdmin()
+  await prisma.$transaction(async tx => {
+    const changed = await tx.integrationSettings.updateMany({ where: { id: "default", maxBotId: botId }, data: { maxEnabled: enabled } })
+    if (!changed.count) throw new Error("Бот изменился. Обновите страницу.")
+    await tx.maxRecipient.updateMany({ where: { botId }, data: { selected: false } })
+    await tx.maxRecipient.updateMany({ where: { botId, id: { in: ids }, available: true }, data: { selected: true } })
+  })
+  revalidatePath(`${await getAdminPath()}/plugins/telegram`)
+  return "Получатели сохранены"
+}
+
+export async function testMaxGroup(id: string) {
+  await requireAdmin()
+  const { token, botId } = await maxConnection()
+  const group = await prisma.maxRecipient.findFirstOrThrow({ where: { id, botId } })
+  const { telegramOrderTemplate } = await getIntegrationConfig()
+  await sendMaxText(token, group.chatId, renderTelegramOrderTemplate(telegramOrderTemplate, previewValues))
+  return `Тестовый заказ отправлен: ${group.title}`
+}
+
+export async function retryDelivery(form: FormData) {
+  await requireAdmin()
+  const id = String(form.get("id"))
+  const job = await prisma.notificationDelivery.findUniqueOrThrow({ where: { id } })
+  await prisma.notificationDelivery.updateMany({ where: { id, status: { in: ["failed", "unknown"] } }, data: { status: "pending", nextAttempt: new Date(), error: null } })
+  await dispatchNotifications(job.orderId)
+  revalidatePath(`${await getAdminPath()}/orders`)
+}
+
+export async function subscribeMaxEvents() {
+  await requireAdmin()
+  const { token, botId } = await maxConnection()
+  const secret = process.env.MAX_WEBHOOK_SECRET
+  const url = new URL(`/api/max/events/${botId}`, process.env.NEXT_PUBLIC_SITE_URL)
+  if (url.protocol !== "https:" || !secret || !/^[a-zA-Z0-9-]{16,256}$/.test(secret)) {
+    throw new Error("Укажите публичный HTTPS-адрес сайта и секрет вебхука")
+  }
+  await maxRequest(token, "/subscriptions", { url: url.href, update_types: ["bot_added", "bot_removed"], secret })
+  return "Постоянное получение событий подключено"
+}

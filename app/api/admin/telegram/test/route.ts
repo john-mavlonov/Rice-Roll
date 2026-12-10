@@ -11,7 +11,7 @@ import { sendTelegramTestMessage, TelegramApiError, TelegramTransportError, test
 export const dynamic = "force-dynamic"
 
 // POST /api/admin/telegram/test — кнопка «Проверить Telegram» в админке
-export async function POST() {
+export async function POST(request: Request) {
   // Сначала убеждаемся, что пользователь — администратор
   try {
     // Бросает ошибку, если нет входа
@@ -32,6 +32,8 @@ export async function POST() {
       // Отвечаем 400 с подсказкой
       return NextResponse.json({ error: "Добавьте токен бота, chat ID и настройки выбранного способа отправки." }, { status: 400, headers: { "Cache-Control": "no-store" } })
     }
+
+    if (new URL(request.url).searchParams.get("mode") === "connection") return NextResponse.json(result.configured ? { ok: true, botName: result.botName } : { ok: false })
 
     if (!result.orderNotificationsEnabled) {
       await logAppEvent({ level: "WARN", category: "notifications", event: "telegram.test.plugin_disabled", message: "Telegram test requested while the plugin is disabled.", route: "/api/admin/telegram/test", statusCode: 409 })

@@ -1,3 +1,4 @@
+import { retryDelivery } from "@/app/admin/notification-actions"
 // Ссылки между страницами
 import Link from "next/link"
 // Типы Prisma для безопасных запросов
@@ -25,7 +26,7 @@ export const dynamic = "force-dynamic"
 // Параметры адреса: поиск, фильтры, страница и сообщения
 type SearchParams = Promise<{ q?: string; fulfillment?: string; notification?: string; page?: string; error?: string; saved?: string; deleted?: string }>
 // Загружаем заказы сразу с позициями, отсортированными по названию
-const orderInclude = { items: { orderBy: { productName: "asc" as const } } }
+const orderInclude = { deliveries: true, items: { orderBy: { productName: "asc" as const } } }
 // Тип заказа вместе с его позициями
 type AdminOrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>
 
@@ -47,9 +48,9 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   const filters: Prisma.OrderWhereInput[] = []
   if (fulfillment) filters.push({ fulfillment })
   // «Не отправлены»: нет времени отправки или есть ошибка
-  if (notification === "failed") filters.push({ OR: [{ telegramSentAt: null }, { telegramError: { not: null } }] })
+  if (notification === "failed") filters.push({ OR: [{ deliveries: { some: { status: { in: ["failed", "unknown"] } } } }, { deliveries: { none: {} }, telegramError: { not: null } }] })
   // «Отправлены»: есть время отправки и нет ошибки
-  if (notification === "sent") filters.push({ telegramSentAt: { not: null }, telegramError: null })
+  if (notification === "sent") filters.push({ OR: [{ deliveries: { some: {}, every: { status: "sent" } } }, { deliveries: { none: {} }, telegramSentAt: { not: null }, telegramError: null }] })
   // Итоговое условие запроса
   const where: Prisma.OrderWhereInput = filters.length ? { AND: filters } : {}
   // Заказы страницы и общее количество
@@ -110,7 +111,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         {/* Фильтр по способу получения */}
         <select name="fulfillment" defaultValue={fulfillment ?? ""} aria-label="Способ получения" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Все способы</option><option value="DELIVERY">Доставка</option><option value="PICKUP">Самовывоз</option></select>
         {/* Фильтр по статусу Telegram */}
-        <select name="notification" defaultValue={notification ?? ""} aria-label="Статус Telegram" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Все уведомления</option><option value="failed">Не отправлены</option><option value="sent">Отправлены</option></select>
+        <select name="notification" defaultValue={notification ?? ""} aria-label="Статус уведомлений" className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">Все уведомления</option><option value="failed">Не отправлены</option><option value="sent">Отправлены</option></select>
         <Button type="submit" className="rounded-full">Применить</Button>
       </form>
       {/* Сколько заказов найдено */}
@@ -119,7 +120,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         {/* Каждый заказ — раскрывающаяся карточка */}
         {orders.map((order) => <details key={order.id} className="group rounded-3xl border border-border/70 bg-card p-4 sm:p-5">
           {/* Заголовок карточки: номер, время, клиент, бейджи и сумма */}
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3"><div><span className="font-semibold">{order.orderNumber}</span><span className="ml-2 text-[11px] text-muted-foreground">{formatDateTime(order.createdAt, settings.timeZone)}</span><p className="mt-1 text-xs text-muted-foreground">{order.customerName} · {order.phone}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge>{order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <Badge variant="outline" className="border-accent text-foreground">Адрес вручную</Badge>}{order.scheduledFor && <Badge variant="outline">Предзаказ</Badge>}<Badge variant={order.telegramSentAt && !order.telegramError ? "secondary" : "outline"}>{order.telegramSentAt && !order.telegramError ? "Telegram отправлен" : "Telegram не отправлен"}</Badge><strong className="min-w-24 text-right text-sm">{formatPrice(order.total.toString())}</strong></div></summary>
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3"><div><span className="font-semibold">{order.orderNumber}</span><span className="ml-2 text-[11px] text-muted-foreground">{formatDateTime(order.createdAt, settings.timeZone)}</span><p className="mt-1 text-xs text-muted-foreground">{order.customerName} · {order.phone}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge>{order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <Badge variant="outline" className="border-accent text-foreground">Адрес вручную</Badge>}{order.scheduledFor && <Badge variant="outline">Предзаказ</Badge>}<Badge variant="outline">{order.deliveries.length ? `Отправлено: ${order.deliveries.filter(job => job.status === "sent").length}/${order.deliveries.length}` : order.telegramSentAt ? "Telegram отправлен" : order.telegramError ? "Ошибка Telegram" : "Без отправки"}</Badge><strong className="min-w-24 text-right text-sm">{formatPrice(order.total.toString())}</strong></div></summary>
           {/* Раскрытая часть: слева состав, справа контакты и действия */}
           <div className="mt-5 grid gap-5 border-t border-border/70 pt-5 lg:grid-cols-[1fr_280px]">
             {/* Состав заказа и итоги */}
@@ -127,7 +128,12 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
             {/* Контакты клиента, ошибка Telegram и кнопки действий */}
             <div className="space-y-3 rounded-2xl bg-secondary/20 p-4 text-xs"><p><span className="text-muted-foreground">Телефон: </span><a href={`tel:${order.phone}`} className="font-medium underline">{order.phone}</a></p>{order.address && <p><span className="text-muted-foreground">Адрес: </span>{order.address}</p>}{order.scheduledFor && <p><span className="text-muted-foreground">Предзаказ на: </span>{formatDateTime(order.scheduledFor, settings.timeZone)}</p>}{order.comment && <p><span className="text-muted-foreground">Комментарий: </span>{order.comment}</p>}{order.telegramError && <p role="status" className="text-destructive">{order.telegramError}</p>}
               {/* Повторить отправку в Telegram (если не ушло) и удалить заказ */}
-              <div className="flex flex-wrap gap-2">{(!order.telegramSentAt || order.telegramError) && <form action={retryTelegramAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="outline" className="rounded-full text-[10px]">Повторить Telegram</Button></form>}<form action={deleteOrderAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="ghost" className="rounded-full text-[10px] text-destructive hover:text-destructive">Удалить</Button></form></div>
+              {order.deliveries.map(job => <div className="flex flex-wrap items-center gap-2" key={job.id}>
+                <span>{job.channel} · {job.label} · {({ pending: "Ожидает", sending: "Отправляется", sent: "Доставлено", unknown: "Результат неизвестен — проверьте чат", failed: "Ошибка" } as Record<string, string>)[job.status]}</span>
+                {job.error && <span className="text-muted-foreground">{job.error}</span>}
+                {["unknown", "failed"].includes(job.status) && <form action={retryDelivery}><input type="hidden" name="id" value={job.id} /><Button variant="outline" size="sm">Повторить отправку</Button></form>}
+              </div>)}
+              <div className="flex flex-wrap gap-2">{(!order.deliveries.length && order.telegramError) && <form action={retryTelegramAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="outline" className="rounded-full text-[10px]">Повторить Telegram</Button></form>}<form action={deleteOrderAction}><input type="hidden" name="id" value={order.id} /><Button type="submit" size="sm" variant="ghost" className="rounded-full text-[10px] text-destructive hover:text-destructive">Удалить</Button></form></div>
             </div>
           </div>
         </details>)}
