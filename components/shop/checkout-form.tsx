@@ -416,14 +416,14 @@ export function CheckoutForm({ status, delivery, restaurantAddress, geocoderConf
           <div className="mb-5 flex items-start gap-3"><span className="flex size-9 items-center justify-center rounded-full bg-secondary text-secondary-foreground">03</span><div><h2 className="font-display text-2xl">Оплата</h2><p className="mt-1 text-xs text-muted-foreground">Без онлайн-эквайринга</p></div></div>
           {/* Для доставки перевод показан как явно выбранный способ оплаты; для самовывоза доступны оба варианта. */}
           {fulfillment === "DELIVERY" ? (
-            <div className="rounded-2xl border border-primary/30 bg-secondary/60 p-4">
+            <div className="rounded-2xl border border-primary bg-primary/5 p-4 text-card-foreground">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <CheckCircle2 aria-hidden="true" className="size-5" />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold">Перевод на карту или по QR</p>
+                    <p className="text-sm font-semibold text-foreground">Перевод на карту или по QR</p>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">Единственный доступный способ оплаты для доставки.</p>
                   </div>
                 </div>

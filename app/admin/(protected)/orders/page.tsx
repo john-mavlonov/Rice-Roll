@@ -104,11 +104,17 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   return (
     <div>
       {/* Заголовок страницы */}
-      <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ОПЕРАЦИИ</p><h1 className="font-display mt-2 text-4xl tracking-tight">Заказы</h1><p className="mt-2 text-sm text-muted-foreground">Новые заказы, контактные данные и статус уведомлений.</p></header>
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ОПЕРАЦИИ</p>
+          <h1 className="font-display mt-2 text-4xl tracking-tight">Заказы</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Новые заказы, контактные данные и статус уведомлений.</p>
+        </div>
+        <OrderAlertSettings />
+      </header>
       {/* Уведомления подключены в общей оболочке админки. */}
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
-      <OrderAlertSettings />
       {/* Форма поиска и фильтров */}
       <form action={`${adminPath}/orders`} role="search" className="mb-6 grid gap-2 rounded-2xl border border-border/70 bg-card p-4 sm:grid-cols-[1fr_180px_180px_auto]">
         <label htmlFor="order-search" className="sr-only">Найти заказ</label><Input id="order-search" name="q" defaultValue={query} placeholder="Номер, имя или телефон" />

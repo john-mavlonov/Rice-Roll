@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Field, FieldLabel, FieldDescription } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -10,12 +10,26 @@ type WorkerRow = { id: string; name: string; provider: string; url: string; enab
 const providers = ["Cloudflare", "Fastly", "Netlify", "Supabase", "EdgeOne", "Vercel", "Custom"]
 const selectClass = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground"
 
+function createLocalWorkerId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return "new-" + crypto.randomUUID()
+  }
+  return "new-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10)
+}
+
 export function TelegramTransportFields({ transport, workers, strategy, configured, notificationsEnabled }: {
   transport: string; workers: Omit<WorkerRow,"secret">[]; strategy: string; configured: boolean; notificationsEnabled: boolean
 }) {
   const [mode, setMode] = useState(transport)
   const [selection, setSelection] = useState(strategy)
   const [rows, setRows] = useState<WorkerRow[]>(() => workers.map(w => ({ ...w, secret: "" })))
+  const workersSignature = JSON.stringify(workers)
+  useEffect(() => {
+    setMode(transport)
+    setSelection(strategy)
+    setRows(workers.map(w => ({ ...w, secret: "" })))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transport, strategy, workersSignature])
   const patch = (id: string, value: Partial<WorkerRow>) => setRows(old => old.map(w => w.id === id ? { ...w, ...value } : w))
   const move = (index: number, offset: number) => setRows(old => {
     const next = [...old]; const target = index + offset
@@ -23,7 +37,7 @@ export function TelegramTransportFields({ transport, workers, strategy, configur
     return next
   })
   const add = (source?: WorkerRow) => setRows(old => [...old, {
-    id: "new-" + crypto.randomUUID(), name: source ? source.name + " (копия)" : "", provider: source?.provider ?? "Cloudflare",
+    id: createLocalWorkerId(), name: source ? source.name + " (копия)" : "", provider: source?.provider ?? "Cloudflare",
     url: "", enabled: true, hasSecret: false, secret: "",
   }])
   const dirty = mode !== transport || selection !== strategy || JSON.stringify(rows) !== JSON.stringify(workers.map(w => ({ ...w, secret: "" })))
@@ -35,7 +49,7 @@ export function TelegramTransportFields({ transport, workers, strategy, configur
         <option value="CLOUDFLARE_WORKER">Через пул Worker</option>
       </select>
     </Field>
-    <input type="hidden" name="telegramWorkers" value={JSON.stringify({ strategy: selection, workers: rows.map(({ hasSecret, ...row }) => row) })} />
+    {mode === "CLOUDFLARE_WORKER" && <input type="hidden" name="telegramWorkers" value={JSON.stringify({ strategy: selection, workers: rows.map(({ hasSecret, ...row }) => row) })} />}
     {mode === "CLOUDFLARE_WORKER" && <div className="space-y-4 rounded-2xl border border-border p-4">
       <Field>
         <FieldLabel htmlFor="telegram-strategy">Стратегия переключения</FieldLabel>

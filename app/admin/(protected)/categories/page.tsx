@@ -10,19 +10,31 @@ import { CategoryDisplaySettings } from "@/components/admin/category-display-set
 import { CategoryForm } from "@/components/admin/category-form"
 // Статусы категории
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { AdminListPagination } from "@/components/admin/admin-list-pagination"
 // Клиент базы данных
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { getAdminPath } from "@/lib/admin-path"
 // Страница всегда строится заново, чтобы данные были свежими
 export const dynamic = "force-dynamic"
-// Параметры адреса: сообщения после действий
-type SearchParams = Promise<{ error?: string; saved?: string; deleted?: string; page?: string; perPage?: string }>
+// Параметры адреса: сортировка, пагинация и сообщения после действий
+type SearchParams = Promise<{ error?: string; saved?: string; deleted?: string; sort?: string; page?: string; perPage?: string }>
+
+const categorySortOptions = [
+  { value: "order_asc", label: "По порядку показа (по возрастанию)", orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+  { value: "order_desc", label: "По порядку показа (по убыванию)", orderBy: [{ sortOrder: "desc" }, { name: "asc" }] },
+  { value: "created_desc", label: "По дате добавления: сначала новые", orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
+  { value: "created_asc", label: "По дате добавления: сначала старые", orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+  { value: "name_asc", label: "По названию (А → Я)", orderBy: [{ name: "asc" }] },
+] as const satisfies ReadonlyArray<{ value: string; label: string; orderBy: Prisma.CategoryOrderByWithRelationInput[] }>
 
 // Страница управления категориями меню
 export default async function AdminCategoriesPage({ searchParams }: { searchParams: SearchParams }) {
-  // Читаем параметры адреса и ограниченный выбор размера страницы
+  // Читаем параметры адреса, сортировку и ограниченный выбор размера страницы
   const params = await searchParams
+  const activeSort = categorySortOptions.find((option) => option.value === params.sort) ?? categorySortOptions[0]
+  const sort = activeSort.value
   const requestedPageSize = Number.parseInt(params.perPage ?? "10", 10)
   const pageSize = ([10, 20, 50, 100] as const).find((size) => size === requestedPageSize) ?? 10
   const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
@@ -37,7 +49,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
   const page = Math.min(requestedPage, pageCount)
   const categories = await prisma.category.findMany({
     include: { _count: { select: { products: true } } },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    orderBy: activeSort.orderBy,
     skip: (page - 1) * pageSize,
     take: pageSize,
   })
@@ -58,6 +70,14 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
       </header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
+      <form action={`${adminPath}/categories`} method="get" className="mb-5 flex flex-wrap items-center gap-2">
+        <input type="hidden" name="perPage" value={pageSize} />
+        <label htmlFor="category-sort" className="text-xs text-muted-foreground">Сортировка</label>
+        <select id="category-sort" name="sort" defaultValue={sort} className="h-10 rounded-full border border-input bg-background px-4 text-sm text-foreground">
+          {categorySortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <Button type="submit" variant="outline" size="sm" className="h-10 rounded-full px-4">Применить</Button>
+      </form>
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
           <p className="text-sm font-medium">Разделы меню</p>
@@ -91,7 +111,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           {!categories.length ? <p className="px-6 py-14 text-center text-sm text-muted-foreground">Пока нет категорий. Добавьте первый раздел меню.</p> : null}
         </div>
       </section>
-      <AdminListPagination pathname={`${adminPath}/categories`} page={page} pageCount={pageCount} pageSize={pageSize} totalItems={categoryCount} itemLabel="категорий" />
+      <AdminListPagination pathname={`${adminPath}/categories`} page={page} pageCount={pageCount} pageSize={pageSize} totalItems={categoryCount} itemLabel="категорий" filters={{ sort: sort !== "order_asc" ? sort : undefined }} />
     </div>
   )
 }

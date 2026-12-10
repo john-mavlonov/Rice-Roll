@@ -57,6 +57,7 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
   const loadingBuffers = useRef(new Map<string, Promise<AudioBuffer>>())
   const activeSource = useRef<AudioBufferSourceNode | null>(null)
   const activeGain = useRef<GainNode | null>(null)
+  const activeEnd = useRef<number | null>(null)
   const previewSource = useRef<AudioBufferSourceNode | null>(null)
   const previewGain = useRef<GainNode | null>(null)
   const heard = useRef(new Set<string>())
@@ -97,6 +98,7 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
       try { activeGain.current.disconnect() } catch { /* Узел уже отключён. */ }
       activeGain.current = null
     }
+    activeEnd.current = null
   }, [])
 
   const stopPreview = useCallback(() => {
@@ -130,26 +132,36 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
     const end = Math.max(now, ...deadlines.current.values())
     if (end <= now) { stop(); return }
 
-    if (!activeSource.current) {
-      const source = ctx.createBufferSource()
-      const gain = ctx.createGain()
-      source.buffer = buffer
-      source.loop = true
-      gain.gain.setValueAtTime(settingsRef.current.volume / 100, now)
-      source.connect(gain)
-      gain.connect(ctx.destination)
-      source.onended = () => {
-        if (activeSource.current === source) activeSource.current = null
-        if (activeGain.current === gain) activeGain.current = null
-        source.disconnect()
-        gain.disconnect()
+    if (activeSource.current && activeEnd.current !== null && Math.abs(activeEnd.current - end) < 0.05) {
+      return
+    }
+    if (activeSource.current) stop()
+
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    source.buffer = buffer
+    source.loop = true
+    gain.gain.setValueAtTime(settingsRef.current.volume / 100, now)
+    source.connect(gain)
+    gain.connect(ctx.destination)
+    source.onended = () => {
+      if (activeSource.current === source) {
+        activeSource.current = null
+        activeEnd.current = null
       }
-      source.start(now)
+      if (activeGain.current === gain) activeGain.current = null
+      source.disconnect()
+      gain.disconnect()
+    }
+    source.start(now)
+    try {
+      source.stop(end)
       activeSource.current = source
       activeGain.current = gain
+      activeEnd.current = end
+    } catch {
+      stop()
     }
-
-    try { activeSource.current.stop(end) } catch { stop() }
   }, [stop])
 
   const applySoundData = useCallback((data: SoundSettingsResponse) => {
@@ -425,11 +437,11 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
 export function AcceptOrderButton({ id }: { id: string }) {
   const ctx = useContext(Alerts)
   const [pending, setPending] = useState(false)
-  if (!ctx?.orders.some(order => order.id === id)) return null
+  if (!ctx?.enabled || !ctx.orders.some(order => order.id === id)) return null
   return <Button type="button" size="sm" disabled={pending} onClick={async event => {
     event.preventDefault()
     event.stopPropagation()
     setPending(true)
     try { await ctx.accept(id) } finally { setPending(false) }
-  }}>Принять</Button>
+  }}>Принять заказ</Button>
 }

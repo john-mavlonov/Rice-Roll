@@ -879,11 +879,14 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const useWorker = telegramTransport === "CLOUDFLARE_WORKER"
   let pool = readWorkerPool(current?.telegramWorkersJson, current?.telegramWorkerUrl, current?.telegramWorkerSecretEncrypted)
   let telegramWorkersJson = current?.telegramWorkersJson ?? null
-  if (formData.has("telegramWorkers")) {
+  if (useWorker && formData.has("telegramWorkers")) {
     try {
       pool = saveWorkerPool(rawField(formData, "telegramWorkers"), pool, encryptIntegrationSecret)
       telegramWorkersJson = JSON.stringify(pool)
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("AUTH_SECRET")) {
+        return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=auth-secret`)
+      }
       return redirectAdminAction(`${adminPath}/plugins/telegram?tab=telegram&error=telegram-worker`)
     }
   }

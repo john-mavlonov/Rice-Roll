@@ -29,13 +29,24 @@ import { getAdminPath } from "@/lib/admin-path"
 
 // Страница всегда строится заново
 export const dynamic = "force-dynamic"
-// Параметры адреса: поиск, страница, размер страницы и сообщения
-type SearchParams = Promise<{ q?: string; page?: string; perPage?: string; error?: string; saved?: string; deleted?: string }>
+// Параметры адреса: поиск, сортировка, страница, размер страницы и сообщения
+type SearchParams = Promise<{ q?: string; sort?: string; page?: string; perPage?: string; error?: string; saved?: string; deleted?: string }>
 const productInclude = {
   category: { select: { id: true, name: true, slug: true } },
   images: { orderBy: { sortOrder: "asc" } },
 } satisfies Prisma.ProductInclude
-const productOrderBy = [{ sortOrder: "asc" }, { updatedAt: "desc" }] satisfies Prisma.ProductOrderByWithRelationInput[]
+const productSortOptions = [
+  { value: "order", label: "По порядку показа", orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }] },
+  { value: "created_desc", label: "По дате добавления: сначала новые", orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
+  { value: "created_asc", label: "По дате добавления: сначала старые", orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+  { value: "category_asc", label: "По категории (А → Я)", orderBy: [{ category: { name: "asc" } }, { sortOrder: "asc" }, { name: "asc" }] },
+  { value: "category_desc", label: "По категории (Я → А)", orderBy: [{ category: { name: "desc" } }, { sortOrder: "asc" }, { name: "asc" }] },
+  { value: "price_asc", label: "По цене: сначала дешевле", orderBy: [{ price: "asc" }, { name: "asc" }] },
+  { value: "price_desc", label: "По цене: сначала дороже", orderBy: [{ price: "desc" }, { name: "asc" }] },
+  { value: "status_asc", label: "По статусу: сначала в меню", orderBy: [{ status: "asc" }, { sortOrder: "asc" }, { name: "asc" }] },
+  { value: "status_desc", label: "По статусу: сначала скрытые / нет в наличии", orderBy: [{ status: "desc" }, { sortOrder: "asc" }, { name: "asc" }] },
+  { value: "name_asc", label: "По названию (А → Я)", orderBy: [{ name: "asc" }] },
+] as const satisfies ReadonlyArray<{ value: string; label: string; orderBy: Prisma.ProductOrderByWithRelationInput[] }>
 type AdminProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>
 
 // Страница управления товарами
@@ -43,8 +54,11 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   // Читаем параметры адреса
   const params = await searchParams
   const adminPath = await getAdminPath()
-  // Поисковый запрос и ограниченный выбор размера страницы
+  // Поисковый запрос, сортировка и ограниченный выбор размера страницы
   const query = params.q?.trim().slice(0, 100) ?? ""
+  const activeSort = productSortOptions.find((option) => option.value === params.sort) ?? productSortOptions[0]
+  const sort = activeSort.value
+  const productOrderBy = activeSort.orderBy
   const requestedPageSize = Number.parseInt(params.perPage ?? "20", 10)
   const pageSize = ([10, 20, 50, 100] as const).find((size) => size === requestedPageSize) ?? 20
   const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1)
@@ -131,8 +145,20 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       </header>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
-      {/* Форма поиска товаров */}
-      <form action={`${adminPath}/products`} className="mb-5 flex max-w-lg gap-2" role="search"><label htmlFor="product-search" className="sr-only">Поиск товаров</label><input type="hidden" name="perPage" value={pageSize} /><div className="relative flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" /></div><Button type="submit" variant="outline" className="h-11 rounded-full">Найти</Button></form>
+      {/* Форма поиска и сортировки товаров */}
+      <form action={`${adminPath}/products`} className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center" role="search">
+        <label htmlFor="product-search" className="sr-only">Поиск товаров</label>
+        <input type="hidden" name="perPage" value={pageSize} />
+        <div className="relative flex-1 sm:max-w-md">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input id="product-search" name="q" type="search" defaultValue={query} placeholder="Название или состав" className="h-11 rounded-full pl-10" />
+        </div>
+        <label htmlFor="product-sort" className="sr-only">Сортировка товаров</label>
+        <select id="product-sort" name="sort" defaultValue={sort} className="h-11 rounded-full border border-input bg-background px-4 text-sm text-foreground">
+          {productSortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <Button type="submit" variant="outline" className="h-11 rounded-full">Применить</Button>
+      </form>
       <section className="overflow-hidden rounded-3xl border border-border/70 bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
           <p className="text-sm font-medium">Каталог</p>
@@ -174,7 +200,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           {!products.length ? <p className="px-6 py-14 text-center text-sm text-muted-foreground">Товары не найдены. Используйте кнопку «Добавить товар».</p> : null}
         </div>
       </section>
-      <AdminListPagination pathname={`${adminPath}/products`} page={page} pageCount={pageCount} pageSize={pageSize} totalItems={count} itemLabel="товаров" filters={{ q: query || undefined }} />
+      <AdminListPagination pathname={`${adminPath}/products`} page={page} pageCount={pageCount} pageSize={pageSize} totalItems={count} itemLabel="товаров" filters={{ q: query || undefined, sort: sort !== "order" ? sort : undefined }} />
     </div>
   )
 }
