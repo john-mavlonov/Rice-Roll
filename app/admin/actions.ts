@@ -853,8 +853,9 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
   const telegramChatId = field(formData, "telegramChatId")
   // Транспорт и параметры Cloudflare Worker
   const telegramTransport = field(formData, "telegramTransport") || current?.telegramTransport || "DIRECT"
-  const telegramWorkerUrl = field(formData, "telegramWorkerUrl")
-  const telegramWorkerSecret = field(formData, "telegramWorkerSecret")
+  const useWorker = telegramTransport === "CLOUDFLARE_WORKER"
+  const telegramWorkerUrl = useWorker ? field(formData, "telegramWorkerUrl") : ""
+  const telegramWorkerSecret = useWorker ? field(formData, "telegramWorkerSecret") : ""
   // Шаблон сообщения (пробелы и переносы сохраняем)
   const telegramOrderTemplate = formData.has("telegramOrderTemplate") ? rawField(formData, "telegramOrderTemplate") : undefined
   // Ключ Яндекса
@@ -935,8 +936,8 @@ export async function updateIntegrationSettingsAction(formData: FormData) {
       // Пустой ID отключает значение из переменной окружения
       telegramChatId: telegramChatIdValue,
       telegramTransport,
-      telegramWorkerUrl: telegramWorkerUrl || null,
-      telegramWorkerSecretEncrypted,
+      telegramWorkerUrl: useWorker ? telegramWorkerUrl : undefined,
+      telegramWorkerSecretEncrypted: telegramWorkerSecret ? telegramWorkerSecretEncrypted : undefined,
       telegramOrderTemplate,
       yandexGeocoderKeyEncrypted,
     },

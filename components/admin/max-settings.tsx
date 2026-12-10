@@ -9,6 +9,9 @@ type Group = { id: string; chatId: string; title: string; selected: boolean; ava
 export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvailable: boolean; botId: string | null; groups: Group[] }) {
   const [token, setToken] = useState("")
   const [chatId, setChatId] = useState("")
+  const [testId, setTestId] = useState("")
+  const available = groups.filter(group => group.available)
+  const target = available.find(group => group.id === testId) ?? (available.length === 1 ? available[0] : undefined)
   const [message, setMessage] = useState("")
   const [pending, start] = useTransition()
   function run(action: () => Promise<string>, progress: string) {
@@ -23,11 +26,28 @@ export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvaila
     <label className="block text-sm">Токен бота
       <Input type="password" autoComplete="new-password" value={token} onChange={event => setToken(event.target.value)} placeholder={botId ? "Токен сохранён" : "Введите токен"} />
     </label>
-    <Button disabled={pending || (!token && !botId)} variant="outline" onClick={() => run(async () => {
-      const result = await connectMax(token)
-      setToken("")
-      return result
-    }, "Проверяем подключение…")}>Проверить подключение</Button>
+    <div className="space-y-3 rounded-2xl bg-secondary/40 p-4">
+      <h3 className="font-semibold">Проверка MAX</h3>
+      <label className="block text-sm">Группа для тестового заказа
+        <select value={target?.id ?? ""} onChange={event => setTestId(event.target.value)} disabled={pending || !available.length}
+          className="mt-1 block h-10 w-full rounded-xl border border-input bg-background px-3 text-foreground">
+          <option value="">{available.length ? "Выберите группу" : "Нет доступных групп"}</option>
+          {available.map(group => <option key={group.id} value={group.id}>{group.title} · {group.chatId}</option>)}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={pending || (!token.trim() && !botId)} variant="outline" onClick={() => run(async () => {
+          const result = await connectMax(token)
+          setToken("")
+          return result
+        }, "Проверяем подключение…")}>Проверить подключение</Button>
+        <Button type="button" disabled={pending || !botId || !target || Boolean(token.trim())} onClick={() => {
+          if (target) run(() => testMaxGroup(target.id), "Отправляем тест…")
+        }}>Тестовый заказ</Button>
+      </div>
+      <p className="text-sm text-muted-foreground">{!botId || token.trim() ? "Введите токен и нажмите «Проверить подключение»." : !available.length ? "Привяжите группу ниже, чтобы отправить в неё тестовый заказ." : "Тест отправляется только в указанную группу. Галочки для реальных заказов можно оставить снятыми."}</p>
+      {message && <p role="status" className="text-sm font-medium">{message}</p>}
+    </div>
     <div className="space-y-3 border-t border-border pt-5">
       <h3 className="text-lg font-semibold">Подключённые группы ({groups.length})</h3>
       <p className="text-sm text-muted-foreground">Отметьте все группы, куда должны приходить реальные заказы. Тест можно отправить в любую доступную группу.</p>
@@ -45,7 +65,6 @@ export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvaila
               <input type="checkbox" className="size-5 accent-primary" name="groups" value={group.id} defaultChecked={group.selected && group.available} disabled={pending || !group.available} />
               <span><strong className="block break-words">{group.title}</strong><small className="text-muted-foreground">ID {group.chatId}{!group.available && " · Бот удалён"}</small></span>
             </label>
-            <Button type="button" size="sm" variant="outline" disabled={pending || !group.available} onClick={() => run(() => testMaxGroup(group.id), "Отправляем тест…")}>Тестовый заказ</Button>
           </li>)}
         </ul>
         <Button type="submit" disabled={pending}>Сохранить получателей</Button>
@@ -64,6 +83,5 @@ export function MaxSettings({ botId, groups, webhookAvailable }: { webhookAvaila
       </form>
       {webhookAvailable && <Button variant="outline" disabled={pending} onClick={() => run(subscribeMaxEvents, "Подключаем webhook…")}>Получать события постоянно</Button>}
     </div>}
-    {message && <p role="status" className="rounded-xl bg-muted p-3 text-sm text-foreground">{message}</p>}
   </section>
 }

@@ -100,7 +100,7 @@ export async function saveMaxRecipients(botId: string, ids: string[]) {
 export async function testMaxGroup(id: string) {
   await requireAdmin()
   const { token, botId } = await maxConnection()
-  const group = await prisma.maxRecipient.findFirstOrThrow({ where: { id, botId } })
+  const group = await prisma.maxRecipient.findFirstOrThrow({ where: { id, botId, available: true } })
   const { telegramOrderTemplate } = await getIntegrationConfig()
   await sendMaxText(token, group.chatId, renderTelegramOrderTemplate(telegramOrderTemplate, previewValues))
   return `Тестовый заказ отправлен: ${group.title}`
