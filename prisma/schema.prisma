@@ -531,6 +531,7 @@ model IntegrationSettings {
 
 // Заказ клиента
 model Order {
+  acceptedAt DateTime?
   deliveries NotificationDelivery[]
   // Уникальный идентификатор
   id                        String            @id @default(uuid())

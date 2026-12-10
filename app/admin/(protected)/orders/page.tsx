@@ -1,3 +1,4 @@
+import { OrderAlerts, AcceptOrderButton } from "@/components/admin/order-alerts"
 import { retryDelivery } from "@/app/admin/notification-actions"
 // Ссылки между страницами
 import Link from "next/link"
@@ -103,6 +104,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     <div>
       {/* Заголовок страницы */}
       <header className="mb-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground">ОПЕРАЦИИ</p><h1 className="font-display mt-2 text-4xl tracking-tight">Заказы</h1><p className="mt-2 text-sm text-muted-foreground">Новые заказы, контактные данные и статус Telegram-уведомлений.</p></header>
+      <OrderAlerts visibleIds={orders.map(order => order.id)}>
       {/* Сообщение «Сохранено» или ошибка */}
       <AdminFeedback searchParams={params} />
       {/* Форма поиска и фильтров */}
@@ -120,7 +122,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         {/* Каждый заказ — раскрывающаяся карточка */}
         {orders.map((order) => <details key={order.id} className="group rounded-3xl border border-border/70 bg-card p-4 sm:p-5">
           {/* Заголовок карточки: номер, время, клиент, бейджи и сумма */}
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3"><div><span className="font-semibold">{order.orderNumber}</span><span className="ml-2 text-[11px] text-muted-foreground">{formatDateTime(order.createdAt, settings.timeZone)}</span><p className="mt-1 text-xs text-muted-foreground">{order.customerName} · {order.phone}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge>{order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <Badge variant="outline" className="border-accent text-foreground">Адрес вручную</Badge>}{order.scheduledFor && <Badge variant="outline">Предзаказ</Badge>}<Badge variant="outline">{order.deliveries.length ? `Отправлено: ${order.deliveries.filter(job => job.status === "sent").length}/${order.deliveries.length}` : order.telegramSentAt ? "Telegram отправлен" : order.telegramError ? "Ошибка Telegram" : "Без отправки"}</Badge><strong className="min-w-24 text-right text-sm">{formatPrice(order.total.toString())}</strong></div></summary>
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3"><div><span className="font-semibold">{order.orderNumber}</span><span className="ml-2 text-[11px] text-muted-foreground">{formatDateTime(order.createdAt, settings.timeZone)}</span><p className="mt-1 text-xs text-muted-foreground">{order.customerName} · {order.phone}</p></div><div className="flex flex-wrap items-center gap-2"><Badge variant={order.fulfillment === "DELIVERY" ? "secondary" : "outline"}>{order.fulfillment === "DELIVERY" ? "Доставка" : "Самовывоз"}</Badge>{order.fulfillment === "DELIVERY" && order.addressVerificationStatus === "MANUAL_REVIEW" && <Badge variant="outline" className="border-accent text-foreground">Адрес вручную</Badge>}{order.scheduledFor && <Badge variant="outline">Предзаказ</Badge>}<Badge variant="outline">{order.deliveries.length ? `Отправлено: ${order.deliveries.filter(job => job.status === "sent").length}/${order.deliveries.length}` : order.telegramSentAt ? "Telegram отправлен" : order.telegramError ? "Ошибка Telegram" : "Без отправки"}</Badge><strong className="min-w-24 text-right text-sm">{formatPrice(order.total.toString())}</strong><AcceptOrderButton id={order.id} /></div></summary>
           {/* Раскрытая часть: слева состав, справа контакты и действия */}
           <div className="mt-5 grid gap-5 border-t border-border/70 pt-5 lg:grid-cols-[1fr_280px]">
             {/* Состав заказа и итоги */}
@@ -142,6 +144,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       </div>
       {/* Листание страниц показывается, если страниц больше одной */}
       {pageCount > 1 && <nav aria-label="Страницы заказов" className="mt-8 flex justify-center gap-3 text-xs"><Link aria-disabled={page === 1} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`${adminPath}/orders?${queryString.toString()}&page=${page - 1}`}>Назад</Link><span className="py-2 text-muted-foreground">{page} / {pageCount}</span><Link aria-disabled={page === pageCount} className="rounded-full border border-border px-4 py-2 aria-disabled:pointer-events-none aria-disabled:opacity-50" href={`${adminPath}/orders?${queryString.toString()}&page=${page + 1}`}>Дальше</Link></nav>}
+      </OrderAlerts>
     </div>
   )
 }
